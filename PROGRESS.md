@@ -240,3 +240,227 @@ Phase 1 steps (one commit each, tests after every step):
 - Verification: 15/15 unittest tests pass; render smoke test (all draw
   functions + overview with Camera) passes; `python mapgen.py` 370 maps
   PASS; same seed = same map confirmed.
+
+## Pre-1B test additions and removal audit (owner request)
+
+- RenderSmokeTest added: gameplay + render smoke test saved as a real
+  test. Runs 30 logic frames and executes every draw function with a
+  Camera, plus overview enter/exit. Uses SDL_VIDEODRIVER=dummy when
+  init_display() exists (Phase 1B+) so no window appears; with pygame
+  mocked it only checks for crashes, not pixels.
+- Camera tests completed: zoom clamping, follow (snap with large dt AND
+  gradual lerp with small dt), overview enter/exit restore, and
+  screen_to_map(world_to_screen(p)) == p at zoom levels 0.5/1.0/2.6/4.0
+  both via iso_projection functions and via Camera methods.
+- Removal audit (AST comparison of arena-design-preview vs current
+  last_echo_game.py): 19 top-level names were removed from
+  last_echo_game.py. ALL were moved, NONE deleted by accident:
+  - -> iso_projection.py: TILE_WIDTH, TILE_HEIGHT, HALF_WIDTH,
+    HALF_HEIGHT, SCREEN_WIDTH, SCREEN_HEIGHT (now imported, still
+    available as module names), world_to_screen, screen_to_map.
+  - -> camera.py / Camera: DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM,
+    CAMERA_FOLLOW_SPEED, WALL_HEIGHT_TILES, zoom, wall_height,
+    ZOOMED_HALF_WIDTH, ZOOMED_HALF_HEIGHT, ZOOMED_TILE_HEIGHT, set_zoom.
+- Test count is now 18/18 passing (was 15 after 1A).
+
+## Phase 1B — DONE (import-time side effects moved into main)
+
+- `last_echo_game.py` no longer calls `pygame.init()`, `set_mode()`,
+  `Clock()`, font loading or `make_background()` at module level.
+  Those globals (`screen`, `clock`, fonts, `background`) start as None
+  and are created once by `init_display()`, called from `main()`.
+- Importing `last_echo_game.py` now has NO side effects: no window, no
+  fonts, no surfaces, no argument parsing (sys.argv parsing was already
+  inside main(); `procedural_arena.py` still parses at module level and
+  remains a desktop-only preview tool).
+- New tests:
+  - NoSideEffectsTest.test_import_has_no_side_effects: reloads the module
+    with a fresh pygame mock and verifies init()/set_mode() were NOT
+    called and screen/background are None at import.
+  - MainLoopTest.test_main_runs_with_cli_args: desktop smoke test with
+    mocked pygame - main() creates the display, parses
+    "--wave 5 12345" (caption verified) and exits cleanly on QUIT.
+- RenderSmokeTest now calls init_display() with SDL_VIDEODRIVER=dummy
+  when available, so tests do not open a visible window.
+- Verification: 20/20 unittest tests pass; render smoke test passes;
+  mapgen self-test 370 maps PASS; same seed = same map confirmed.
+  Desktop `python last_echo_game.py` and CLI options unchanged.
+
+## Phase 1C — DONE (async main loop)
+
+- `main()` is now `async def main()`; each frame ends with
+  `await asyncio.sleep(0)` to yield to the event loop (web-friendly).
+- Entry point is `asyncio.run(main())` under `if __name__ == "__main__"`.
+- Desktop behavior unchanged: init_display(), CLI parsing, 60 FPS
+  clock.tick throttling, camera, rendering all identical.
+- MainLoopTest updated: asserts main is a coroutine function and runs it
+  with asyncio.run() using mocked pygame (3 frames then QUIT).
+- Note: 1B (import-time side effects into main) was already completed in
+  the previous step; this step was the remaining async-loop item.
+- Verification: 20/20 tests pass; render smoke PASS; 370 map checks PASS;
+  same seed = same map.
+
+## Phase 1D — Pygbag web-build report (report only, no big changes)
+
+What is already web-friendly:
+- Game logic uses only Python stdlib; NumPy import is guarded with a
+  pure-Python fallback, so a web build without NumPy still works.
+- No threads, no file-system access in game logic, no external assets.
+- Main loop is async with `await asyncio.sleep(0)` each frame (1C).
+- Importing the module has no side effects (1B).
+
+What would still fail or need verification in a web build:
+1. Entry point: `asyncio.run(main())` is the desktop pattern. Pygbag may
+   require exporting the coroutine or using its own runner - MUST be
+   verified against the Pygbag version; may need a small entry change.
+2. NumPy: web builds usually do not bundle NumPy. The guarded import
+   falls back to pure Python (works), but web requirements must exclude
+   numpy. Keep/remove decision still pending (benchmark on desktop).
+3. CLI args: `sys.argv` is not meaningful in a browser, so `--wave`/seed
+   options will not work there. Desktop unchanged; an in-game menu for
+   seed/wave is needed later for web play.
+4. Canvas and mouse: fixed 1280x800 window. Browser canvas scaling and
+   mouse-coordinate mapping must be verified because aiming uses
+   screen_to_map with screen pixels.
+5. Input differences: mouse-wheel zoom (MOUSEWHEEL) and keyboard focus
+   can behave differently in a browser; must be tested in the browser.
+6. Frame pacing: `clock.tick(60)` is a desktop throttle. In a browser,
+   requestAnimationFrame drives frames, so tick may not cap FPS as
+   expected; sleep(0) yields but does not limit FPS. Verify.
+7. Save data: current game logic does no file I/O (good). Legacy save /
+   leaderboard features are NOT ported; browser saves would need a
+   JS-bridge/localStorage approach later - out of scope now.
+8. Vercel deployment: static hosting of the Pygbag build output; the
+   build/export step is not set up yet.
+9. Desktop-only test helpers (SDL_VIDEODRIVER=dummy) are irrelevant to
+   the web build.
+
+## G0 legacy-port decisions (approved, to execute after Phase 1)
+
+Full addendum also added to docs/LEGACY_SPEC.md. Summary:
+1. PX_PER_TILE=48 in ONE constants file (created during the port).
+   Enemy speeds as ratios of player speed; distances/ranges in tiles.
+   Feel check after Stalker port (screen-vertical slower in 2:1 iso;
+   player speed may be raised after playtest).
+2. Clearance is RADIUS-based: lane >= 2*radius + small margin per enemy
+   class. Boss r=30 px = 0.63 tile needs about 2 cells. Validate AFTER
+   rasterizing obstacles (replaces the flat "3 tiles" rule).
+3. Corridor width configurable, default 2 cells for all main routes
+   (templates+validation phase). Map tests updated deliberately with an
+   explanation for every changed test.
+4. Combat 'arena' rooms may grow to about 18x10 tiles for native
+   templates. Seed determinism and the 370 map checks must still pass.
+5. HP source of truth: current ENEMY_DEFS in legacy/old_main.py. The
+   100/70/90/300 changelog was the earlier balance reverted by Entry 48
+   (wave 1 unwinnable). Port hp_mult(wave), speed_mult(wave), then the
+   0.75 speed cap.
+6. Echo (THE ECHO, hp 420) included, ported LAST after the Architect;
+   added to docs/LEGACY_SPEC.md.
+7. Waves 10/20: boss arena (template 5) with the Architect plus adds from
+   the remaining budget (wave 10: budget 20 - boss cost 14). Reactor
+   covers waves 6-9. Echo boss on waves 5/15/25 per build_wave.
+8. Port order: templates+validation (logical grid only, debug colored
+   blocks fine) -> unified render queue + props -> collision/raycast ->
+   flow-field navigation -> Stalker AI -> other enemies one by one ->
+   waves -> boss -> Echo. One commit per step with a 5-line summary.
+   Dependency: unified render queue (Phase 2) must come before/with props.
+9. legacy/md kept as docs/LEGACY_SPEC.md on this branch; original remains
+   on legacy-archive. legacy/old_main.py stays the reference there.
+
+## Legacy port step: map templates + validation (logical grid only)
+
+Branch: vibe/legacy-templates-a17804 (based on the Phase 1 tip ff22138;
+rebase onto arena-design-preview after PR #1 is merged).
+
+### New files
+- constants.py: PX_PER_TILE=48 (one place for legacy px->tile conversion)
+  and CLEARANCE_MARGIN=0.2 for the lane rule.
+- templates.py: all 5 legacy templates as room FRACTIONS
+  fx=(x-50)/860, fy=(y-112)/492, fw=w/860, fh=h/492. Legacy pillars are
+  center+radius, converted to bounding-square fractions. Destructibles
+  labelled barrel (authored width <=24) vs crate. template_for_wave():
+  1-5 foundry, 6-9 reactor, 11-15 depot, 16+ killbox; waves 10/20 stamp
+  ONLY the boss room with the boss template; non-combat rooms never stamped.
+- grid_flags.py: CellFlags + OBSTACLE_FLAGS (wall/pillar block
+  move+shots+sight; cover blocks move+shots NOT sight; destructibles block
+  until destroyed hp30 crate / hp12 explosive barrel; hazard walkable),
+  lane_for_radius() = ceil(2*radius+PX margin), can_move() lane-band flood
+  fill, standable_cells(), validate_clearance(), orientation mirroring,
+  stamp_template() with keepouts + MAX_OBSTACLES=18, flags_signature().
+
+### mapgen.py changes
+- GeneratorConfig: corridor_width=2 (default), wave=1, stamp_templates,
+  grow_combat_rooms, combat_room_width_max=18, combat_room_height_max=10.
+- MapGrid keeps a separate flags layer + blocked set + is_traversable().
+  is_walkable() (cell types) is UNCHANGED, so gameplay collision/pathfinding
+  is untouched in this step; flags are used by validation now and by the
+  later collision/raycast step.
+- Corridors rasterize `corridor_width` cells (perpendicular side, both
+  directions at turns). Width 1 reproduces the old behaviour.
+- Arena/boss rooms grow deterministically toward 18x10 BEFORE rasterizing
+  rooms and routing corridors (start room never grows, spawn never moves).
+- Two RNG streams per attempt: layout rng (attempt seed) and visual rng
+  (attempt seed + 1001) for template orientation order. Same seed = same
+  cells AND same flags.
+- Per combat room: try 4 orientations, keep first that passes clearance
+  validation; otherwise fall back to an EMPTY room and log the reason.
+  Final strict clearance failure discards the whole attempt (retry with
+  derived seed), then RuntimeError after max attempts.
+
+### Validation interpretation (deliberate)
+Strict "every traversable cell reachable at lane 2" is impossible with the
+legacy templates: they contain 1-cell gaps between a pillar and cover that
+a large enemy cannot occupy at any room size. So "walkable" is evaluated
+PER RADIUS CLASS: small class must reach EVERY traversable cell; the large
+class must reach every cell it can actually stand in (cells in too-narrow
+gaps are not walkable for that class). Room centres, spawn and corridors
+are always standable and must be reachable at both classes.
+
+### Renderer (last_echo_game.py)
+- F1 debug mode paints logical flags as colored isometric blocks
+  (draw_block): wall/pillar full height, cover low (0.35), crate/barrel
+  (0.7); hazards are a flat orange floor tint. Blocks are depth-sorted
+  with walls around the player. Non-debug rendering is unchanged.
+- RenderMap floors now carry the flag kind; a blocks list feeds debug draw.
+- Game passes wave into GeneratorConfig so templates match the starting
+  wave (map is generated once; per-wave regeneration is future work).
+
+### Tests (deliberate updates to the old checks)
+- `python3 -m unittest test_last_echo -v`: 27 tests PASS (was 20).
+  New TemplateTests: fraction conversion vs legacy coords, kind flags,
+  wave->template mapping, clearance+keepouts over 5 waves x 3 seeds,
+  every template stamps in sample seeds, corridor width supports the
+  large lane at turns, same seed = same flags.
+- RenderSmokeTest updated for the new floors tuple (kind) and draw_block.
+- MapGenerationTests determinism now also compares flags_signature.
+- `python3 mapgen.py` self-test: 395 maps PASS (370 original + 25 new
+  template-coverage maps). _check_generated now ALSO runs clearance
+  validation; determinism ALSO compares flags. No old expectation was
+  deleted or relaxed; corridor width 2 and room growth changed layouts,
+  but all original validity/determinism/wave-count checks still pass.
+- ASCII dumps: `python3 mapgen.py --dump-templates` (one seed per template,
+  cropped stamped room). Legend: # wall O pillar = cover C crate B barrel
+  ~ hazard . corridor P spawn D door.
+
+### Performance / known notes
+- benchmark.py: map generation+validation avg 55 ms/map (was 5.8 ms before
+  templates) due to clearance flood fills; still under the 1 s target but
+  an optimization target for Phase 9 (cache standable cells / NumPy
+  flood fill). Wave update with 40 enemies: 0.28 ms/frame.
+- Gameplay is NOT yet flag-aware (collision/raycast is the next port
+  step): enemy spawn point selection can still pick a flagged cell, and
+  enemies may overlap debug blocks until then.
+- Many small rooms fall back to an empty room (logged WARNING); growth is
+  capped at 18x10 and tight maps may not reach native template size.
+
+### 5-line summary for the teacher
+1. We added the old game's five hand-made arena layouts as data, stored as
+   fractions so one layout scales to any room size.
+2. Each obstacle writes logical flags (what it blocks) into a separate
+   layer; floor/corridor cell types and gameplay are untouched.
+3. Corridors are now 2 cells wide and combat rooms can grow to 18x10.
+4. After stamping, a flood fill proves every cell each enemy size can use
+   is still reachable; bad stamps are retried mirrored/rotated, then the
+   room is left empty with a logged reason.
+5. Same seed always gives the same layout and the same obstacles; F1 in
+   the game draws the obstacles as colored isometric blocks.

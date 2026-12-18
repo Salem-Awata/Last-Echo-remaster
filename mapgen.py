@@ -2,43 +2,62 @@
 LAST ECHO - Procedural Grid Network Generation
 ==============================================
 
-A deterministic, seed-based generator for interconnected industrial
-layouts: rectangular rooms of random sizes joined by narrow orthogonal
-corridors with 90-degree turns. Pure logic - no Pygame dependency, so it
-can be tested headless.
+A deterministic, seed-based generator for compact industrial layouts:
+rectangular rooms of random sizes joined by SHORT orthogonal corridors
+with 90-degree turns. Pure logic - no Pygame dependency.
 
-Algorithm
----------
-1. ROOMS: seeded random non-overlapping rectangles on a logical grid,
-   with configurable size ranges and minimum padding between rooms.
-2. GRAPH: every *required* room is connected by a random spanning tree
-   (Prim's algorithm with random edge choice). Extra edges add loops and
-   alternative routes. The "linear" personality chains rooms instead of
-   building a tree. A configurable share of rooms is *optional* and is
-   deliberately left sealed - not every room is connected.
-3. CORRIDORS: Manhattan routing between room edges. Candidate routes are
-   L-shaped (horizontal-first / vertical-first) and Z-shaped (multi-turn),
-   shuffled and collision-checked against other rooms and map bounds.
-   Existing corridors may be reused. Failed routes fail the generation
-   attempt, which is retried with a deterministically derived seed.
+Modular connection-point growth (inspired by R.E.P.O.'s modular level
+assembly): the map is not scattered randomly. Generation starts with a
+single room and GROWS the network - each new room module is attached to
+a free connection point (side) of an existing module, a short corridor
+gap away. Relationships between spaces are created first; geometry
+follows. This keeps corridors short and maps compact by construction.
+
+Wave scaling
+------------
+room count grows with the wave number and caps at MAX_ROOMS:
+
+    rooms_for_wave(wave) = min(15, ceil(1 + (wave - 1) * 3 / 7))
+
+    wave  1 ->  1 room      wave 10 ->  5 rooms
+    wave  2 ->  2 rooms     wave 15 ->  7 rooms
+    wave  5 ->  3 rooms     wave 25 -> 12 rooms
+                                wave 33+ -> 15 rooms (max)
+
+Generation pipeline
+-------------------
+1. ROOMS: grow from a center start room. Each iteration picks a
+   connectable module, a free side, a short gap (1-3 cells by default)
+   and a random room size; the candidate is kept if it is in bounds and
+   does not overlap other modules (with padding). Up to 2 modules are
+   sealed (optional, never connected) - not every room is connected.
+2. GRAPH: every growth step adds a connection edge between matching
+   sides. "linear" grows a chain instead of a tree. Extra loop edges
+   between nearby modules add alternative routes (distance-limited, so
+   loops also stay short).
+3. CORRIDORS: Manhattan routing between room edges (L-shaped, Z-shaped
+   multi-turn, horizontal-first / vertical-first), collision-checked
+   against other rooms; existing corridors may be reused.
 4. VALIDATION: BFS flood-fill over the collision grid ensures every
    required room is reachable from the spawn, no walkable component
    lacks a room, and no corridor dead-ends in empty space. Invalid maps
-   are never accepted silently.
+   are regenerated with deterministically derived seeds.
 
 Map personalities (generation tendencies, not templates):
-    linear    - chain of rooms, no loops
+    linear    - chain of rooms, no loops, very short gaps
     branching - tree with dead ends, few loops
     complex   - many loops and alternative routes
-    compact   - small grid, rooms close together, short corridors
-    extended  - large grid, rooms far apart, long corridors
+    compact   - small grid, minimal gaps, shortest corridors
+    extended  - larger grid, bigger gaps (longer corridors allowed)
     hybrid    - randomly picks one of the above per generation
 
 Usage:
-    python mapgen.py                # self-test across seeds/personalities
+    python mapgen.py                # self-test across seeds/personalities/waves
     python mapgen.py --seed 42      # print one generated map as ASCII
+    python mapgen.py --wave 10      # print a wave-10 map (5 rooms)
 """
 
+import math
 import random
 from collections import deque
 from dataclasses import dataclass, replace
@@ -53,23 +72,35 @@ WALKABLE = {CORRIDOR, ROOM, SPECIAL}
 DIRECTIONS = {"N": (0, -1), "E": (1, 0), "S": (0, 1), "W": (-1, 0)}
 OPPOSITE = {"N": "S", "S": "N", "E": "W", "W": "E"}
 
+MAX_ROOMS = 15
+
 ROOM_TYPE_WEIGHTS = {"arena": 5, "treasure": 2, "hub": 2, "lab": 1}
 
 PERSONALITY_PRESETS = {
-    "linear": {"loop_probability": 0.0, "chain": True, "room_padding": 2},
-    "branching": {"loop_probability": 0.05, "chain": False, "room_padding": 2},
-    "complex": {"loop_probability": 0.45, "chain": False, "room_padding": 2},
+    "linear": {
+        "loop_probability": 0.0, "chain": True, "room_padding": 2,
+        "corridor_gap_max": 2,
+    },
+    "branching": {"loop_probability": 0.05, "chain": False},
+    "complex": {"loop_probability": 0.4, "chain": False},
     "compact": {
-        "loop_probability": 0.25, "chain": False, "room_padding": 1,
-        "grid_width": 64, "grid_height": 48,
-        "room_count_min": 10, "room_count_max": 16,
+        "loop_probability": 0.2, "chain": False, "room_padding": 1,
+        "grid_width": 48, "grid_height": 40,
+        "corridor_gap_max": 2,
+        "room_count_min": 6, "room_count_max": 12,
     },
     "extended": {
-        "loop_probability": 0.15, "chain": False, "room_padding": 4,
-        "grid_width": 128, "grid_height": 80,
-        "room_count_min": 8, "room_count_max": 14,
+        "loop_probability": 0.15, "chain": False, "room_padding": 3,
+        "grid_width": 96, "grid_height": 64,
+        "corridor_gap_min": 2, "corridor_gap_max": 5,
     },
 }
+
+
+def rooms_for_wave(wave):
+    """Target room count for a wave: 1 at wave 1, ~7 at wave 15, max 15."""
+    wave = max(1, int(wave))
+    return min(MAX_ROOMS, math.ceil(1 + (wave - 1) * 3 / 7))
 
 
 class GenerationError(Exception):
@@ -78,18 +109,23 @@ class GenerationError(Exception):
 
 @dataclass
 class GeneratorConfig:
-    grid_width: int = 96
-    grid_height: int = 64
-    room_count_min: int = 8
-    room_count_max: int = 16
+    grid_width: int = 64
+    grid_height: int = 48
+    room_count: int = 0  # 0 = random within [room_count_min, room_count_max]
+    room_count_min: int = 4
+    room_count_max: int = 10
     room_width_min: int = 4
-    room_width_max: int = 10
+    room_width_max: int = 8
     room_height_min: int = 4
-    room_height_max: int = 8
+    room_height_max: int = 6
     room_padding: int = 2
+    corridor_gap_min: int = 1
+    corridor_gap_max: int = 3
     chain: bool = False
-    loop_probability: float = 0.25
+    loop_probability: float = 0.2
+    loop_max_distance: int = 14
     optional_room_chance: float = 0.15
+    max_sealed_rooms: int = 2
     personality: str = "hybrid"
     max_routing_attempts: int = 12
     max_generation_attempts: int = 20
@@ -199,7 +235,7 @@ class MapGenerator:
         self.doors = set()
         self.grid = None
         self.spawn = None
-        self.personality = self.config.personality
+        self.personality = self.base_config.personality
         self.seed = None
 
     # ------------------------------------------------------------------ API
@@ -230,9 +266,8 @@ class MapGenerator:
         self._resolve_personality(rng)
         cfg = self.config
         self.grid = MapGrid(cfg.grid_width, cfg.grid_height)
-        self.rooms = self.generate_rooms(rng)
+        self.rooms, self.graph = self.generate_network(rng)
         self._rasterize_rooms()
-        self.graph = self.generate_connection_graph(rng)
         self.corridors = self.route_corridors(rng)
         self._rasterize_corridors()
         self._compute_doors()
@@ -255,42 +290,157 @@ class MapGenerator:
         return (ax - padding < bx + bw and bx < ax + aw + padding
                 and ay - padding < by + bh and by < ay + ah + padding)
 
-    def generate_rooms(self, rng):
-        cfg = self.config
-        target = rng.randint(cfg.room_count_min, cfg.room_count_max)
-        rooms = []
-        for _ in range(target * 80):
-            if len(rooms) >= target:
-                break
-            w = rng.randint(cfg.room_width_min, cfg.room_width_max)
-            h = rng.randint(cfg.room_height_min, cfg.room_height_max)
-            x = rng.randint(1, cfg.grid_width - w - 2)
-            y = rng.randint(1, cfg.grid_height - h - 2)
-            candidate = (x, y, w, h)
-            if any(self._intersects_with_padding(candidate, (r.x, r.y, r.w, r.h),
-                                                 cfg.room_padding) for r in rooms):
-                continue
-            rooms.append(Room(len(rooms), x, y, w, h))
-        if len(rooms) < 2:
-            raise GenerationError(f"only {len(rooms)} rooms placed")
+    def _fits(self, x, y, w, h, rooms):
+        candidate = (x, y, w, h)
+        return not any(self._intersects_with_padding(
+            candidate, (r.x, r.y, r.w, r.h), self.config.room_padding) for r in rooms)
 
+    def _candidate_position(self, rng, parent, side, gap, w, h):
+        """Position a new module just outside one side of the parent module.
+
+        The offset along the edge is randomized so corridors can turn.
+        """
+        cfg = self.config
+        px, py, pw, ph = parent.x, parent.y, parent.w, parent.h
+        if side == "E":
+            x = px + pw + gap
+            y = py + rng.randint(-(h - 1), ph - 1)
+        elif side == "W":
+            x = px - gap - w
+            y = py + rng.randint(-(h - 1), ph - 1)
+        elif side == "S":
+            y = py + ph + gap
+            x = px + rng.randint(-(w - 1), pw - 1)
+        else:  # N
+            y = py - gap - h
+            x = px + rng.randint(-(w - 1), pw - 1)
+        if x < 1 or y < 1 or x + w > cfg.grid_width - 1 or y + h > cfg.grid_height - 1:
+            return None
+        return (x, y)
+
+    def generate_network(self, rng):
+        """Grow the module network from one start room via connection points."""
+        cfg = self.config
+        if cfg.room_count > 0:
+            target = min(cfg.room_count, MAX_ROOMS)
+        else:
+            target = rng.randint(cfg.room_count_min, cfg.room_count_max)
+        target = max(1, target)
+
+        rooms = []
+        graph = MapGraph()
+        used_sides = {}  # room.id -> set of sides already used for growth
+        sealed = set()   # ids of optional modules with no connections
+
+        # First module near the center of the grid.
+        w = rng.randint(cfg.room_width_min, cfg.room_width_max)
+        h = rng.randint(cfg.room_height_min, cfg.room_height_max)
+        x = max(1, min(cfg.grid_width - w - 2, (cfg.grid_width - w) // 2 + rng.randint(-2, 2)))
+        y = max(1, min(cfg.grid_height - h - 2, (cfg.grid_height - h) // 2 + rng.randint(-2, 2)))
+        first = Room(0, x, y, w, h, room_type="start", required=True)
+        rooms.append(first)
+        used_sides[first.id] = set()
+        chain_end = first
+
+        gap_lo = max(cfg.corridor_gap_min, cfg.room_padding)
+        gap_hi = max(cfg.corridor_gap_max, gap_lo)
+
+        max_attempts = target * 300
+        attempts = 0
+        while len(rooms) < target and attempts < max_attempts:
+            attempts += 1
+            if cfg.chain:
+                if graph.degree(chain_end) >= 4:
+                    break
+                parent = chain_end
+            else:
+                growable = [r for r in rooms
+                            if r.id not in sealed and graph.degree(r) < 4]
+                if not growable:
+                    break
+                parent = rng.choice(growable)
+
+            free_sides = [s for s in DIRECTIONS if s not in used_sides[parent.id]]
+            if not free_sides:
+                if cfg.chain:
+                    break
+                continue
+            side = rng.choice(free_sides)
+            gap = rng.randint(gap_lo, gap_hi)
+
+            if attempts > target * 100:
+                w, h = cfg.room_width_min, cfg.room_height_min
+            else:
+                w = rng.randint(cfg.room_width_min, cfg.room_width_max)
+                h = rng.randint(cfg.room_height_min, cfg.room_height_max)
+
+            pos = self._candidate_position(rng, parent, side, gap, w, h)
+            if pos is None or not self._fits(pos[0], pos[1], w, h, rooms):
+                continue
+
+            room = Room(len(rooms), pos[0], pos[1], w, h)
+            rooms.append(room)
+            used_sides[room.id] = set()
+
+            if (len(rooms) > 1 and len(sealed) < cfg.max_sealed_rooms
+                    and rng.random() < cfg.optional_room_chance):
+                # Sealed module: placed nearby but never connected.
+                room.required = False
+                sealed.add(room.id)
+            else:
+                room.required = True
+                graph.add_edge((parent, room, side, OPPOSITE[side]))
+                used_sides[parent.id].add(side)
+                used_sides[room.id].add(OPPOSITE[side])
+                chain_end = room
+
+        tolerance = min(2, target // 3)
+        if len(rooms) < max(1, target - tolerance):
+            raise GenerationError(f"growth stalled at {len(rooms)}/{target} rooms")
+
+        # Room types: start = first module, boss = farthest connected module.
         start = rooms[0]
         start.room_type = "start"
         start.required = True
-        sx, sy = start.center
-        boss = max(rooms[1:],
-                   key=lambda r: abs(r.center[0] - sx) + abs(r.center[1] - sy))
-        boss.room_type = "boss"
-        boss.required = True
+        sealed.discard(start.id)
+        connected = [r for r in rooms if r.id not in sealed and r is not start]
+        boss = None
+        if connected:
+            sx, sy = start.center
+            boss = max(connected,
+                       key=lambda r: abs(r.center[0] - sx) + abs(r.center[1] - sy))
+            boss.room_type = "boss"
+            boss.required = True
+
         types = list(ROOM_TYPE_WEIGHTS.keys())
         weights = list(ROOM_TYPE_WEIGHTS.values())
         for room in rooms:
-            if room in (start, boss):
+            if room is start or room is boss:
                 continue
-            room.room_type = rng.choices(types, weights=weights)[0]
-            # Optional rooms are sealed: not every room is connected.
-            room.required = rng.random() >= cfg.optional_room_chance
-        return rooms
+            if room.id in sealed:
+                room.room_type = "treasure"  # sealed vaults
+                room.required = False
+            else:
+                room.room_type = rng.choices(types, weights=weights)[0]
+                room.required = True
+
+        # Extra loop edges between nearby connected modules (short routes).
+        if not cfg.chain:
+            linked = [r for r in rooms if r.id not in sealed]
+            pairs = [(a, b) for i, a in enumerate(linked) for b in linked[i + 1:]
+                     if not graph.has_edge(a, b)]
+            rng.shuffle(pairs)
+            for a, b in pairs:
+                if rng.random() >= cfg.loop_probability:
+                    continue
+                if graph.degree(a) >= 4 or graph.degree(b) >= 4:
+                    continue
+                ac, bc = a.center, b.center
+                if abs(ac[0] - bc[0]) + abs(ac[1] - bc[1]) > cfg.loop_max_distance:
+                    continue
+                graph.add_edge(self._make_edge(rng, a, b))
+
+        return rooms, graph
 
     def _rasterize_rooms(self):
         for room in self.rooms:
@@ -314,47 +464,6 @@ class MapGenerator:
             side_a = rng.choice(list(DIRECTIONS.keys()))
         side_b = OPPOSITE[side_a] if rng.random() < 0.75 else rng.choice(list(DIRECTIONS.keys()))
         return (a, b, side_a, side_b)
-
-    def generate_connection_graph(self, rng):
-        cfg = self.config
-        graph = MapGraph()
-        required = [r for r in self.rooms if r.required]
-
-        chain = self.config.chain
-
-        if chain and len(required) >= 2:
-            order = required[:]
-            rng.shuffle(order)
-            for a, b in zip(order, order[1:]):
-                graph.add_edge(self._make_edge(rng, a, b))
-            return graph
-
-        # Randomized Prim: random spanning tree guarantees connectivity.
-        # in_tree is a list (not a set) so iteration order is deterministic.
-        in_tree = [required[0]]
-        in_tree_ids = {required[0].id}
-        while len(in_tree) < len(required):
-            candidates = [(a, b) for a in in_tree for b in required if b.id not in in_tree_ids]
-            a, b = rng.choice(candidates)
-            graph.add_edge(self._make_edge(rng, a, b))
-            in_tree.append(b)
-            in_tree_ids.add(b.id)
-
-        # Extra edges: loops and alternative routes with controlled randomness.
-        pairs = [(a, b) for i, a in enumerate(required) for b in required[i + 1:]
-                 if not graph.has_edge(a, b)]
-        rng.shuffle(pairs)
-        max_distance = max(cfg.grid_width, cfg.grid_height) // 2
-        for a, b in pairs:
-            if rng.random() >= cfg.loop_probability:
-                continue
-            if graph.degree(a) >= 4 or graph.degree(b) >= 4:
-                continue
-            ac, bc = a.center, b.center
-            if abs(ac[0] - bc[0]) + abs(ac[1] - bc[1]) > max_distance:
-                continue
-            graph.add_edge(self._make_edge(rng, a, b))
-        return graph
 
     # --------------------------------------------------------------- routing
 
@@ -422,8 +531,7 @@ class MapGenerator:
         for (a, b, side_a, side_b) in self.graph.edges:
             path = self._route_with_retries(rng, a, side_a, b, side_b)
             if path is None:
-                raise GenerationError(
-                    f"could not route corridor {a.id}->{b.id}")
+                raise GenerationError(f"could not route corridor {a.id}->{b.id}")
             corridors.append(path)
         return corridors
 
@@ -553,36 +661,65 @@ def _ascii_map(generator):
     return "\n".join(lines)
 
 
+def _check_generated(generator, label, failures, layouts):
+    errors = MapValidator(generator.grid, generator.rooms, generator.spawn).validate()
+    if errors:
+        failures.append(f"{label}: {errors[:3]}")
+        return
+    layouts.add(tuple(tuple(row) for row in generator.grid.cells))
+    start = generator.rooms[0].center
+    boss = next((r for r in generator.rooms if r.room_type == "boss"), None)
+    if boss is not None and bfs_path(generator.grid, start, boss.center) is None:
+        failures.append(f"{label}: no path start->boss")
+
+
 def self_test(seeds_per_personality=50):
     personalities = ["linear", "branching", "complex", "compact", "extended", "hybrid"]
     total = 0
     failures = []
     layouts = set()
+
     for personality in personalities:
         for seed in range(seeds_per_personality):
-            generator = MapGenerator(GeneratorConfig(personality=personality))
+            label = f"{personality}/seed {seed}"
             total += 1
+            generator = MapGenerator(GeneratorConfig(personality=personality))
             try:
                 generator.generate(seed)
             except RuntimeError as exc:
-                failures.append(f"{personality}/seed {seed}: {exc}")
+                failures.append(f"{label}: {exc}")
                 continue
-            errors = MapValidator(generator.grid, generator.rooms, generator.spawn).validate()
-            if errors:
-                failures.append(f"{personality}/seed {seed}: {errors[:3]}")
-                continue
-            layouts.add(tuple(tuple(row) for row in generator.grid.cells))
-            start = generator.rooms[0].center
-            boss = next(r for r in generator.rooms if r.room_type == "boss")
-            if bfs_path(generator.grid, start, boss.center) is None:
-                failures.append(f"{personality}/seed {seed}: no path start->boss")
-            # Determinism: same seed must reproduce the identical grid.
+            _check_generated(generator, label, failures, layouts)
             again = MapGenerator(GeneratorConfig(personality=personality))
             again.generate(seed)
             if again.grid.cells != generator.grid.cells:
-                failures.append(f"{personality}/seed {seed}: not deterministic")
+                failures.append(f"{label}: not deterministic")
+
+    # Wave scaling: formula and generated room counts.
+    expected = {1: 1, 2: 2, 5: 3, 10: 5, 15: 7, 20: 10, 25: 12, 40: 15}
+    for wave, want in expected.items():
+        got = rooms_for_wave(wave)
+        if got != want:
+            failures.append(f"rooms_for_wave({wave}) = {got}, expected {want}")
+    for wave in [1, 2, 5, 10, 15, 25, 40]:
+        target = rooms_for_wave(wave)
+        tolerance = min(2, target // 3)
+        for seed in range(10):
+            label = f"wave {wave}/seed {seed}"
+            total += 1
+            generator = MapGenerator(GeneratorConfig(room_count=target))
+            try:
+                generator.generate(seed)
+            except RuntimeError as exc:
+                failures.append(f"{label}: {exc}")
+                continue
+            _check_generated(generator, label, failures, layouts)
+            count = len(generator.rooms)
+            if not (target - tolerance <= count <= target):
+                failures.append(f"{label}: {count} rooms, target {target} (+/-{tolerance})")
+
     print(f"Generated and validated {total} maps "
-          f"({len(layouts)} unique layouts) across {len(personalities)} personalities.")
+          f"({len(layouts)} unique layouts): 6 personalities + 7 wave sizes.")
     if failures:
         print(f"FAILURES ({len(failures)}):")
         for failure in failures[:20]:
@@ -594,11 +731,14 @@ def self_test(seeds_per_personality=50):
 
 if __name__ == "__main__":
     import sys
-    if "--seed" in sys.argv:
-        seed = int(sys.argv[sys.argv.index("--seed") + 1])
-        gen = MapGenerator()
+    if "--seed" in sys.argv or "--wave" in sys.argv:
+        seed = int(sys.argv[sys.argv.index("--seed") + 1]) if "--seed" in sys.argv else 42
+        wave = int(sys.argv[sys.argv.index("--wave") + 1]) if "--wave" in sys.argv else None
+        config = GeneratorConfig(room_count=rooms_for_wave(wave)) if wave else GeneratorConfig()
+        gen = MapGenerator(config)
         gen.generate(seed)
-        print(f"seed={seed} personality={gen.personality} "
+        suffix = f" wave={wave} target={rooms_for_wave(wave)}" if wave else ""
+        print(f"seed={seed} personality={gen.personality}{suffix} "
               f"rooms={len(gen.rooms)} corridors={len(gen.corridors)}")
         print(_ascii_map(gen))
     else:

@@ -13,8 +13,10 @@ Controls:
     ESC     - quit
 
 Usage:
-    python procedural_arena.py           # random seed
+    python procedural_arena.py           # random seed, random room count
     python procedural_arena.py 12345     # fixed seed
+    python procedural_arena.py --wave 10 # wave 10 map (~5 rooms)
+    python procedural_arena.py --wave 15 12345
 """
 
 import math
@@ -25,10 +27,35 @@ import pygame
 
 from mapgen import (
     CORRIDOR, EMPTY, ROOM, SPECIAL, WALKABLE, DIRECTIONS,
-    GeneratorConfig, MapGenerator,
+    GeneratorConfig, MapGenerator, rooms_for_wave,
 )
 
-SEED = int(sys.argv[1]) if len(sys.argv) > 1 else random.randrange(0, 2**31)
+
+def parse_args(argv):
+    seed = None
+    wave = None
+    i = 0
+    while i < len(argv):
+        if argv[i] == "--wave" and i + 1 < len(argv):
+            wave = int(argv[i + 1])
+            i += 2
+        elif argv[i].lstrip("-").isdigit():
+            seed = int(argv[i])
+            i += 1
+        else:
+            i += 1
+    if seed is None:
+        seed = random.randrange(0, 2**31)
+    return seed, wave
+
+
+SEED, WAVE = parse_args(sys.argv[1:])
+
+
+def make_config():
+    if WAVE is not None:
+        return GeneratorConfig(room_count=rooms_for_wave(WAVE))
+    return GeneratorConfig()
 
 SCREEN_WIDTH = 1280
 SCREEN_HEIGHT = 800
@@ -307,7 +334,8 @@ class RenderMap:
 
 
 def main():
-    generator = MapGenerator(GeneratorConfig())
+    config = make_config()
+    generator = MapGenerator(config)
     generator.generate(SEED)
     render_map = RenderMap(generator)
 
@@ -350,7 +378,7 @@ def main():
     def regenerate(new_seed):
         nonlocal generator, render_map, player_column, player_row
         nonlocal current_seed
-        gen = MapGenerator(GeneratorConfig())
+        gen = MapGenerator(config)
         gen.generate(new_seed)
         generator = gen
         render_map = RenderMap(gen)
@@ -470,13 +498,16 @@ def main():
             draw_wall(sx, sy)
 
         # HUD
-        pygame.draw.rect(screen, (13, 30, 46), (22, 20, 380, 92), border_radius=8)
-        pygame.draw.rect(screen, (39, 75, 94), (22, 20, 380, 92), 1, border_radius=8)
+        pygame.draw.rect(screen, (13, 30, 46), (22, 20, 480, 92), border_radius=8)
+        pygame.draw.rect(screen, (39, 75, 94), (22, 20, 480, 92), 1, border_radius=8)
         screen.blit(title_surf, (34, 24))
-        info = small_font.render(
-            f"SEED {current_seed}  |  {generator.personality}  |  "
-            f"{len(generator.rooms)} rooms  |  zoom {zoom:.2f}",
-            True, cyan)
+        info_parts = [f"SEED {current_seed}"]
+        if WAVE is not None:
+            info_parts.append(f"WAVE {WAVE}")
+        info_parts.append(generator.personality)
+        info_parts.append(f"{len(generator.rooms)} rooms")
+        info_parts.append(f"zoom {zoom:.2f}")
+        info = small_font.render("  |  ".join(info_parts), True, cyan)
         screen.blit(info, (36, 66))
         mode_text = "OVERVIEW (M to return)" if overview else "F1: debug overlay"
         if debug:

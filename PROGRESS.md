@@ -366,3 +366,101 @@ Full addendum also added to docs/LEGACY_SPEC.md. Summary:
    Dependency: unified render queue (Phase 2) must come before/with props.
 9. legacy/md kept as docs/LEGACY_SPEC.md on this branch; original remains
    on legacy-archive. legacy/old_main.py stays the reference there.
+
+## Legacy port step: map templates + validation (logical grid only)
+
+Branch: vibe/legacy-templates-a17804 (based on the Phase 1 tip ff22138;
+rebase onto arena-design-preview after PR #1 is merged).
+
+### New files
+- constants.py: PX_PER_TILE=48 (one place for legacy px->tile conversion)
+  and CLEARANCE_MARGIN=0.2 for the lane rule.
+- templates.py: all 5 legacy templates as room FRACTIONS
+  fx=(x-50)/860, fy=(y-112)/492, fw=w/860, fh=h/492. Legacy pillars are
+  center+radius, converted to bounding-square fractions. Destructibles
+  labelled barrel (authored width <=24) vs crate. template_for_wave():
+  1-5 foundry, 6-9 reactor, 11-15 depot, 16+ killbox; waves 10/20 stamp
+  ONLY the boss room with the boss template; non-combat rooms never stamped.
+- grid_flags.py: CellFlags + OBSTACLE_FLAGS (wall/pillar block
+  move+shots+sight; cover blocks move+shots NOT sight; destructibles block
+  until destroyed hp30 crate / hp12 explosive barrel; hazard walkable),
+  lane_for_radius() = ceil(2*radius+PX margin), can_move() lane-band flood
+  fill, standable_cells(), validate_clearance(), orientation mirroring,
+  stamp_template() with keepouts + MAX_OBSTACLES=18, flags_signature().
+
+### mapgen.py changes
+- GeneratorConfig: corridor_width=2 (default), wave=1, stamp_templates,
+  grow_combat_rooms, combat_room_width_max=18, combat_room_height_max=10.
+- MapGrid keeps a separate flags layer + blocked set + is_traversable().
+  is_walkable() (cell types) is UNCHANGED, so gameplay collision/pathfinding
+  is untouched in this step; flags are used by validation now and by the
+  later collision/raycast step.
+- Corridors rasterize `corridor_width` cells (perpendicular side, both
+  directions at turns). Width 1 reproduces the old behaviour.
+- Arena/boss rooms grow deterministically toward 18x10 BEFORE rasterizing
+  rooms and routing corridors (start room never grows, spawn never moves).
+- Two RNG streams per attempt: layout rng (attempt seed) and visual rng
+  (attempt seed + 1001) for template orientation order. Same seed = same
+  cells AND same flags.
+- Per combat room: try 4 orientations, keep first that passes clearance
+  validation; otherwise fall back to an EMPTY room and log the reason.
+  Final strict clearance failure discards the whole attempt (retry with
+  derived seed), then RuntimeError after max attempts.
+
+### Validation interpretation (deliberate)
+Strict "every traversable cell reachable at lane 2" is impossible with the
+legacy templates: they contain 1-cell gaps between a pillar and cover that
+a large enemy cannot occupy at any room size. So "walkable" is evaluated
+PER RADIUS CLASS: small class must reach EVERY traversable cell; the large
+class must reach every cell it can actually stand in (cells in too-narrow
+gaps are not walkable for that class). Room centres, spawn and corridors
+are always standable and must be reachable at both classes.
+
+### Renderer (last_echo_game.py)
+- F1 debug mode paints logical flags as colored isometric blocks
+  (draw_block): wall/pillar full height, cover low (0.35), crate/barrel
+  (0.7); hazards are a flat orange floor tint. Blocks are depth-sorted
+  with walls around the player. Non-debug rendering is unchanged.
+- RenderMap floors now carry the flag kind; a blocks list feeds debug draw.
+- Game passes wave into GeneratorConfig so templates match the starting
+  wave (map is generated once; per-wave regeneration is future work).
+
+### Tests (deliberate updates to the old checks)
+- `python3 -m unittest test_last_echo -v`: 27 tests PASS (was 20).
+  New TemplateTests: fraction conversion vs legacy coords, kind flags,
+  wave->template mapping, clearance+keepouts over 5 waves x 3 seeds,
+  every template stamps in sample seeds, corridor width supports the
+  large lane at turns, same seed = same flags.
+- RenderSmokeTest updated for the new floors tuple (kind) and draw_block.
+- MapGenerationTests determinism now also compares flags_signature.
+- `python3 mapgen.py` self-test: 395 maps PASS (370 original + 25 new
+  template-coverage maps). _check_generated now ALSO runs clearance
+  validation; determinism ALSO compares flags. No old expectation was
+  deleted or relaxed; corridor width 2 and room growth changed layouts,
+  but all original validity/determinism/wave-count checks still pass.
+- ASCII dumps: `python3 mapgen.py --dump-templates` (one seed per template,
+  cropped stamped room). Legend: # wall O pillar = cover C crate B barrel
+  ~ hazard . corridor P spawn D door.
+
+### Performance / known notes
+- benchmark.py: map generation+validation avg 55 ms/map (was 5.8 ms before
+  templates) due to clearance flood fills; still under the 1 s target but
+  an optimization target for Phase 9 (cache standable cells / NumPy
+  flood fill). Wave update with 40 enemies: 0.28 ms/frame.
+- Gameplay is NOT yet flag-aware (collision/raycast is the next port
+  step): enemy spawn point selection can still pick a flagged cell, and
+  enemies may overlap debug blocks until then.
+- Many small rooms fall back to an empty room (logged WARNING); growth is
+  capped at 18x10 and tight maps may not reach native template size.
+
+### 5-line summary for the teacher
+1. We added the old game's five hand-made arena layouts as data, stored as
+   fractions so one layout scales to any room size.
+2. Each obstacle writes logical flags (what it blocks) into a separate
+   layer; floor/corridor cell types and gameplay are untouched.
+3. Corridors are now 2 cells wide and combat rooms can grow to 18x10.
+4. After stamping, a flood fill proves every cell each enemy size can use
+   is still reachable; bad stamps are retried mirrored/rotated, then the
+   room is left empty with a logged reason.
+5. Same seed always gives the same layout and the same obstacles; F1 in
+   the game draws the obstacles as colored isometric blocks.

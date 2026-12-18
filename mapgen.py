@@ -72,16 +72,26 @@ Usage:
     python mapgen.py --wave 10      # print a wave-10 map (5 rooms)
 """
 
+import logging
 import math
 import random
 from collections import deque
 from dataclasses import dataclass, replace
 import heapq
 
+from grid_flags import (
+    ORIENTATIONS, VALIDATION_LANES, baseline_unreachable, flags_signature,
+    stamp_template, validate_clearance,
+)
+from templates import TEMPLATES, template_for_wave
+
 try:
     import numpy as np
 except ImportError:  # NumPy is an optional accelerator, not a requirement.
     np = None
+
+logger = logging.getLogger(__name__)
+logger.addHandler(logging.NullHandler())  # library: don't print unless configured
 
 EMPTY = 0
 CORRIDOR = 1
@@ -150,6 +160,13 @@ class GeneratorConfig:
     personality: str = "hybrid"
     max_routing_attempts: int = 12
     max_generation_attempts: int = 20
+    # Legacy template port (logical grid only):
+    corridor_width: int = 2       # main routes are 2 cells wide by default
+    wave: int = 1                 # drives which template gets stamped
+    stamp_templates: bool = True  # False = plain rooms/corridors only
+    grow_combat_rooms: bool = True  # arena/boss rooms may grow toward 18x10
+    combat_room_width_max: int = 18
+    combat_room_height_max: int = 10
 
 
 class Room:
@@ -189,11 +206,20 @@ class Room:
 
 
 class MapGrid:
-    """Logical collision grid, independent of rendering."""
+    """Logical collision grid, independent of rendering.
+
+    cells  : floor/corridor cell types (gameplay walkability for now).
+    flags  : separate per-cell obstacle layer from templates.py. It never
+             changes cell types, so visuals/props cannot alter the plain
+             layout; validation and the later collision step use
+             is_traversable(), which respects the flags.
+    """
 
     def __init__(self, width, height, fill=EMPTY):
         self.width, self.height = width, height
         self.cells = [[fill] * width for _ in range(height)]
+        self.flags = [[None] * width for _ in range(height)]
+        self.blocked = set()  # cells whose flag.blocks_move is True
 
     def in_bounds(self, x, y):
         return 0 <= x < self.width and 0 <= y < self.height
@@ -207,6 +233,27 @@ class MapGrid:
 
     def is_walkable(self, x, y):
         return self.get(x, y) in WALKABLE
+
+    def flag_at(self, x, y):
+        return self.flags[y][x] if self.in_bounds(x, y) else None
+
+    def set_flag(self, x, y, flag):
+        if not self.in_bounds(x, y):
+            return
+        old = self.flags[y][x]
+        if old is not None and old.blocks_move:
+            self.blocked.discard((x, y))
+        self.flags[y][x] = flag
+        if flag is not None and flag.blocks_move:
+            self.blocked.add((x, y))
+
+    def clear_flags_in(self, cells):
+        for (x, y) in cells:
+            self.set_flag(x, y, None)
+
+    def is_traversable(self, x, y):
+        """Walkable cell type AND not blocked by an obstacle flag."""
+        return self.is_walkable(x, y) and (x, y) not in self.blocked
 
     def walkable_mask(self):
         """Boolean NumPy array of walkable cells, or None without NumPy.
@@ -308,20 +355,28 @@ class MapGenerator:
         self.start_room = None
         self.personality = self.base_config.personality
         self.seed = None
+        self.stamped = []  # (room_id, template_key, orientation, placed)
 
     # ------------------------------------------------------------------ API
 
     def generate(self, seed):
-        """Generate a valid map for seed. Deterministic: same seed, same map."""
+        """Generate a valid map for seed. Deterministic: same seed, same map.
+
+        Two independent random streams per attempt:
+          rng         - layout (rooms/corridors), seed derived from `seed`
+          visual_rng  - template choice/stamping, seed + 1001
+        So visual changes can never alter the logical layout.
+        """
+        self.seed = seed
         last_errors = []
         for attempt in range(self.config.max_generation_attempts):
             attempt_seed = seed + 7919 * attempt
             rng = random.Random(attempt_seed)
+            visual_rng = random.Random(attempt_seed + 1001)
             try:
-                self._generate_once(rng)
+                self._generate_once(rng, visual_rng)
                 errors = MapValidator(self.grid, self.rooms, self.spawn).validate()
                 if not errors:
-                    self.seed = seed
                     return self
                 last_errors = errors
             except GenerationError as exc:
@@ -333,11 +388,13 @@ class MapGenerator:
 
     # ------------------------------------------------------------ generation
 
-    def _generate_once(self, rng):
+    def _generate_once(self, rng, visual_rng):
         self._resolve_personality(rng)
         cfg = self.config
         self.grid = MapGrid(cfg.grid_width, cfg.grid_height)
         self.rooms, self.graph = self.generate_network(rng)
+        if cfg.grow_combat_rooms:
+            self._grow_combat_rooms()
         self._rasterize_rooms()
         self.corridors = self.route_corridors(rng)
         self._rasterize_corridors()
@@ -345,6 +402,17 @@ class MapGenerator:
         self.spawn = self.start_room.center
         if not self.grid.is_walkable(*self.spawn):
             raise GenerationError("spawn is not walkable")
+        if cfg.stamp_templates:
+            self.stamped = []
+            self._stamp_templates(visual_rng)
+            # Final rule: after rasterizing obstacles, every traversable cell
+            # must be reachable at BOTH radius classes (small and brute/boss).
+            # Per-room retries/fallback in _stamp_templates fix room-caused
+            # failures; anything left here is a baseline map problem, so the
+            # whole attempt is discarded and retried with a derived seed.
+            errors = validate_clearance(self.grid, self.spawn)
+            if errors:
+                raise GenerationError(f"clearance validation failed: {errors[:2]}")
 
     def _resolve_personality(self, rng):
         choice = self.base_config.personality
@@ -627,10 +695,34 @@ class MapGenerator:
         return corridors
 
     def _rasterize_corridors(self):
+        """Rasterize corridors with the configured width (default 2 cells).
+
+        Each path cell also claims `corridor_width - 1` cells to one
+        perpendicular side (right side of travel). At turns BOTH segment
+        directions are applied, so the turn keeps its width instead of
+        pinching to one cell. Width 1 reproduces the old behaviour exactly.
+        """
+        width = max(1, self.config.corridor_width)
         for path in self.corridors:
-            for (x, y) in path:
+            for i, (x, y) in enumerate(path):
                 if self.grid.get(x, y) == EMPTY:
                     self.grid.set(x, y, CORRIDOR)
+                directions = set()
+                if i > 0:
+                    directions.add(self._step_direction(path[i - 1], (x, y)))
+                if i + 1 < len(path):
+                    directions.add(self._step_direction((x, y), path[i + 1]))
+                for (dx, dy) in directions:
+                    px, py = (0, 1) if dx != 0 else (1, 0)
+                    for k in range(1, width):
+                        cx, cy = x + px * k, y + py * k
+                        if self.grid.get(cx, cy) == EMPTY:
+                            self.grid.set(cx, cy, CORRIDOR)
+
+    @staticmethod
+    def _step_direction(a, b):
+        return (int(math.copysign(1, b[0] - a[0])) if b[0] != a[0] else 0,
+                int(math.copysign(1, b[1] - a[1])) if b[1] != a[1] else 0)
 
     def _compute_doors(self):
         """One door per corridor endpoint - never whole strips of wall.
@@ -646,6 +738,103 @@ class MapGenerator:
                 for dx, dy in DIRECTIONS.values():
                     if self.grid.get(x + dx, y + dy) == ROOM:
                         self.doors.add((x + dx, y + dy))
+
+
+    # ------------------------------------------------------- legacy templates
+
+    def _grow_combat_rooms(self):
+        """Grow arena/boss rooms toward 18x10 so templates fit natively.
+
+        Runs AFTER the network graph is built but BEFORE rooms are
+        rasterized and corridors are routed, so corridors use the new edges.
+        Growth is deterministic (no randomness): +2 width / +1 height per
+        step while the room fits with padding and stays in bounds. The start
+        room is never grown, so the player spawn never moves.
+        """
+        cfg = self.config
+        for room in self.rooms:
+            if room.room_type not in ("arena", "boss"):
+                continue
+            others = [r for r in self.rooms if r is not room]
+            for _ in range(8):
+                grew = False
+                if room.w + 2 <= cfg.combat_room_width_max:
+                    new_w = room.w + 2
+                    if (room.x + new_w <= cfg.grid_width - 1
+                            and self._fits(room.x, room.y, new_w, room.h, others)):
+                        room.w = new_w
+                        grew = True
+                if room.h + 1 <= cfg.combat_room_height_max:
+                    new_h = room.h + 1
+                    if (room.y + new_h <= cfg.grid_height - 1
+                            and self._fits(room.x, room.y, room.w, new_h, others)):
+                        room.h = new_h
+                        grew = True
+                if not grew:
+                    break
+
+    def _keepout_cells(self, room):
+        """Cells that must stay clear: room centre, spawn, doors/mouths.
+
+        A 3x3 block around each point covers the centre, the player spawn
+        and every door/corridor mouth without needing exact geometry.
+        """
+        keep = set()
+        for (px, py) in [room.center, self.spawn, *self.doors]:
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    keep.add((px + dx, py + dy))
+        return keep
+
+    def _stamp_templates(self, visual_rng):
+        """Stamp wave templates into combat rooms with validation retries.
+
+        For each arena/boss room: pick the template for this wave, try the
+        four orientations (normal/mirrored/rotated) in a visual-RNG order,
+        and keep the first one whose clearance validation passes. If none
+        works, fall back to an EMPTY room and log the reason. Template
+        choice and orientation order use visual_rng (seed + 1001), never
+        the layout RNG, so the logical layout stays deterministic.
+        """
+        cfg = self.config
+        baseline = baseline_unreachable(self.grid, self.spawn)
+        if any(baseline.values()):
+            logger.warning("seed %s: baseline map already has unreachable "
+                           "cells before stamping", self.seed)
+        for room in self.rooms:
+            if room.room_type not in ("arena", "boss"):
+                continue
+            key = template_for_wave(cfg.wave, room.room_type)
+            if key is None:
+                continue
+            template = TEMPLATES[key]
+            keepouts = self._keepout_cells(room)
+            room_cells = set(room.cells())
+            orientations = list(ORIENTATIONS)
+            visual_rng.shuffle(orientations)
+            stamped = False
+            for orientation in orientations:
+                self.grid.clear_flags_in(room_cells)
+                placed = stamp_template(self.grid, room, template,
+                                        orientation, keepouts)
+                if placed == 0:
+                    continue
+                errors = validate_clearance(self.grid, self.spawn,
+                                            baseline=baseline)
+                if not errors:
+                    stamped = True
+                    self.stamped.append((room.id, key, orientation, placed))
+                    logger.info("seed %s room %s: stamped %s (%s), %d obstacles",
+                                self.seed, room.id, key, orientation, placed)
+                    break
+                logger.info("seed %s room %s: %s failed: %s",
+                            self.seed, room.id, orientation, errors[:1])
+            if not stamped:
+                self.grid.clear_flags_in(room_cells)
+                logger.warning(
+                    "seed %s room %s: template %s failed validation in all "
+                    "orientations; fell back to an EMPTY room",
+                    self.seed, room.id, key)
 
 
 # ---------------------------------------------------------------- validation
@@ -775,17 +964,30 @@ class MapValidator:
 
 # ------------------------------------------------------------------ self test
 
-def _ascii_map(generator):
+FLAG_CHARS = {
+    "wall": "#", "pillar": "O", "cover": "=",
+    "destructible_crate": "C", "destructible_barrel": "B", "hazard": "~",
+}
+
+
+def _ascii_map(generator, crop=None):
     grid = generator.grid
+    if crop is None:
+        x0, y0, x1, y1 = 0, 0, grid.width, grid.height
+    else:
+        x0, y0, x1, y1 = crop
     lines = []
-    for y in range(grid.height):
+    for y in range(y0, y1):
         row = []
-        for x in range(grid.width):
+        for x in range(x0, x1):
             cell = grid.get(x, y)
+            flag = grid.flag_at(x, y)
             if (x, y) == generator.spawn:
                 row.append("P")
             elif (x, y) in generator.doors:
                 row.append("D")
+            elif flag is not None:
+                row.append(FLAG_CHARS.get(flag.kind, "?"))
             elif cell == ROOM:
                 row.append(" ")
             elif cell == CORRIDOR:
@@ -796,8 +998,15 @@ def _ascii_map(generator):
     return "\n".join(lines)
 
 
+def _room_crop(generator, room, margin=2):
+    return (max(0, room.x - margin), max(0, room.y - margin),
+            min(generator.grid.width, room.x + room.w + margin),
+            min(generator.grid.height, room.y + room.h + margin))
+
+
 def _check_generated(generator, label, failures, layouts):
     errors = MapValidator(generator.grid, generator.rooms, generator.spawn).validate()
+    errors += validate_clearance(generator.grid, generator.spawn)
     if errors:
         failures.append(f"{label}: {errors[:3]}")
         return
@@ -827,7 +1036,8 @@ def self_test(seeds_per_personality=50):
             _check_generated(generator, label, failures, layouts)
             again = MapGenerator(GeneratorConfig(personality=personality))
             again.generate(seed)
-            if again.grid.cells != generator.grid.cells:
+            if (again.grid.cells != generator.grid.cells
+                    or flags_signature(again.grid) != flags_signature(generator.grid)):
                 failures.append(f"{label}: not deterministic")
 
     # Wave scaling: formula and generated room counts.
@@ -853,8 +1063,34 @@ def self_test(seeds_per_personality=50):
             if not (target - tolerance <= count <= target):
                 failures.append(f"{label}: {count} rooms, target {target} (+/-{tolerance})")
 
+    # Template coverage: every legacy template must stamp at least once in
+    # the sample seeds, and every generated map must pass the new clearance
+    # validation (checked inside _check_generated).
+    template_waves = {"foundry": 3, "reactor": 7, "depot": 13,
+                      "killbox": 17, "boss": 10}
+    seen_templates = set()
+    for key, wave in template_waves.items():
+        for seed in range(5):
+            label = f"template {key}/wave {wave}/seed {seed}"
+            total += 1
+            generator = MapGenerator(GeneratorConfig(
+                room_count=rooms_for_wave(wave), wave=wave))
+            try:
+                generator.generate(seed)
+            except RuntimeError as exc:
+                failures.append(f"{label}: {exc}")
+                continue
+            _check_generated(generator, label, failures, layouts)
+            for (_room_id, stamped_key, _orientation, _placed) in generator.stamped:
+                if stamped_key == key:
+                    seen_templates.add(key)
+    for key in template_waves:
+        if key not in seen_templates:
+            failures.append(f"template {key} never stamped in sample seeds")
+
     print(f"Generated and validated {total} maps "
-          f"({len(layouts)} unique layouts): 6 personalities + 7 wave sizes.")
+          f"({len(layouts)} unique layouts): 6 personalities + 7 wave sizes "
+          f"+ 5 template waves.")
     if failures:
         print(f"FAILURES ({len(failures)}):")
         for failure in failures[:20]:
@@ -866,15 +1102,35 @@ def self_test(seeds_per_personality=50):
 
 if __name__ == "__main__":
     import sys
-    if "--seed" in sys.argv or "--wave" in sys.argv:
+    if "--dump-templates" in sys.argv:
+        # ASCII dumps of the stamped rooms: one seed per legacy template.
+        logging.basicConfig(level=logging.WARNING)  # show fallback reasons
+        print("Legend: # wall  O pillar  = cover  C crate  B barrel  ~ hazard")
+        print("        . corridor  (space) room floor  P spawn  D door")
+        dumps = [(101, 3, "foundry"), (202, 7, "reactor"), (303, 13, "depot"),
+                 (404, 17, "killbox"), (505, 10, "boss")]
+        for seed, wave, key in dumps:
+            gen = MapGenerator(GeneratorConfig(
+                room_count=rooms_for_wave(wave), wave=wave))
+            gen.generate(seed)
+            room = next((r for r in gen.rooms
+                         if any(s[0] == r.id for s in gen.stamped)), None)
+            if room is None:
+                room = next((r for r in gen.rooms if r.room_type == "boss"),
+                            gen.rooms[0])
+            print(f"\n=== seed={seed} wave={wave} template={key} "
+                  f"stamped={gen.stamped} ===")
+            print(_ascii_map(gen, crop=_room_crop(gen, room)))
+    elif "--seed" in sys.argv or "--wave" in sys.argv:
         seed = int(sys.argv[sys.argv.index("--seed") + 1]) if "--seed" in sys.argv else 42
         wave = int(sys.argv[sys.argv.index("--wave") + 1]) if "--wave" in sys.argv else None
-        config = GeneratorConfig(room_count=rooms_for_wave(wave)) if wave else GeneratorConfig()
+        config = GeneratorConfig(room_count=rooms_for_wave(wave), wave=wave) if wave else GeneratorConfig()
         gen = MapGenerator(config)
         gen.generate(seed)
         suffix = f" wave={wave} target={rooms_for_wave(wave)}" if wave else ""
         print(f"seed={seed} personality={gen.personality}{suffix} "
-              f"rooms={len(gen.rooms)} corridors={len(gen.corridors)}")
+              f"rooms={len(gen.rooms)} corridors={len(gen.corridors)} "
+              f"stamped={gen.stamped}")
         print(_ascii_map(gen))
     else:
         sys.exit(self_test())

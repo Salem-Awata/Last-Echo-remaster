@@ -37,6 +37,10 @@ from mapgen import (
     GeneratorConfig, MapGenerator, MapValidator, astar_path, bfs_path,
     rooms_for_wave,
 )
+from grid_flags import (
+    LARGE_LANE, OBSTACLE_FLAGS, can_move, flags_signature, validate_clearance,
+)
+from templates import TEMPLATES, template_for_wave
 
 
 class MapGenerationTests(unittest.TestCase):
@@ -46,6 +50,7 @@ class MapGenerationTests(unittest.TestCase):
         second = MapGenerator(GeneratorConfig())
         second.generate(42)
         self.assertEqual(first.grid.cells, second.grid.cells)
+        self.assertEqual(flags_signature(first.grid), flags_signature(second.grid))
 
     def test_maps_are_connected_and_valid(self):
         for seed in range(5):
@@ -124,6 +129,103 @@ class CombatTests(unittest.TestCase):
         bfs = bfs_path(generator.grid, start, boss.center)
         self.assertIsNotNone(astar)
         self.assertEqual(len(astar), len(bfs))
+
+
+class TemplateTests(unittest.TestCase):
+    """Legacy map templates: fractions, flags, stamping and validation."""
+
+    def test_fractions_match_legacy_conversion(self):
+        wall = TEMPLATES["foundry"]["obstacles"][0]
+        self.assertEqual(wall["kind"], "wall")
+        self.assertAlmostEqual(wall["fx"], (380 - 50) / 860, places=5)
+        self.assertAlmostEqual(wall["fy"], (250 - 112) / 492, places=5)
+        self.assertAlmostEqual(wall["fw"], 26 / 860, places=5)
+        self.assertAlmostEqual(wall["fh"], 110 / 492, places=5)
+        # Legacy pillar (250,310,r28) is center+radius -> bounding square.
+        pillar = next(o for o in TEMPLATES["foundry"]["obstacles"]
+                      if o["kind"] == "pillar")
+        self.assertAlmostEqual(pillar["fx"], (250 - 28 - 50) / 860, places=5)
+        self.assertAlmostEqual(pillar["fy"], (310 - 28 - 112) / 492, places=5)
+        self.assertAlmostEqual(pillar["fw"], 56 / 860, places=5)
+        self.assertAlmostEqual(pillar["fh"], 56 / 492, places=5)
+
+    def test_kind_flags(self):
+        used = {o["kind"] for t in TEMPLATES.values() for o in t["obstacles"]}
+        self.assertEqual(used, set(OBSTACLE_FLAGS))
+        cover = OBSTACLE_FLAGS["cover"]
+        self.assertTrue(cover["blocks_move"] and cover["blocks_shots"])
+        self.assertFalse(cover["blocks_sight"])  # low cover does not block sight
+        self.assertFalse(OBSTACLE_FLAGS["hazard"]["blocks_move"])  # walkable
+        self.assertTrue(OBSTACLE_FLAGS["destructible_crate"]["destructible"])
+        self.assertEqual(OBSTACLE_FLAGS["destructible_crate"]["hp"], 30.0)
+        self.assertEqual(OBSTACLE_FLAGS["destructible_barrel"]["hp"], 12.0)
+        self.assertTrue(OBSTACLE_FLAGS["destructible_barrel"]["explosive"])
+
+    def test_template_for_wave(self):
+        self.assertEqual(template_for_wave(1, "arena"), "foundry")
+        self.assertEqual(template_for_wave(5, "boss"), "foundry")
+        self.assertEqual(template_for_wave(7, "arena"), "reactor")
+        self.assertEqual(template_for_wave(13, "arena"), "depot")
+        self.assertEqual(template_for_wave(17, "boss"), "killbox")
+        self.assertEqual(template_for_wave(10, "boss"), "boss")
+        self.assertEqual(template_for_wave(20, "boss"), "boss")
+        self.assertIsNone(template_for_wave(10, "arena"))  # boss wave: arena empty
+        self.assertIsNone(template_for_wave(3, "treasure"))
+        self.assertIsNone(template_for_wave(3, "start"))
+
+    def test_generated_maps_pass_clearance_and_keepouts_clear(self):
+        for wave in (3, 7, 13, 17, 10):
+            for seed in range(3):
+                gen = MapGenerator(GeneratorConfig(
+                    room_count=rooms_for_wave(wave), wave=wave))
+                gen.generate(seed)
+                self.assertEqual(validate_clearance(gen.grid, gen.spawn), [],
+                                 f"wave {wave} seed {seed}")
+                for room in gen.rooms:
+                    if room.room_type not in ("arena", "boss"):
+                        continue
+                    for (x, y) in gen._keepout_cells(room):
+                        flag = gen.grid.flag_at(x, y)
+                        self.assertFalse(flag is not None and flag.blocks_move,
+                                         f"keepout blocked at {(x, y)} "
+                                         f"wave {wave} seed {seed}")
+                for (_rid, _key, _ori, placed) in gen.stamped:
+                    self.assertLessEqual(placed, 18)  # MAX_OBSTACLES
+
+    def test_each_template_stamps_in_sample_seeds(self):
+        template_waves = {"foundry": 3, "reactor": 7, "depot": 13,
+                          "killbox": 17, "boss": 10}
+        seen = set()
+        for key, wave in template_waves.items():
+            for seed in range(5):
+                gen = MapGenerator(GeneratorConfig(
+                    room_count=rooms_for_wave(wave), wave=wave))
+                gen.generate(seed)
+                for (_rid, stamped_key, _ori, _placed) in gen.stamped:
+                    if stamped_key == key:
+                        seen.add(key)
+        self.assertEqual(seen, set(template_waves))
+
+    def test_corridor_width_supports_large_lane(self):
+        # Default corridor width is 2 cells: every corridor step must allow
+        # the large (brute/boss) lane class, including at turns.
+        for seed in range(3):
+            gen = MapGenerator(GeneratorConfig(stamp_templates=False,
+                                               corridor_width=2))
+            gen.generate(seed)
+            for path in gen.corridors:
+                for a, b in zip(path, path[1:]):
+                    self.assertTrue(can_move(gen.grid, a, b, LARGE_LANE),
+                                    f"corridor step {a}->{b} too narrow "
+                                    f"seed {seed}")
+
+    def test_same_seed_same_flags(self):
+        first = MapGenerator(GeneratorConfig(wave=7))
+        first.generate(42)
+        second = MapGenerator(GeneratorConfig(wave=7))
+        second.generate(42)
+        self.assertEqual(first.grid.cells, second.grid.cells)
+        self.assertEqual(flags_signature(first.grid), flags_signature(second.grid))
 
 
 class ProjectionTests(unittest.TestCase):
@@ -272,7 +374,7 @@ class RenderSmokeTest(unittest.TestCase):
                 game.update(1 / 60, move, True,
                             (game.player.x + 1, game.player.y))
                 cam.follow(game.player.x, game.player.y, 1 / 60)
-            for (wx, wy, cell, room, is_door) in render_map.floors[:20]:
+            for (wx, wy, cell, room, is_door, kind) in render_map.floors[:20]:
                 sx = wx * cam.zoom - cam.x + SCREEN_WIDTH * 0.5
                 sy = wy * cam.zoom - cam.y + SCREEN_HEIGHT * 0.5
                 lg.draw_floor(sx, sy, render_map.floor_color(cell, room, False),
@@ -280,6 +382,11 @@ class RenderSmokeTest(unittest.TestCase):
             for (wx, wy, depth) in render_map.walls[:10]:
                 lg.draw_wall(wx * cam.zoom - cam.x + SCREEN_WIDTH * 0.5,
                              wy * cam.zoom - cam.y + SCREEN_HEIGHT * 0.5, cam)
+            for (wx, wy, depth, kind) in render_map.blocks[:5]:
+                lg.draw_block(wx * cam.zoom - cam.x + SCREEN_WIDTH * 0.5,
+                              wy * cam.zoom - cam.y + SCREEN_HEIGHT * 0.5, cam,
+                              lg.DEBUG_BLOCK_COLORS[kind],
+                              lg.DEBUG_BLOCK_HEIGHT[kind])
             lg.draw_player(game.player, cam)
             for enemy in game.enemies[:2]:
                 lg.draw_enemy(enemy, cam)

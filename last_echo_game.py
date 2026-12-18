@@ -56,6 +56,21 @@ DEBUG_ROOM_PALETTE = [
     (80, 50, 70), (60, 85, 85), (85, 85, 50), (55, 60, 95),
 ]
 
+# F1 debug mode paints the logical obstacle flags as colored isometric
+# blocks, so the stamped templates are visible without real sprites.
+DEBUG_BLOCK_COLORS = {
+    "wall": (120, 130, 150),
+    "pillar": (160, 120, 200),
+    "cover": (80, 150, 170),
+    "destructible_crate": (180, 130, 70),
+    "destructible_barrel": (210, 80, 60),
+}
+DEBUG_BLOCK_HEIGHT = {  # fraction of the normal wall height
+    "wall": 1.0, "pillar": 1.0, "cover": 0.35,
+    "destructible_crate": 0.7, "destructible_barrel": 0.7,
+}
+DEBUG_HAZARD_COLOR = (170, 100, 40)
+
 
 # ===========================================================================
 # Game logic (no Pygame calls - headless testable)
@@ -111,9 +126,10 @@ class Effect:
 class Game:
     def __init__(self, seed, wave=None):
         if wave is not None:
-            config = GeneratorConfig(room_count=rooms_for_wave(wave))
+            config = GeneratorConfig(room_count=rooms_for_wave(wave), wave=wave)
         else:
-            config = GeneratorConfig()
+            # Default game: random room count, wave-1 templates.
+            config = GeneratorConfig(wave=1)
         self.generator = MapGenerator(config)
         self.generator.generate(seed)
         self.grid = self.generator.grid
@@ -417,6 +433,28 @@ def draw_wall(sx, sy, cam):
     pygame.draw.polygon(screen, (94, 125, 143), top, 1)
 
 
+def _shade(color, factor):
+    return tuple(max(0, min(255, round(c * factor))) for c in color)
+
+
+def draw_block(sx, sy, cam, color, height_factor=1.0):
+    """Debug isometric cube for one logical obstacle cell (F1 mode).
+
+    Same diamond footprint as a wall tile, but with a custom color and
+    height so cover looks low and crates/barrels look in between.
+    """
+    x, y = round(sx), round(sy)
+    base = diamond_points(x, y, cam)
+    height = max(2, round(cam.wall_height * height_factor))
+    top = [(px, py - height) for px, py in base]
+    left_side = [top[3], top[2], base[2], base[3]]
+    right_side = [top[1], top[2], base[2], base[1]]
+    pygame.draw.polygon(screen, _shade(color, 0.55), left_side)
+    pygame.draw.polygon(screen, _shade(color, 0.75), right_side)
+    pygame.draw.polygon(screen, color, top)
+    pygame.draw.polygon(screen, _shade(color, 1.25), top, 1)
+
+
 def draw_player(player, cam):
     s = cam.zoom
     sx, sy = cam.world_to_screen(player.x, player.y)
@@ -505,6 +543,7 @@ class RenderMap:
                 room_map[cell] = room
         self.floors = []
         self.walls = []
+        self.blocks = []  # (wx, wy, depth, kind) for F1 debug obstacle blocks
         for y in range(grid.height):
             for x in range(grid.width):
                 cell = grid.get(x, y)
@@ -512,7 +551,12 @@ class RenderMap:
                 wy = (x + y) * HALF_HEIGHT
                 if cell in WALKABLE:
                     room = room_map.get((x, y))
-                    self.floors.append((wx, wy, cell, room, (x, y) in generator.doors))
+                    flag = grid.flag_at(x, y)
+                    kind = flag.kind if flag is not None else None
+                    self.floors.append((wx, wy, cell, room,
+                                        (x, y) in generator.doors, kind))
+                    if kind in DEBUG_BLOCK_COLORS:
+                        self.blocks.append((wx, wy, x + y, kind))
                 elif cell == EMPTY and any(
                         grid.get(x + dx, y + dy) in WALKABLE
                         for dx in (-1, 0, 1) for dy in (-1, 0, 1)
@@ -651,13 +695,15 @@ async def main():
         pulse = round((math.sin(pygame.time.get_ticks() / 550) + 1) * 14)
         half_w, half_h = SCREEN_WIDTH * 0.5, SCREEN_HEIGHT * 0.5
 
-        for (wx, wy, cell, room, is_door) in render_map.floors:
+        for (wx, wy, cell, room, is_door, kind) in render_map.floors:
             sx = wx * cam.zoom - cam.x + half_w
             sy = wy * cam.zoom - cam.y + half_h
             if not on_screen(sx, sy):
                 continue
-            draw_floor(sx, sy, render_map.floor_color(cell, room, debug),
-                       is_door, pulse, cam)
+            color = render_map.floor_color(cell, room, debug)
+            if debug and kind == "hazard":
+                color = DEBUG_HAZARD_COLOR  # flat tint: hazards are walkable
+            draw_floor(sx, sy, color, is_door, pulse, cam)
 
         player_depth = game.player.x + game.player.y
 
@@ -669,6 +715,17 @@ async def main():
             sy = wy * cam.zoom - cam.y + half_h
             if on_screen(sx, sy, margin=240):
                 draw_wall(sx, sy, cam)
+
+        # F1 debug: obstacle blocks behind the player (depth-sorted like walls).
+        if debug:
+            for (wx, wy, depth, kind) in render_map.blocks:
+                if depth >= player_depth:
+                    continue
+                sx = wx * cam.zoom - cam.x + half_w
+                sy = wy * cam.zoom - cam.y + half_h
+                if on_screen(sx, sy, margin=240):
+                    draw_block(sx, sy, cam, DEBUG_BLOCK_COLORS[kind],
+                               DEBUG_BLOCK_HEIGHT[kind])
 
         # Actors (enemies + player) sorted by depth for correct overlap.
         actors = [(e.x + e.y, "enemy", e) for e in game.enemies]
@@ -693,6 +750,17 @@ async def main():
             sy = wy * cam.zoom - cam.y + half_h
             if on_screen(sx, sy, margin=240):
                 draw_wall(sx, sy, cam)
+
+        # F1 debug: obstacle blocks in front of the player.
+        if debug:
+            for (wx, wy, depth, kind) in render_map.blocks:
+                if depth < player_depth:
+                    continue
+                sx = wx * cam.zoom - cam.x + half_w
+                sy = wy * cam.zoom - cam.y + half_h
+                if on_screen(sx, sy, margin=240):
+                    draw_block(sx, sy, cam, DEBUG_BLOCK_COLORS[kind],
+                               DEBUG_BLOCK_HEIGHT[kind])
 
         draw_hud(game)
         pygame.display.flip()

@@ -240,3 +240,25 @@ Phase 1 steps (one commit each, tests after every step):
 - Verification: 15/15 unittest tests pass; render smoke test (all draw
   functions + overview with Camera) passes; `python mapgen.py` 370 maps
   PASS; same seed = same map confirmed.
+
+## Pre-1B test additions and removal audit (owner request)
+
+- RenderSmokeTest added: gameplay + render smoke test saved as a real
+  test. Runs 30 logic frames and executes every draw function with a
+  Camera, plus overview enter/exit. Uses SDL_VIDEODRIVER=dummy when
+  init_display() exists (Phase 1B+) so no window appears; with pygame
+  mocked it only checks for crashes, not pixels.
+- Camera tests completed: zoom clamping, follow (snap with large dt AND
+  gradual lerp with small dt), overview enter/exit restore, and
+  screen_to_map(world_to_screen(p)) == p at zoom levels 0.5/1.0/2.6/4.0
+  both via iso_projection functions and via Camera methods.
+- Removal audit (AST comparison of arena-design-preview vs current
+  last_echo_game.py): 19 top-level names were removed from
+  last_echo_game.py. ALL were moved, NONE deleted by accident:
+  - -> iso_projection.py: TILE_WIDTH, TILE_HEIGHT, HALF_WIDTH,
+    HALF_HEIGHT, SCREEN_WIDTH, SCREEN_HEIGHT (now imported, still
+    available as module names), world_to_screen, screen_to_map.
+  - -> camera.py / Camera: DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM,
+    CAMERA_FOLLOW_SPEED, WALL_HEIGHT_TILES, zoom, wall_height,
+    ZOOMED_HALF_WIDTH, ZOOMED_HALF_HEIGHT, ZOOMED_TILE_HEIGHT, set_zoom.
+- Test count is now 18/18 passing (was 15 after 1A).

@@ -161,12 +161,83 @@ class ProjectionTests(unittest.TestCase):
         self.assertAlmostEqual(cam.x, 0.0)  # (10-10) * half_width = 0
         self.assertGreater(cam.y, 0.0)
 
+    def test_camera_follow_gradual(self):
+        # Small dt -> lerp moves only part of the distance (smooth follow).
+        cam = Camera(0, 0)
+        target_x = 10 * cam.zoomed_half_width
+        cam.follow(10, 0, 0.01)
+        self.assertGreater(cam.x, 0.0)
+        self.assertLess(cam.x, target_x)
+
+    def test_camera_methods_roundtrip(self):
+        # Same roundtrip but through the Camera class interface.
+        for zoom in [0.5, 2.6, 4.0]:
+            cam = Camera(50.0, -20.0, zoom=zoom)
+            for column, row in [(2, 5), (7.5, 1.25)]:
+                sx, sy = cam.world_to_screen(column, row)
+                c2, r2 = cam.screen_to_map(sx, sy)
+                self.assertAlmostEqual(column, c2, places=6)
+                self.assertAlmostEqual(row, r2, places=6)
+
     def test_overview_zooms_out_and_restores(self):
         cam = Camera()
         cam.enter_overview(96, 72)
         self.assertLess(cam.zoom, DEFAULT_ZOOM)
         cam.exit_overview(3, 4)
         self.assertEqual(cam.zoom, DEFAULT_ZOOM)
+
+
+class RenderSmokeTest(unittest.TestCase):
+    """Gameplay + render smoke test, saved as a real test.
+
+    Runs the game logic for a few frames and executes every draw
+    function with a Camera. With real pygame it uses a dummy video
+    driver so no window appears; with pygame mocked (headless) it only
+    checks that the calls do not crash. It does NOT check pixels.
+    """
+
+    def test_gameplay_and_render_smoke(self):
+        import os
+        if hasattr(lg, "init_display"):
+            # Phase 1B+: display is created by init_display(), not import.
+            old_driver = os.environ.get("SDL_VIDEODRIVER")
+            os.environ["SDL_VIDEODRIVER"] = "dummy"  # no visible window
+            lg.init_display()
+        else:
+            old_driver = None
+        try:
+            game = lg.Game(42)
+            render_map = lg.RenderMap(game.generator)
+            cam = Camera()
+            cam.center_on(game.player.x, game.player.y)
+            for i in range(30):
+                move = (1.0 if i % 2 else 0.0, 0.0)
+                game.update(1 / 60, move, True,
+                            (game.player.x + 1, game.player.y))
+                cam.follow(game.player.x, game.player.y, 1 / 60)
+            for (wx, wy, cell, room, is_door) in render_map.floors[:20]:
+                sx = wx * cam.zoom - cam.x + SCREEN_WIDTH * 0.5
+                sy = wy * cam.zoom - cam.y + SCREEN_HEIGHT * 0.5
+                lg.draw_floor(sx, sy, render_map.floor_color(cell, room, False),
+                              is_door, 0, cam)
+            for (wx, wy, depth) in render_map.walls[:10]:
+                lg.draw_wall(wx * cam.zoom - cam.x + SCREEN_WIDTH * 0.5,
+                             wy * cam.zoom - cam.y + SCREEN_HEIGHT * 0.5, cam)
+            lg.draw_player(game.player, cam)
+            for enemy in game.enemies[:2]:
+                lg.draw_enemy(enemy, cam)
+            for proj in game.projectiles[:2]:
+                lg.draw_projectile(proj, cam)
+            for effect in game.effects[:2]:
+                lg.draw_effect(effect, cam)
+            lg.draw_hud(game)
+            cam.enter_overview(game.grid.width, game.grid.height)
+            cam.exit_overview(game.player.x, game.player.y)
+        finally:
+            if old_driver is None:
+                os.environ.pop("SDL_VIDEODRIVER", None)
+            else:
+                os.environ["SDL_VIDEODRIVER"] = old_driver
 
 
 class StabilityTest(unittest.TestCase):

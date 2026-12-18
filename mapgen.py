@@ -26,8 +26,10 @@ room count grows with the wave number and caps at MAX_ROOMS:
 
 Generation pipeline
 -------------------
-1. ROOMS: grow from a start room placed near a random corner of the
-   grid (spawn is never mid-map). Each iteration picks a
+1. ROOMS: grow from a first module near a random corner of the grid.
+   After growth, the spawn room is chosen as the most peripheral
+   connected module (a dead-end farthest from the layout centroid), so
+   the player always starts at the map edge. Each iteration picks a
    connectable module, a free side, a short gap (2-4 cells by default)
    and a random room size; the candidate is kept if it is in bounds and
    does not overlap other modules (with padding). Every module is
@@ -236,6 +238,7 @@ class MapGenerator:
         self.doors = set()
         self.grid = None
         self.spawn = None
+        self.start_room = None
         self.personality = self.base_config.personality
         self.seed = None
 
@@ -272,7 +275,7 @@ class MapGenerator:
         self.corridors = self.route_corridors(rng)
         self._rasterize_corridors()
         self._compute_doors()
-        self.spawn = self.rooms[0].center
+        self.spawn = self.start_room.center
         if not self.grid.is_walkable(*self.spawn):
             raise GenerationError("spawn is not walkable")
 
@@ -409,28 +412,38 @@ class MapGenerator:
         if len(rooms) < max(1, target - tolerance):
             raise GenerationError(f"growth stalled at {len(rooms)}/{target} rooms")
 
-        # Room types: start = first module, boss = farthest connected module.
-        start = rooms[0]
-        start.room_type = "start"
-        start.required = True
-        sealed.discard(start.id)
-        connected = [r for r in rooms if r.id not in sealed and r is not start]
+        # Spawn room: the most peripheral connected module - a dead-end
+        # farthest from the layout centroid when possible - so the player
+        # always starts at the edge of the map, never mid-map.
+        connected_rooms = [r for r in rooms if r.id not in sealed]
+        cx = sum(r.center[0] for r in connected_rooms) / len(connected_rooms)
+        cy = sum(r.center[1] for r in connected_rooms) / len(connected_rooms)
+        leaves = [r for r in connected_rooms if graph.degree(r) <= 1]
+        candidates = leaves if leaves else connected_rooms
+        start = max(candidates,
+                    key=lambda r: (r.center[0] - cx) ** 2 + (r.center[1] - cy) ** 2)
+        self.start_room = start
+
+        # Boss room: the connected module farthest from the spawn.
+        others = [r for r in connected_rooms if r is not start]
         boss = None
-        if connected:
+        if others:
             sx, sy = start.center
-            boss = max(connected,
+            boss = max(others,
                        key=lambda r: abs(r.center[0] - sx) + abs(r.center[1] - sy))
-            boss.room_type = "boss"
-            boss.required = True
 
         types = list(ROOM_TYPE_WEIGHTS.keys())
         weights = list(ROOM_TYPE_WEIGHTS.values())
         for room in rooms:
-            if room is start or room is boss:
-                continue
             if room.id in sealed:
                 room.room_type = "treasure"  # sealed vaults
                 room.required = False
+            elif room is start:
+                room.room_type = "start"
+                room.required = True
+            elif room is boss:
+                room.room_type = "boss"
+                room.required = True
             else:
                 room.room_type = rng.choices(types, weights=weights)[0]
                 room.required = True
@@ -683,7 +696,7 @@ def _check_generated(generator, label, failures, layouts):
         failures.append(f"{label}: {errors[:3]}")
         return
     layouts.add(tuple(tuple(row) for row in generator.grid.cells))
-    start = generator.rooms[0].center
+    start = generator.spawn
     boss = next((r for r in generator.rooms if r.room_type == "boss"), None)
     if boss is not None and bfs_path(generator.grid, start, boss.center) is None:
         failures.append(f"{label}: no path start->boss")

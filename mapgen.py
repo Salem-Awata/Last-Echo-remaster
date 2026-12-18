@@ -46,6 +46,18 @@ Generation pipeline
    lacks a room, and no corridor dead-ends in empty space. Invalid maps
    are regenerated with deterministically derived seeds.
 
+Performance notes
+-----------------
+- Rooms are large (8-14 x 6-10 cells) for combat space; default grid is
+  96x72, compact 72x56, extended 144x96.
+- Enemy navigation uses A* (astar_path) with a Manhattan heuristic -
+  much faster than BFS on large maps while giving identical shortest
+  paths.
+- NumPy is an OPTIONAL accelerator (pip install numpy): when installed,
+  validation uses a vectorized flood-fill over the whole grid instead of
+  per-cell Python BFS. Without NumPy everything runs in pure Python with
+  identical results.
+
 Map personalities (generation tendencies, not templates):
     linear    - chain of rooms, no loops, very short gaps
     branching - tree with dead ends, few loops
@@ -64,6 +76,12 @@ import math
 import random
 from collections import deque
 from dataclasses import dataclass, replace
+import heapq
+
+try:
+    import numpy as np
+except ImportError:  # NumPy is an optional accelerator, not a requirement.
+    np = None
 
 EMPTY = 0
 CORRIDOR = 1
@@ -88,13 +106,13 @@ PERSONALITY_PRESETS = {
     "complex": {"loop_probability": 0.4, "chain": False},
     "compact": {
         "loop_probability": 0.2, "chain": False, "room_padding": 2,
-        "grid_width": 56, "grid_height": 44,
+        "grid_width": 72, "grid_height": 56,
         "corridor_gap_min": 2, "corridor_gap_max": 3,
         "room_count_min": 6, "room_count_max": 12,
     },
     "extended": {
         "loop_probability": 0.15, "chain": False, "room_padding": 3,
-        "grid_width": 96, "grid_height": 64,
+        "grid_width": 144, "grid_height": 96,
         "corridor_gap_min": 2, "corridor_gap_max": 5,
     },
 }
@@ -112,21 +130,21 @@ class GenerationError(Exception):
 
 @dataclass
 class GeneratorConfig:
-    grid_width: int = 64
-    grid_height: int = 48
+    grid_width: int = 96
+    grid_height: int = 72
     room_count: int = 0  # 0 = random within [room_count_min, room_count_max]
     room_count_min: int = 4
     room_count_max: int = 10
-    room_width_min: int = 4
-    room_width_max: int = 8
-    room_height_min: int = 4
-    room_height_max: int = 6
+    room_width_min: int = 8
+    room_width_max: int = 14
+    room_height_min: int = 6
+    room_height_max: int = 10
     room_padding: int = 2
     corridor_gap_min: int = 2
     corridor_gap_max: int = 4
     chain: bool = False
     loop_probability: float = 0.2
-    loop_max_distance: int = 14
+    loop_max_distance: int = 20
     optional_room_chance: float = 0.0
     max_sealed_rooms: int = 0
     personality: str = "hybrid"
@@ -190,6 +208,16 @@ class MapGrid:
     def is_walkable(self, x, y):
         return self.get(x, y) in WALKABLE
 
+    def walkable_mask(self):
+        """Boolean NumPy array of walkable cells, or None without NumPy.
+
+        EMPTY=0 and every walkable type is > 0, so the mask is a single
+        vectorized comparison over the whole grid.
+        """
+        if np is None:
+            return None
+        return np.asarray(self.cells, dtype=np.int8) > 0
+
 
 class MapGraph:
     def __init__(self):
@@ -225,6 +253,45 @@ def bfs_path(grid, start, goal):
             if neighbor not in parents and grid.is_walkable(*neighbor):
                 parents[neighbor] = current
                 queue.append(neighbor)
+    return None
+
+
+def astar_path(grid, start, goal):
+    """A* path with Manhattan heuristic - much faster than BFS on large maps.
+
+    Used for enemy navigation; explores far fewer cells than BFS when the
+    goal is far away. Returns list of cells or None.
+    """
+    if not grid.is_walkable(*start) or not grid.is_walkable(*goal):
+        return None
+
+    def heuristic(cell):
+        return abs(cell[0] - goal[0]) + abs(cell[1] - goal[1])
+
+    open_heap = [(heuristic(start), 0, start)]
+    came_from = {start: None}
+    g_score = {start: 0}
+    while open_heap:
+        _f, g, current = heapq.heappop(open_heap)
+        if g > g_score.get(current, math.inf):
+            continue  # stale heap entry
+        if current == goal:
+            path = []
+            while current is not None:
+                path.append(current)
+                current = came_from[current]
+            return path[::-1]
+        x, y = current
+        for dx, dy in DIRECTIONS.values():
+            neighbor = (x + dx, y + dy)
+            if not grid.is_walkable(*neighbor):
+                continue
+            tentative = g + 1
+            if tentative < g_score.get(neighbor, math.inf):
+                g_score[neighbor] = tentative
+                came_from[neighbor] = current
+                heapq.heappush(open_heap,
+                               (tentative + heuristic(neighbor), tentative, neighbor))
     return None
 
 
@@ -635,19 +702,58 @@ class MapValidator:
                     components.append(cells)
         return comp_id, components
 
+    def _component_labels(self):
+        """Return (label_at, count); label_at(x, y) -> component id or None.
+
+        Uses NumPy vectorized flood-fill when available (fast on large
+        grids), otherwise the pure-Python BFS implementation.
+        """
+        if np is not None:
+            return self._component_labels_numpy()
+        comp_id, components = self._components()
+        return (lambda x, y: comp_id.get((x, y))), len(components)
+
+    def _component_labels_numpy(self):
+        walkable = self.grid.walkable_mask()
+        labels = np.full(walkable.shape, -1, dtype=np.int32)
+        ys, xs = np.nonzero(walkable)
+        count = 0
+        for y, x in zip(ys.tolist(), xs.tolist()):
+            if labels[y, x] != -1:
+                continue
+            frontier = np.zeros(walkable.shape, dtype=bool)
+            frontier[y, x] = True
+            while frontier.any():
+                labels[frontier] = count
+                expanded = np.zeros_like(frontier)
+                expanded[1:, :] |= frontier[:-1, :]
+                expanded[:-1, :] |= frontier[1:, :]
+                expanded[:, 1:] |= frontier[:, :-1]
+                expanded[:, :-1] |= frontier[:, 1:]
+                frontier = expanded & walkable & (labels == -1)
+            count += 1
+
+        def label_at(x, y):
+            if not self.grid.in_bounds(x, y):
+                return None
+            value = labels[y, x]
+            return int(value) if value >= 0 else None
+
+        return label_at, count
+
     def _check_connectivity(self):
         errors = []
-        comp_id, components = self._components()
-        if self.spawn not in comp_id:
+        label_at, count = self._component_labels()
+        if label_at(*self.spawn) is None:
             return ["spawn not in any walkable component"]
-        spawn_comp = comp_id[self.spawn]
+        spawn_comp = label_at(*self.spawn)
         room_comp = {}
         for room in self.rooms:
-            room_comp[room.id] = comp_id.get(room.center)
+            room_comp[room.id] = label_at(*room.center)
             if room.required and room_comp[room.id] != spawn_comp:
                 errors.append(
                     f"required room {room.id} ({room.room_type}) unreachable from spawn")
-        for cid in range(len(components)):
+        for cid in range(count):
             if not any(room_comp.get(room.id) == cid for room in self.rooms):
                 errors.append(f"walkable component {cid} contains no room")
         return errors

@@ -30,7 +30,7 @@ import pygame
 
 from mapgen import (
     CORRIDOR, EMPTY, ROOM, SPECIAL, WALKABLE,
-    GeneratorConfig, MapGenerator, bfs_path, rooms_for_wave,
+    GeneratorConfig, MapGenerator, astar_path, rooms_for_wave,
 )
 
 SCREEN_WIDTH = 1280
@@ -42,7 +42,7 @@ HALF_HEIGHT = TILE_HEIGHT // 2
 CAMERA_FOLLOW_SPEED = 8.0
 
 WALL_HEIGHT_TILES = 18
-PLAYER_RADIUS = 0.24
+PLAYER_RADIUS = 0.18
 
 DEFAULT_ZOOM = 2.6
 MIN_ZOOM = 0.15
@@ -108,7 +108,7 @@ class Enemy:
         self.health = self.max_health
         self.speed = min(3.0, 1.5 + wave * 0.08)
         self.damage = 8
-        self.radius = 0.3
+        self.radius = 0.26
         self.attack_timer = 0.0
         self.path = []
         self.repath_timer = 0.0
@@ -257,7 +257,7 @@ class Game:
             if enemy.repath_timer <= 0 or not enemy.path:
                 enemy.repath_timer = 0.4 + self.rng.random() * 0.2
                 if ecell != pcell and self.grid.is_walkable(*ecell):
-                    enemy.path = bfs_path(self.grid, ecell, pcell) or []
+                    enemy.path = astar_path(self.grid, ecell, pcell) or []
 
             if len(enemy.path) > 1:
                 tx, ty = enemy.path[1]

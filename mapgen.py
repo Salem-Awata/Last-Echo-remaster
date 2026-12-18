@@ -29,8 +29,8 @@ Generation pipeline
 1. ROOMS: grow from a center start room. Each iteration picks a
    connectable module, a free side, a short gap (1-3 cells by default)
    and a random room size; the candidate is kept if it is in bounds and
-   does not overlap other modules (with padding). Up to 2 modules are
-   sealed (optional, never connected) - not every room is connected.
+   does not overlap other modules (with padding). Every module is
+   connected to the network - no isolated rooms.
 2. GRAPH: every growth step adds a connection edge between matching
    sides. "linear" grows a chain instead of a tree. Extra loop edges
    between nearby modules add alternative routes (distance-limited, so
@@ -124,8 +124,8 @@ class GeneratorConfig:
     chain: bool = False
     loop_probability: float = 0.2
     loop_max_distance: int = 14
-    optional_room_chance: float = 0.15
-    max_sealed_rooms: int = 2
+    optional_room_chance: float = 0.0
+    max_sealed_rooms: int = 0
     personality: str = "hybrid"
     max_routing_attempts: int = 12
     max_generation_attempts: int = 20

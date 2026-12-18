@@ -299,3 +299,70 @@ Phase 1 steps (one commit each, tests after every step):
   the previous step; this step was the remaining async-loop item.
 - Verification: 20/20 tests pass; render smoke PASS; 370 map checks PASS;
   same seed = same map.
+
+## Phase 1D — Pygbag web-build report (report only, no big changes)
+
+What is already web-friendly:
+- Game logic uses only Python stdlib; NumPy import is guarded with a
+  pure-Python fallback, so a web build without NumPy still works.
+- No threads, no file-system access in game logic, no external assets.
+- Main loop is async with `await asyncio.sleep(0)` each frame (1C).
+- Importing the module has no side effects (1B).
+
+What would still fail or need verification in a web build:
+1. Entry point: `asyncio.run(main())` is the desktop pattern. Pygbag may
+   require exporting the coroutine or using its own runner - MUST be
+   verified against the Pygbag version; may need a small entry change.
+2. NumPy: web builds usually do not bundle NumPy. The guarded import
+   falls back to pure Python (works), but web requirements must exclude
+   numpy. Keep/remove decision still pending (benchmark on desktop).
+3. CLI args: `sys.argv` is not meaningful in a browser, so `--wave`/seed
+   options will not work there. Desktop unchanged; an in-game menu for
+   seed/wave is needed later for web play.
+4. Canvas and mouse: fixed 1280x800 window. Browser canvas scaling and
+   mouse-coordinate mapping must be verified because aiming uses
+   screen_to_map with screen pixels.
+5. Input differences: mouse-wheel zoom (MOUSEWHEEL) and keyboard focus
+   can behave differently in a browser; must be tested in the browser.
+6. Frame pacing: `clock.tick(60)` is a desktop throttle. In a browser,
+   requestAnimationFrame drives frames, so tick may not cap FPS as
+   expected; sleep(0) yields but does not limit FPS. Verify.
+7. Save data: current game logic does no file I/O (good). Legacy save /
+   leaderboard features are NOT ported; browser saves would need a
+   JS-bridge/localStorage approach later - out of scope now.
+8. Vercel deployment: static hosting of the Pygbag build output; the
+   build/export step is not set up yet.
+9. Desktop-only test helpers (SDL_VIDEODRIVER=dummy) are irrelevant to
+   the web build.
+
+## G0 legacy-port decisions (approved, to execute after Phase 1)
+
+Full addendum also added to docs/LEGACY_SPEC.md. Summary:
+1. PX_PER_TILE=48 in ONE constants file (created during the port).
+   Enemy speeds as ratios of player speed; distances/ranges in tiles.
+   Feel check after Stalker port (screen-vertical slower in 2:1 iso;
+   player speed may be raised after playtest).
+2. Clearance is RADIUS-based: lane >= 2*radius + small margin per enemy
+   class. Boss r=30 px = 0.63 tile needs about 2 cells. Validate AFTER
+   rasterizing obstacles (replaces the flat "3 tiles" rule).
+3. Corridor width configurable, default 2 cells for all main routes
+   (templates+validation phase). Map tests updated deliberately with an
+   explanation for every changed test.
+4. Combat 'arena' rooms may grow to about 18x10 tiles for native
+   templates. Seed determinism and the 370 map checks must still pass.
+5. HP source of truth: current ENEMY_DEFS in legacy/old_main.py. The
+   100/70/90/300 changelog was the earlier balance reverted by Entry 48
+   (wave 1 unwinnable). Port hp_mult(wave), speed_mult(wave), then the
+   0.75 speed cap.
+6. Echo (THE ECHO, hp 420) included, ported LAST after the Architect;
+   added to docs/LEGACY_SPEC.md.
+7. Waves 10/20: boss arena (template 5) with the Architect plus adds from
+   the remaining budget (wave 10: budget 20 - boss cost 14). Reactor
+   covers waves 6-9. Echo boss on waves 5/15/25 per build_wave.
+8. Port order: templates+validation (logical grid only, debug colored
+   blocks fine) -> unified render queue + props -> collision/raycast ->
+   flow-field navigation -> Stalker AI -> other enemies one by one ->
+   waves -> boss -> Echo. One commit per step with a 5-line summary.
+   Dependency: unified render queue (Phase 2) must come before/with props.
+9. legacy/md kept as docs/LEGACY_SPEC.md on this branch; original remains
+   on legacy-archive. legacy/old_main.py stays the reference there.

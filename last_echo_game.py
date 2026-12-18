@@ -310,14 +310,16 @@ def parse_args(argv):
     return seed, wave
 
 
-pygame.init()
-screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
-clock = pygame.time.Clock()
-
-title_font = pygame.font.Font(None, 44)
-font = pygame.font.Font(None, 28)
-small_font = pygame.font.Font(None, 20)
-big_font = pygame.font.Font(None, 64)
+# Display-related globals. They stay None at import time and are created
+# ONCE by init_display() (called from main). Importing this module must
+# have NO side effects: no window, no fonts, no argument parsing.
+screen = None
+clock = None
+title_font = None
+font = None
+small_font = None
+big_font = None
+background = None
 
 cyan = (71, 221, 242)
 gold = (255, 204, 91)
@@ -353,7 +355,22 @@ def make_background():
     return surface
 
 
-background = make_background()
+def init_display():
+    """Create the window, clock, fonts and background exactly once.
+
+    Called from main() (and from tests). Keeping this out of module level
+    means importing last_echo_game has no side effects, which matters for
+    tests and for web builds (Pygbag).
+    """
+    global screen, clock, title_font, font, small_font, big_font, background
+    pygame.init()
+    screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+    clock = pygame.time.Clock()
+    title_font = pygame.font.Font(None, 44)
+    font = pygame.font.Font(None, 28)
+    small_font = pygame.font.Font(None, 20)
+    big_font = pygame.font.Font(None, 64)
+    background = make_background()
 
 
 def on_screen(sx, sy, margin=180):
@@ -574,6 +591,7 @@ def draw_hud(game):
 # ===========================================================================
 
 def main():
+    init_display()  # create window/clock/fonts/background exactly once
     seed, wave = parse_args(sys.argv[1:])
     game = Game(seed, wave)
     render_map = RenderMap(game.generator)

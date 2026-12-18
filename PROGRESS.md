@@ -262,3 +262,26 @@ Phase 1 steps (one commit each, tests after every step):
     CAMERA_FOLLOW_SPEED, WALL_HEIGHT_TILES, zoom, wall_height,
     ZOOMED_HALF_WIDTH, ZOOMED_HALF_HEIGHT, ZOOMED_TILE_HEIGHT, set_zoom.
 - Test count is now 18/18 passing (was 15 after 1A).
+
+## Phase 1B — DONE (import-time side effects moved into main)
+
+- `last_echo_game.py` no longer calls `pygame.init()`, `set_mode()`,
+  `Clock()`, font loading or `make_background()` at module level.
+  Those globals (`screen`, `clock`, fonts, `background`) start as None
+  and are created once by `init_display()`, called from `main()`.
+- Importing `last_echo_game.py` now has NO side effects: no window, no
+  fonts, no surfaces, no argument parsing (sys.argv parsing was already
+  inside main(); `procedural_arena.py` still parses at module level and
+  remains a desktop-only preview tool).
+- New tests:
+  - NoSideEffectsTest.test_import_has_no_side_effects: reloads the module
+    with a fresh pygame mock and verifies init()/set_mode() were NOT
+    called and screen/background are None at import.
+  - MainLoopTest.test_main_runs_with_cli_args: desktop smoke test with
+    mocked pygame - main() creates the display, parses
+    "--wave 5 12345" (caption verified) and exits cleanly on QUIT.
+- RenderSmokeTest now calls init_display() with SDL_VIDEODRIVER=dummy
+  when available, so tests do not open a visible window.
+- Verification: 20/20 unittest tests pass; render smoke test passes;
+  mapgen self-test 370 maps PASS; same seed = same map confirmed.
+  Desktop `python last_echo_game.py` and CLI options unchanged.

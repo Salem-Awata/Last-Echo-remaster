@@ -187,6 +187,61 @@ class ProjectionTests(unittest.TestCase):
         self.assertEqual(cam.zoom, DEFAULT_ZOOM)
 
 
+class MainLoopTest(unittest.TestCase):
+    """Phase 1B: desktop main() must still work with CLI options."""
+
+    def test_main_runs_with_cli_args(self):
+        # Desktop smoke test with a mocked pygame: main() must create the
+        # display, parse "--wave 5 12345", run frames and exit on QUIT.
+        import importlib
+        from unittest.mock import MagicMock
+        saved_argv = sys.argv
+        saved_pygame = sys.modules["pygame"]
+        fake = MagicMock()
+        quit_event = MagicMock()
+        quit_event.type = fake.QUIT
+        fake.event.get.side_effect = [[], [], [quit_event]]  # 3 frames then QUIT
+        fake.mouse.get_pos.return_value = (640, 400)
+        fake.mouse.get_pressed.return_value = (False, False, False)
+        fake.time.Clock.return_value.tick.return_value = 16
+        sys.modules["pygame"] = fake
+        sys.argv = ["last_echo_game.py", "--wave", "5", "12345"]
+        try:
+            module = importlib.reload(lg)
+            module.main()  # returns cleanly after the QUIT event
+            fake.display.set_mode.assert_called_once()
+            fake.display.set_caption.assert_called_once_with(
+                "Last Echo - Wave 5 (seed: 12345)")
+            self.assertIsNotNone(module.screen)
+        finally:
+            sys.modules["pygame"] = saved_pygame
+            sys.argv = saved_argv
+            importlib.reload(lg)
+
+
+class NoSideEffectsTest(unittest.TestCase):
+    """Phase 1B: importing last_echo_game must have no side effects."""
+
+    def test_import_has_no_side_effects(self):
+        # Reload the module with a fresh pygame mock and verify that
+        # pygame.init() and display.set_mode() were NOT called at import
+        # time, and that no screen/background surfaces exist yet.
+        import importlib
+        from unittest.mock import MagicMock
+        saved_pygame = sys.modules["pygame"]
+        fake_pygame = MagicMock()
+        sys.modules["pygame"] = fake_pygame
+        try:
+            fresh = importlib.reload(lg)
+            fake_pygame.init.assert_not_called()
+            fake_pygame.display.set_mode.assert_not_called()
+            self.assertIsNone(fresh.screen)
+            self.assertIsNone(fresh.background)
+        finally:
+            sys.modules["pygame"] = saved_pygame
+            importlib.reload(lg)  # restore module globals to import state
+
+
 class RenderSmokeTest(unittest.TestCase):
     """Gameplay + render smoke test, saved as a real test.
 

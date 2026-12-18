@@ -464,3 +464,131 @@ are always standable and must be reachable at both classes.
    room is left empty with a logged reason.
 5. Same seed always gives the same layout and the same obstacles; F1 in
    the game draws the obstacles as colored isometric blocks.
+
+## Templates follow-up fix: region proof, drop auditing and dev inspection
+
+### Large-class region and spawn gates
+- `grid_flags.large_region_components()` and `validate_large_region()` now
+  prove that ALL large-class standable cells form ONE connected component.
+  Required cells are the player spawn, required room centers, room doors,
+  corridor endpoints/mouths, and validated enemy spawn gates.
+- Gate candidates are room-rim cells, matching legacy `compute_gates()`.
+  Candidates are filtered AFTER stamping against the large-class reachable
+  region; `spawn_gates` contains only valid gates. Every room with candidates
+  must retain at least one valid gate. This avoids requiring one rigid edge
+  midpoint to survive every template. No enemy spawning behaviour changed.
+- Per-room retries validate the large class and gate coverage. Final map
+  generation validates BOTH radius classes and the single-region proof.
+- Determinism checks now include cells, flags, validated gates and accepted
+  stamp modes.
+
+### Defining obstacles and drop auditing
+- `templates.py` marks defining obstacles with `"defining": True`:
+  Foundry central walls 0/1; Reactor side walls + divider 0/1/2; Depot long
+  walls 0/1/2; Kill Box funnel walls 0/1/2/3; Architect Gate covers 0-3 and
+  pillars 4/5.
+- `stamp_template()` records every rejection with template, room, orientation,
+  keepout mode, obstacle index/kind, defining flag, cells and reason:
+  `keepout`, `overlap`, `empty_raster`, `obstacle_cap`, `validation_pruned`,
+  or `validation_failed`. Validation failures log every removed obstacle,
+  not just a summary.
+- A defining obstacle dropped during stamping rejects that orientation.
+  Non-defining obstacles may be pruned only when they reduce the bounded
+  clearance/gate error score; defining obstacles are never pruned. Exact
+  keepouts are tried before expanded 3x3 door landings. Accepted stamp modes
+  are recorded in `accepted_stamps` for audit tests.
+
+### Thin obstacle rasterization (requested explanation)
+- Fractional edges are rounded independently to logical cell boundaries.
+  If the resulting width or height is less than one cell, the end edge is
+  advanced so the obstacle occupies at least one whole cell, then clamped to
+  the room. Therefore a 16 px cover (`fh=16/492`) and 20-26 px walls can
+  become a full cell even when their fractional size is below one cell.
+- This is conservative: a thin obstacle can narrow a lane by a whole cell
+  and create a one-cell gap. Large-class validation treats such a gap as not
+  standable for brute/boss; it is not silently treated as a wide lane.
+- `obstacle_cells()` documents this rule and a regression test verifies the
+  minimum one-cell rasterization and cache invalidation.
+
+### Performance and frame path
+- Flood-fill caches are invalidated by `MapGrid.flags_version`; traversable,
+  reachable and standable sets use cached set membership. Per-room retries
+  use the large class only; final generation checks both classes.
+- `load_game_with_intro()` paints a loading/intro frame and yields before and
+  after map generation. Initial load, F9 reload, T template cycling and retry
+  all use this path. No threads are introduced, preserving Pygbag constraints.
+- Measured with `python3 benchmark.py` after the fix: map generation +
+  validation avg 99.5 ms/map, slowest 375.7 ms (20 default seeds); a wave
+  with 40 enemies averages 0.25 ms per update frame (~3984 logic updates/s).
+  Generation is now outside normal gameplay frames, but it is still
+  synchronous and can stall the loading frame. Browser/Pygbag execution was
+  NOT run here; do not claim browser stutter is eliminated without a browser
+  measurement. Chunked generation/local validation is the next optimization
+  if loading-frame stutter is unacceptable.
+
+### Dev controls and inspection
+- CLI: `--seed N`, `--wave N`, and `--template foundry|reactor|depot|killbox|boss`.
+  The existing positional seed form remains supported.
+- In game: F9 reloads the current seed/wave through the loading path; T cycles
+  Foundry (wave 3), Reactor (7), Depot (13), Kill Box (17), Architect Gate (10).
+  F1 shows the logical obstacle blocks. The HUD shows the active dev template.
+- `python3 mapgen.py --dump-templates --drop-log` prints FULL uncropped ASCII
+  maps for all five templates and JSON obstacle-drop records. The full report
+  is also delivered as `docs/template-inspection.txt`.
+- Verification: 35 unit tests pass, including the scripted F9/T main-loop
+  smoke test; the full mapgen self-test passes 395 maps.
+
+### Overview investigation and fix
+- `main` does not contain `last_echo_game.py`; the appropriate comparison is
+  pre-Phase-1 `b8b035b`. Its overview math is identical to the extracted
+  `Camera.enter_overview()`, so this is NOT a Phase 1A regression.
+- The pre-existing issue was fitting the entire 96x72 grid instead of the
+  generated content, leaving empty space and off-center visible rooms.
+  `Camera.enter_overview()` now accepts optional content cells; `RenderMap`
+  supplies non-EMPTY cells. A regression test centers content in a corner of
+  a much larger grid and checks screen bounds.
+
+### Spawn note (no behaviour change)
+- Wave-1 `find_spawn_point()` still chooses random non-start room cells with
+  Manhattan distance >=8; it can spawn almost touching the player. For the
+  spawn step, use validated edge gates with Euclidean distance >=260 px
+  (260/48 = 5.42 tiles), no hazard, outside the player's fire lane, and
+  nav-reachable, matching the legacy rule. This was intentionally NOT changed
+  in this fix.
+
+### Depth note for the unified render queue
+- Current wall passes are split only at `player_depth`, while actors are
+  sorted separately. Draw-order violations reproduce at the ordering level:
+  e.g. seed 42 has a front-pass wall behind an actor (actor depth 96, wall
+  depth 92), and seed 202 has a back-pass wall in front of an actor (actor
+  depth 94, wall depth 69). Counts include non-overlapping candidates, so
+  pixel occlusion was not visually verified. The unified render queue must
+  sort walls, debug blocks and actors together by foot depth; tall-wall
+  occlusion/splitting remains for that step.
+
+### 500-seed fallback report
+Metric: eligible combat-room stamping attempts, not percent of seeds.
+`maps_with_fallback` and `maps_without_any_stamp` are reported separately.
+All 500-seed cases had zero generation failures.
+
+| Template | Attempts | Fallbacks | Rate | Maps with fallback | Maps without any stamp |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Foundry (wave 3) | 500 | 44 | 8.80% | 44/500 | 44 |
+| Reactor (wave 7) | 983 | 20 | 2.03% | 19/500 | 2 |
+| Depot (wave 13) | 1765 | 6 | 0.34% | 6/500 | 0 |
+| Kill Box (wave 17) | 1982 | 337 | 17.00% | 249/500 | 2 |
+| Architect Gate (wave 10) | 500 | 6 | 1.20% | 6/500 | 6 |
+
+- Foundry fallbacks are mostly short rooms (18x7, 18x6, 8x10, 17x7).
+- Reactor fallbacks are mostly 6-8 cell-high/small rooms.
+- All six Depot fallbacks in this run were 11x6 rooms.
+- Kill Box is the remaining high-rate outlier: 8x10, 9x10, 18x9, 17x9 and
+  other sub-native rooms. High-wave room counts leave too little space to
+  grow every combat room to the native ~18x10 size while preserving all four
+  defining funnel walls and large-class connectivity. This needs a room-size
+  or high-wave layout decision, not a weaker validation rule.
+- Architect Gate fallbacks are small 9x7/8x6/9x6 rooms.
+
+The full uncropped maps and JSON drop logs are in
+`docs/template-inspection.txt` (generated with
+`python3 mapgen.py --dump-templates --drop-log`).

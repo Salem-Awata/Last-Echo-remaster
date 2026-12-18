@@ -80,8 +80,9 @@ from dataclasses import dataclass, replace
 import heapq
 
 from grid_flags import (
-    ORIENTATIONS, VALIDATION_LANES, baseline_unreachable, flags_signature,
-    stamp_template, validate_clearance,
+    LARGE_LANE, ORIENTATIONS, baseline_unreachable, clearance_error_score,
+    flags_signature, reachable_cells, restore_obstacle, standable_cells,
+    stamp_template, validate_clearance, validate_large_region,
 )
 from templates import TEMPLATES, template_for_wave
 
@@ -167,6 +168,7 @@ class GeneratorConfig:
     grow_combat_rooms: bool = True  # arena/boss rooms may grow toward 18x10
     combat_room_width_max: int = 18
     combat_room_height_max: int = 10
+    template_override: str = ""  # dev inspection: force a template key
 
 
 class Room:
@@ -220,6 +222,7 @@ class MapGrid:
         self.cells = [[fill] * width for _ in range(height)]
         self.flags = [[None] * width for _ in range(height)]
         self.blocked = set()  # cells whose flag.blocks_move is True
+        self.flags_version = 0  # invalidates grid_flags flood-fill caches
 
     def in_bounds(self, x, y):
         return 0 <= x < self.width and 0 <= y < self.height
@@ -232,7 +235,8 @@ class MapGrid:
             self.cells[y][x] = value
 
     def is_walkable(self, x, y):
-        return self.get(x, y) in WALKABLE
+        return (self.in_bounds(x, y)
+                and self.cells[y][x] in WALKABLE)
 
     def flag_at(self, x, y):
         return self.flags[y][x] if self.in_bounds(x, y) else None
@@ -246,6 +250,7 @@ class MapGrid:
         self.flags[y][x] = flag
         if flag is not None and flag.blocks_move:
             self.blocked.add((x, y))
+        self.flags_version += 1
 
     def clear_flags_in(self, cells):
         for (x, y) in cells:
@@ -253,7 +258,8 @@ class MapGrid:
 
     def is_traversable(self, x, y):
         """Walkable cell type AND not blocked by an obstacle flag."""
-        return self.is_walkable(x, y) and (x, y) not in self.blocked
+        return (self.in_bounds(x, y) and self.cells[y][x] in WALKABLE
+                and (x, y) not in self.blocked)
 
     def walkable_mask(self):
         """Boolean NumPy array of walkable cells, or None without NumPy.
@@ -356,6 +362,10 @@ class MapGenerator:
         self.personality = self.base_config.personality
         self.seed = None
         self.stamped = []  # (room_id, template_key, orientation, placed)
+        self.spawn_gates = set()  # validated edge gates for the spawn step
+        self.spawn_gate_candidates = {}  # room.id -> candidate edge cells
+        self.drop_log = []  # structured obstacle drop/validation records
+        self.accepted_stamps = set()  # (room, template, orientation, keepout mode)
 
     # ------------------------------------------------------------------ API
 
@@ -391,6 +401,9 @@ class MapGenerator:
     def _generate_once(self, rng, visual_rng):
         self._resolve_personality(rng)
         cfg = self.config
+        self.drop_log = []
+        self.accepted_stamps = set()
+        self.spawn_gates = set()
         self.grid = MapGrid(cfg.grid_width, cfg.grid_height)
         self.rooms, self.graph = self.generate_network(rng)
         if cfg.grow_combat_rooms:
@@ -402,17 +415,23 @@ class MapGenerator:
         self.spawn = self.start_room.center
         if not self.grid.is_walkable(*self.spawn):
             raise GenerationError("spawn is not walkable")
+        self._compute_spawn_gates()
+        self.stamped = []
         if cfg.stamp_templates:
-            self.stamped = []
             self._stamp_templates(visual_rng)
-            # Final rule: after rasterizing obstacles, every traversable cell
-            # must be reachable at BOTH radius classes (small and brute/boss).
-            # Per-room retries/fallback in _stamp_templates fix room-caused
-            # failures; anything left here is a baseline map problem, so the
-            # whole attempt is discarded and retried with a derived seed.
-            errors = validate_clearance(self.grid, self.spawn)
-            if errors:
-                raise GenerationError(f"clearance validation failed: {errors[:2]}")
+        # Gates are selected from the final walkable rim, like the legacy
+        # compute_gates(): candidates that are not large-class reachable are
+        # not presented as valid spawn gates.
+        self.spawn_gates = self._valid_spawn_gates()
+        # Final proof: all large-class standable cells must be one connected
+        # region containing doors/mouths, required room centers, spawn and
+        # the validated enemy spawn gates.
+        required = self.required_large_cells()
+        errors = validate_clearance(self.grid, self.spawn)
+        errors += self._spawn_gate_errors()
+        errors += validate_large_region(self.grid, self.spawn, required)
+        if errors:
+            raise GenerationError(f"clearance/region validation failed: {errors[:2]}")
 
     def _resolve_personality(self, rng):
         choice = self.base_config.personality
@@ -742,6 +761,66 @@ class MapGenerator:
 
     # ------------------------------------------------------- legacy templates
 
+    def _compute_spawn_gates(self):
+        """Collect edge-gate candidates; final gates are validated later.
+
+        Like legacy compute_gates(), candidates come from room rims and are
+        filtered by walkability after obstacles are rasterized. Every edge
+        cell is a candidate; the final spawn_gates set contains only cells
+        in the large-class connected region. Enemy spawning itself is still
+        unchanged until the spawn step.
+        """
+        rooms = [room for room in self.rooms
+                 if room.room_type != "start" and room.required]
+        if not rooms:
+            rooms = [room for room in self.rooms if room.required] or self.rooms
+        self.spawn_gate_candidates = {}
+        self.spawn_gates = set()
+        for room in rooms:
+            candidates = set()
+            for side in DIRECTIONS:
+                candidates.update(room.edge_cells(side))
+            self.spawn_gate_candidates[room.id] = {
+                cell for cell in candidates if self.grid.is_walkable(*cell)}
+
+    def _valid_spawn_gates(self):
+        """Candidate rim cells reachable by the large class from spawn."""
+        region = (reachable_cells(self.grid, self.spawn, LARGE_LANE)
+                  & standable_cells(self.grid, LARGE_LANE))
+        return {cell for candidates in self.spawn_gate_candidates.values()
+                for cell in candidates if cell in region}
+
+    def _spawn_gate_errors(self):
+        """Require at least one validated gate in every candidate room."""
+        valid = self._valid_spawn_gates()
+        errors = []
+        for room_id, candidates in self.spawn_gate_candidates.items():
+            if candidates and not candidates & valid:
+                errors.append(
+                    f"large lane: no valid spawn gate in room {room_id}")
+        return errors
+
+    def _validate_for_stamp(self, baseline, required):
+        """Clearance plus spawn-gate coverage for one stamping attempt."""
+        errors = validate_clearance(self.grid, self.spawn,
+                                    lanes=(LARGE_LANE,), baseline=baseline,
+                                    required_cells=required)
+        errors += self._spawn_gate_errors()
+        return errors
+
+    def required_large_cells(self):
+        """Cells that must belong to the one large-class connected region."""
+        required = {self.spawn}
+        required.update(self.doors)  # room-side doors
+        for room in self.rooms:
+            if room.required:
+                required.add(room.center)
+        for path in self.corridors:
+            required.add(path[0])  # corridor mouths / edge-gate candidates
+            required.add(path[-1])
+        required.update(self.spawn_gates)
+        return {cell for cell in required if self.grid.in_bounds(*cell)}
+
     def _grow_combat_rooms(self):
         """Grow arena/boss rooms toward 18x10 so templates fit natively.
 
@@ -773,62 +852,163 @@ class MapGenerator:
                 if not grew:
                     break
 
-    def _keepout_cells(self, room):
+    def _keepout_cells(self, room, expanded=False):
         """Cells that must stay clear: room centre, spawn, doors/mouths.
 
-        A 3x3 block around each point covers the centre, the player spawn
-        and every door/corridor mouth without needing exact geometry.
+        exact mode keeps the required cells and corridor-mouth neighbors.
+        expanded mode adds a 3x3 landing area around doors for the large
+        class. Gate candidates are filtered after stamping instead of being
+        forced to survive at one fixed midpoint.
         """
-        keep = set()
-        for (px, py) in [room.center, self.spawn, *self.doors]:
-            for dx in (-1, 0, 1):
-                for dy in (-1, 0, 1):
-                    keep.add((px + dx, py + dy))
+        keep = {room.center, self.spawn}
+        keep.update(self.doors)
+        if expanded:
+            for (x, y) in self.doors:
+                for dx in (-1, 0, 1):
+                    for dy in (-1, 0, 1):
+                        keep.add((x + dx, y + dy))
+        for (x, y) in self.doors:
+            for dx, dy in DIRECTIONS.values():
+                cell = (x + dx, y + dy)
+                if self.grid.get(*cell) == CORRIDOR:
+                    keep.add(cell)
         return keep
+
+    def _prune_non_defining(self, room, baseline, required, placed_records):
+        """Try to repair small validation errors without touching defining art.
+
+        Only non-defining obstacles are candidates. A removal is kept only
+        when it reduces the numeric clearance/gate error score; otherwise it
+        is restored. The bound keeps pathological maps from triggering a
+        long validation cascade during generation.
+        """
+        def score_now():
+            return (clearance_error_score(
+                        self.grid, self.spawn, baseline=baseline,
+                        required_cells=required, lanes=(LARGE_LANE,))
+                    + len(self._spawn_gate_errors()))
+
+        errors = self._validate_for_stamp(baseline, required)
+        score = score_now()
+        if score == 0 or score > 6:
+            return list(placed_records), errors
+        remaining = list(placed_records)
+        candidates = [item for item in reversed(remaining)
+                      if not item["defining"]]
+        trials = 0
+        while candidates and score and trials < 4:
+            item = candidates.pop(0)
+            self.grid.clear_flags_in(item["cells"])
+            trials += 1
+            new_score = score_now()
+            if new_score < score:
+                dropped = dict(item)
+                dropped["reason"] = "validation_pruned"
+                dropped["errors"] = self._validate_for_stamp(baseline, required)
+                self.drop_log.append(dropped)
+                remaining.remove(item)
+                score = new_score
+            else:
+                restore_obstacle(self.grid, item)
+        errors = self._validate_for_stamp(baseline, required)
+        return remaining, errors
 
     def _stamp_templates(self, visual_rng):
         """Stamp wave templates into combat rooms with validation retries.
 
-        For each arena/boss room: pick the template for this wave, try the
-        four orientations (normal/mirrored/rotated) in a visual-RNG order,
-        and keep the first one whose clearance validation passes. If none
-        works, fall back to an EMPTY room and log the reason. Template
-        choice and orientation order use visual_rng (seed + 1001), never
-        the layout RNG, so the logical layout stays deterministic.
+        For each arena/boss room: pick the template for this wave (or the
+        dev override), try the four orientations in a visual-RNG order,
+        and keep the first one whose clearance validation passes. A defining
+        obstacle dropped by a keepout/overlap/cap rejects that orientation;
+        obstacles removed by a failed validation are logged individually.
+        If none works, fall back to an EMPTY room and log the reason.
+        Template choice and orientation order use visual_rng (seed + 1001),
+        never the layout RNG, so the logical layout stays deterministic.
         """
         cfg = self.config
-        baseline = baseline_unreachable(self.grid, self.spawn)
+        baseline = baseline_unreachable(self.grid, self.spawn,
+                                        lanes=(LARGE_LANE,))
+        required = self.required_large_cells()
         if any(baseline.values()):
             logger.warning("seed %s: baseline map already has unreachable "
                            "cells before stamping", self.seed)
         for room in self.rooms:
             if room.room_type not in ("arena", "boss"):
                 continue
-            key = template_for_wave(cfg.wave, room.room_type)
+            key = cfg.template_override or template_for_wave(cfg.wave, room.room_type)
             if key is None:
                 continue
+            if key not in TEMPLATES:
+                raise GenerationError(f"unknown template override: {key}")
             template = TEMPLATES[key]
-            keepouts = self._keepout_cells(room)
             room_cells = set(room.cells())
             orientations = list(ORIENTATIONS)
             visual_rng.shuffle(orientations)
             stamped = False
             for orientation in orientations:
-                self.grid.clear_flags_in(room_cells)
-                placed = stamp_template(self.grid, room, template,
-                                        orientation, keepouts)
-                if placed == 0:
-                    continue
-                errors = validate_clearance(self.grid, self.spawn,
-                                            baseline=baseline)
-                if not errors:
+                # Try the least destructive keepout first. Expanded door
+                # landings are a fallback for validation, never a reason to
+                # accept a stamp that lost a defining obstacle.
+                for expanded in (False, True):
+                    self.grid.clear_flags_in(room_cells)
+                    keepouts = self._keepout_cells(room, expanded=expanded)
+                    keepout_mode = "expanded" if expanded else "exact"
+                    drop_start = len(self.drop_log)
+                    placed_records = []
+                    placed = stamp_template(
+                        self.grid, room, template, orientation, keepouts,
+                        drop_log=self.drop_log, placed_log=placed_records,
+                        template_key=key, keepout_mode=keepout_mode)
+                    attempt_drops = self.drop_log[drop_start:]
+                    defining_dropped = any(item["defining"]
+                                           for item in attempt_drops)
+                    if defining_dropped:
+                        self.grid.clear_flags_in(room_cells)
+                        logger.info("seed %s room %s: %s/%s rejected because "
+                                    "a defining obstacle was dropped",
+                                    self.seed, room.id, orientation, keepout_mode)
+                        break  # expanded keepouts are a superset; try next orientation
+                    if placed == 0:
+                        break
+                    errors = self._validate_for_stamp(baseline, required)
+                    remaining = placed_records
+                    if errors:
+                        remaining, errors = self._prune_non_defining(
+                            room, baseline, required, placed_records)
+                    if errors:
+                        # Every obstacle still present is a validation drop.
+                        # Earlier pruned records already have their own reason.
+                        for item in remaining:
+                            dropped = dict(item)
+                            dropped["reason"] = "validation_failed"
+                            dropped["errors"] = list(errors)
+                            self.drop_log.append(dropped)
+                            logger.info(
+                                "drop %s room %s %s/%s obstacle %d (%s): "
+                                "validation_failed: %s",
+                                key, room.id, orientation, keepout_mode,
+                                item["index"], item["kind"], errors[:1])
+                        self.grid.clear_flags_in(room_cells)
+                        logger.info("seed %s room %s: %s/%s failed: %s",
+                                    self.seed, room.id, orientation,
+                                    keepout_mode, errors[:1])
+                        if not expanded and any(
+                                "required cells unreachable" in error
+                                or "no valid spawn gate" in error
+                                for error in errors):
+                            continue  # expanded door landing may fix access
+                        break
+                    placed = len(remaining)
                     stamped = True
+                    self.accepted_stamps.add(
+                        (room.id, key, orientation, keepout_mode))
                     self.stamped.append((room.id, key, orientation, placed))
-                    logger.info("seed %s room %s: stamped %s (%s), %d obstacles",
-                                self.seed, room.id, key, orientation, placed)
+                    logger.info("seed %s room %s: stamped %s (%s/%s), "
+                                "%d obstacles", self.seed, room.id, key,
+                                orientation, keepout_mode, placed)
                     break
-                logger.info("seed %s room %s: %s failed: %s",
-                            self.seed, room.id, orientation, errors[:1])
+                if stamped:
+                    break
             if not stamped:
                 self.grid.clear_flags_in(room_cells)
                 logger.warning(
@@ -1007,6 +1187,8 @@ def _room_crop(generator, room, margin=2):
 def _check_generated(generator, label, failures, layouts):
     errors = MapValidator(generator.grid, generator.rooms, generator.spawn).validate()
     errors += validate_clearance(generator.grid, generator.spawn)
+    errors += validate_large_region(
+        generator.grid, generator.spawn, generator.required_large_cells())
     if errors:
         failures.append(f"{label}: {errors[:3]}")
         return
@@ -1037,7 +1219,9 @@ def self_test(seeds_per_personality=50):
             again = MapGenerator(GeneratorConfig(personality=personality))
             again.generate(seed)
             if (again.grid.cells != generator.grid.cells
-                    or flags_signature(again.grid) != flags_signature(generator.grid)):
+                    or flags_signature(again.grid) != flags_signature(generator.grid)
+                    or again.spawn_gates != generator.spawn_gates
+                    or again.accepted_stamps != generator.accepted_stamps):
                 failures.append(f"{label}: not deterministic")
 
     # Wave scaling: formula and generated room counts.
@@ -1103,8 +1287,10 @@ def self_test(seeds_per_personality=50):
 if __name__ == "__main__":
     import sys
     if "--dump-templates" in sys.argv:
-        # ASCII dumps of the stamped rooms: one seed per legacy template.
-        logging.basicConfig(level=logging.WARNING)  # show fallback reasons
+        # Full, uncropped ASCII maps: one seed per legacy template.
+        import json
+        show_drops = "--drop-log" in sys.argv
+        logging.basicConfig(level=logging.INFO if show_drops else logging.WARNING)
         print("Legend: # wall  O pillar  = cover  C crate  B barrel  ~ hazard")
         print("        . corridor  (space) room floor  P spawn  D door")
         dumps = [(101, 3, "foundry"), (202, 7, "reactor"), (303, 13, "depot"),
@@ -1113,14 +1299,14 @@ if __name__ == "__main__":
             gen = MapGenerator(GeneratorConfig(
                 room_count=rooms_for_wave(wave), wave=wave))
             gen.generate(seed)
-            room = next((r for r in gen.rooms
-                         if any(s[0] == r.id for s in gen.stamped)), None)
-            if room is None:
-                room = next((r for r in gen.rooms if r.room_type == "boss"),
-                            gen.rooms[0])
             print(f"\n=== seed={seed} wave={wave} template={key} "
-                  f"stamped={gen.stamped} ===")
-            print(_ascii_map(gen, crop=_room_crop(gen, room)))
+                  f"stamped={gen.stamped} accepted={sorted(gen.accepted_stamps)} "
+                  f"gates={len(gen.spawn_gates)} ===")
+            print(_ascii_map(gen))
+            if show_drops:
+                print(f"DROP LOG ({len(gen.drop_log)} records):")
+                for item in gen.drop_log:
+                    print(json.dumps(item, sort_keys=True))
     elif "--seed" in sys.argv or "--wave" in sys.argv:
         seed = int(sys.argv[sys.argv.index("--seed") + 1]) if "--seed" in sys.argv else 42
         wave = int(sys.argv[sys.argv.index("--wave") + 1]) if "--wave" in sys.argv else None

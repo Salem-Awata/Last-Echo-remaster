@@ -25,6 +25,12 @@ this file updated. Wait for approval before the next phase.
 - Determinism: same seed = same layout. Separate random.Random for
   layout (seed) and visuals (seed + 1001).
 - Create modules only when a phase needs them.
+- Work on a branch, one commit per step, keep main stable.
+
+NOTE on constraints: the "no NumPy" rule above contradicts the owner's
+later instruction to add NumPy and then to benchmark before deciding.
+Latest instruction (benchmark first, decision pending) wins for now;
+NumPy stays until the owner decides. See the NumPy section below.
 
 ## Phase 0 — Repository Audit (DONE, no code changes)
 
@@ -38,7 +44,7 @@ this file updated. Wait for approval before the next phase.
 | `arena_design_preview.py` | 453 | Old fixed-grid arena preview | Legacy |
 | `main.py` | 168 | Old isometric demo (tile hover) | Legacy |
 | `worldgeneration.py` | 561 | Old random map gen + Unity C# reference in docstring | Legacy |
-| `requirements.txt` | 2 | pygame-ce==2.5.8, numpy>=2.0 | Needs edit (remove numpy) |
+| `requirements.txt` | 2 | pygame-ce==2.5.8, numpy>=2.0 | Needs decision (NumPy pending) |
 | `README.md` | 1 | Title only | To improve later |
 
 ### Public API — `mapgen.py` (pure logic, no Pygame)
@@ -76,12 +82,13 @@ Logic (no Pygame calls inside these — headless testable):
   `update_player/enemies/projectiles/effects`, `check_wave(dt)`
 
 Rendering + entry point (Pygame):
-- `world_to_screen` / `screen_to_map` — isometric projection (KEEP)
-- `set_zoom` — dynamic zoom (module-level mutable zoom state)
+- `world_to_screen` / `screen_to_map` — isometric projection (KEEP;
+  moved to `iso_projection.py` in Phase 1A)
+- `set_zoom` — dynamic zoom (moved to `camera.py` in Phase 1A)
 - `draw_floor/wall/player/enemy/projectile/effect`, `draw_hud`
 - `RenderMap` — precomputed unscaled floor/wall lists
 - `parse_args` — seed and `--wave` CLI args
-- `main()` — synchronous event loop (camera inline, see risks)
+- `main()` — synchronous event loop (camera inline until Phase 1A)
 
 ### How the game works (data flow)
 
@@ -118,36 +125,83 @@ seed (+ optional wave)
   cached static surfaces.
 - **F. Surface creation in loop** — `draw_hud` creates a new overlay
   `Surface` every frame on game over. Fix: cache it.
-- **G. NumPy violates constraints** — `mapgen.py` has optional NumPy
-  import, `walkable_mask`, `_component_labels_numpy`;
-  `requirements.txt` lists numpy. Owner's latest hard constraints FORBID
-  NumPy (this contradicts the earlier request to add it — latest
-  instruction wins). REMOVE in Phase 1; pure-Python fallback is the only
-  path and is fully tested.
+- **G. NumPy vs constraints** — `mapgen.py` has optional NumPy import,
+  `walkable_mask`, `_component_labels_numpy`; `requirements.txt` lists
+  numpy. Owner's hard constraints FORBID NumPy, but the owner then asked
+  to keep it and benchmark before deciding. DECISION PENDING — see the
+  NumPy section below. If the decision is "pure Python only", remove in
+  Phase 1.
 - **H. Synchronous main loop** — `main()` is a blocking `while` loop.
   Pygbag needs an async-compatible loop (`await asyncio.sleep(0)` per
-  frame). Plan async wrapper in Phase 1.
+  frame). Plan async conversion in Phase 1C.
 - **I. Import-time side effects** — `last_echo_game.py` calls
   `pygame.init()`/`set_mode()` at module level; `procedural_arena.py`
-  parses `sys.argv` at module level. Move into `main()` in Phase 1 so
-  logic stays cleanly importable and web-safe.
+  parses `sys.argv` at module level. Move into `main()` in Phase 1B.
 - **J. Duplicated rendering** — `procedural_arena.py` and
   `last_echo_game.py` share drawing code. Candidate shared module in
   Phase 2+ (only if it stays simple).
 - **K. Enemies overlap each other** — no separation steering. Future AI
   polish, not a blocker.
 
-### Baseline test results (Phase 0)
+## Baseline test suite (recorded before Phase 1, owner rule 2)
 
-- `python mapgen.py` -> 370 maps generated+validated, deterministic. PASS
-  (pure-Python path; NumPy path could not run in the audit sandbox —
-  moot once NumPy is removed per constraint G).
-- Combat logic tests: shooting damage, enemy attacks, wave progression,
-  game over, A* == BFS shortest path length. PASS
-- Random-input stability simulations: no projectile/enemy inside walls.
-  PASS (does not cover bug A when A* fails — see known bug A).
+Commands:
+- `python -m unittest test_last_echo -v` -> 10 tests, 10 passed, 0 failed
+  (~0.09 s). Test file: `test_last_echo.py` (standard library unittest,
+  no extra dependencies).
+- `python mapgen.py` -> 370 maps, all valid + deterministic. PASS
+- `python benchmark.py` -> performance numbers (below).
 
-### Decisions log
+Test names (10):
+- MapGenerationTests (unit): test_same_seed_same_layout,
+  test_maps_are_connected_and_valid, test_wave_room_formula,
+  test_wave_generates_expected_rooms
+- CombatTests (integration): test_shooting_damages_enemy,
+  test_enemy_attacks_player, test_wave_progression,
+  test_player_death_game_over, test_astar_matches_bfs_shortest_path
+- StabilityTest (simulation): test_no_entity_inside_walls
+  (plus longer ad-hoc random-input simulations run during development)
+
+Coverage honesty:
+- `mapgen.py` self-test (370 maps) covers MAP GENERATION only
+  (validity, connectivity, determinism, wave room counts).
+- `test_last_echo.py` covers GAMEPLAY LOGIC: combat (shooting, damage),
+  enemy AI (attacks, A* paths), waves, game over. It does NOT test
+  rendering or real FPS.
+- Baseline FPS: NOT measurable in the offline audit sandbox (no
+  display/pygame). Logic throughput measured instead (benchmark below).
+  Render FPS must be measured on the owner's machine (Phase 9 target 60).
+
+## NumPy usage and benchmark (owner rule 1 — decision pending)
+
+Where NumPy is used:
+- `mapgen.py`: optional `import numpy as np`; `MapGrid.walkable_mask()`;
+  `MapValidator._component_labels_numpy()` (vectorized flood-fill used by
+  `_component_labels` when NumPy is installed).
+- `requirements.txt`: `numpy>=2.0`.
+
+Benchmark (`python benchmark.py`, pure Python, this sandbox):
+- Map generation + validation, 20 seeds: avg 5.8 ms/map, slowest 8.5 ms.
+- Wave with 40 enemies: avg 0.36 ms per update frame (~2780 logic
+  updates/s).
+- With-NumPy numbers CANNOT be produced in the offline sandbox (no
+  network to install NumPy). Owner to run on their machine:
+  `pip install numpy && python benchmark.py` and compare with the pure
+  Python run above. Default stays pure Python unless NumPy shows a clear
+  measured benefit. NumPy is NOT removed yet (owner instruction).
+
+## Planned enemy roster (NOT implemented yet — do not lose track)
+
+Owner listed enemy types Stalker, Brute, Ravager, Ranger, Phantom and a
+Wave 10 boss. AUDIT FINDING: none of these exist in the code today.
+Current code has ONE generic `Enemy` class (`last_echo_game.py`) with
+chase + melee attack AI; the boss exists only as room_type "boss" in
+`mapgen.py` (no boss enemy AI). So there is no existing AI to preserve.
+These are tracked here as PLANNED features. When implemented, each
+type's AI should live in `ai/` per the TDD. If the owner has code for
+these types elsewhere, it must be provided so it can be kept.
+
+## Decisions log
 
 - 2D isometric, TILE_WIDTH=48 / TILE_HEIGHT=24 — preserved.
 - Hybrid procedural maps (modular room growth + corridors) — preserved,
@@ -155,9 +209,16 @@ seed (+ optional wave)
 - Python + pygame-ce only; no second language, no engine rewrite.
 - Phase plan 0–9 adopted; one phase at a time with owner approval.
 - Graphics generated in code (cached Surfaces), no external assets yet.
+- Work happens on branch `vibe/phase1-camera-a17804` to keep the stable
+  branch unchanged.
 
-### Next phase
+## Next phase
 
-Phase 1 — Extract Camera and Projection into modules, remove NumPy (G),
-move import-time Pygame setup into main() (I), add async-compatible loop
-skeleton (H). Behavior unchanged. Awaiting owner approval.
+Phase 1 steps (one commit each, tests after every step):
+- 1A. Extract Camera and Isometric Projection into `camera.py` and
+  `iso_projection.py` + regression tests. (DONE — see below.)
+- 1B. Move import-time side effects (window creation, sys.argv) into
+  main().
+- 1C. Convert main loop to async (`async def main`,
+  `await asyncio.sleep(0)` per frame, `asyncio.run(main())`).
+- 1D. Pygbag report only: what would still fail in a web build.

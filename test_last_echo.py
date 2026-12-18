@@ -1,0 +1,319 @@
+"""
+LAST ECHO - Test suite (standard library unittest, no extra dependencies).
+
+Run:  python -m unittest test_last_echo -v
+
+Categories:
+- MapGenerationTests : unit tests for the generator (determinism,
+  connectivity, wave formula). Fast: only a few seeds.
+- CombatTests        : integration tests for gameplay logic (shooting,
+  enemy attacks, waves, game over, A* pathfinding).
+- StabilityTest      : short randomized simulation checking invariants
+  (no projectile or enemy inside a wall).
+- ProjectionTests    : regression tests for the isometric projection and
+  camera (added in Phase 1A).
+
+Headless note: if pygame is not installed (CI/server), a mock module is
+injected so the game LOGIC can be imported. No drawing happens in tests.
+"""
+
+import asyncio
+import random
+import sys
+import unittest
+
+try:
+    import pygame  # noqa: F401
+except ImportError:
+    import unittest.mock
+    sys.modules["pygame"] = unittest.mock.MagicMock()
+
+import last_echo_game as lg
+from camera import Camera, DEFAULT_ZOOM
+from iso_projection import (
+    SCREEN_HEIGHT, SCREEN_WIDTH, screen_to_map, world_to_screen,
+)
+from mapgen import (
+    GeneratorConfig, MapGenerator, MapValidator, astar_path, bfs_path,
+    rooms_for_wave,
+)
+
+
+class MapGenerationTests(unittest.TestCase):
+    def test_same_seed_same_layout(self):
+        first = MapGenerator(GeneratorConfig())
+        first.generate(42)
+        second = MapGenerator(GeneratorConfig())
+        second.generate(42)
+        self.assertEqual(first.grid.cells, second.grid.cells)
+
+    def test_maps_are_connected_and_valid(self):
+        for seed in range(5):
+            generator = MapGenerator(GeneratorConfig())
+            generator.generate(seed)
+            errors = MapValidator(
+                generator.grid, generator.rooms, generator.spawn).validate()
+            self.assertEqual(errors, [], f"seed {seed}: {errors}")
+
+    def test_wave_room_formula(self):
+        expected = {1: 1, 2: 2, 5: 3, 10: 5, 15: 7, 20: 10, 25: 12, 40: 15}
+        for wave, want in expected.items():
+            self.assertEqual(rooms_for_wave(wave), want)
+
+    def test_wave_generates_expected_rooms(self):
+        generator = MapGenerator(GeneratorConfig(room_count=rooms_for_wave(10)))
+        generator.generate(3)
+        self.assertEqual(len(generator.rooms), 5)
+
+
+class CombatTests(unittest.TestCase):
+    def test_shooting_damages_enemy(self):
+        game = lg.Game(42)
+        px, py = round(game.player.x), round(game.player.y)
+        target = None
+        for dx, dy in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+            cells = [(px + dx * i, py + dy * i) for i in range(1, 4)]
+            if all(game.grid.is_walkable(*c) for c in cells):
+                target = cells[-1]
+                break
+        self.assertIsNotNone(target, "no firing line in start room")
+        game.enemies = [lg.Enemy(target[0], target[1], 1)]
+        enemy = game.enemies[0]
+        for _ in range(120):
+            game.update(1 / 60, (0, 0), True, target)
+        self.assertTrue(enemy.health < enemy.max_health
+                        or enemy not in game.enemies)
+
+    def test_enemy_attacks_player(self):
+        game = lg.Game(42)
+        px, py = round(game.player.x), round(game.player.y)
+        for dx, dy in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+            if game.grid.is_walkable(px + dx, py + dy):
+                game.enemies = [lg.Enemy(px + dx, py + dy, 1)]
+                break
+        for _ in range(180):
+            game.update(1 / 60, (0, 0), False, (px, py))
+        self.assertLess(game.player.health, 100)
+
+    def test_wave_progression(self):
+        game = lg.Game(42)
+        game.enemies = []
+        for _ in range(240):
+            game.update(1 / 60, (0, 0), False, (0, 0))
+        self.assertEqual(game.wave, 2)
+        self.assertTrue(game.enemies)
+
+    def test_player_death_game_over(self):
+        game = lg.Game(42)
+        game.player.health = 5
+        px, py = round(game.player.x), round(game.player.y)
+        for dx, dy in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+            if game.grid.is_walkable(px + dx, py + dy):
+                game.enemies = [lg.Enemy(px + dx, py + dy, 1)]
+                break
+        for _ in range(180):
+            game.update(1 / 60, (0, 0), False, (px, py))
+        self.assertEqual(game.state, "gameover")
+
+    def test_astar_matches_bfs_shortest_path(self):
+        generator = MapGenerator(GeneratorConfig(room_count=8))
+        generator.generate(7)
+        start = generator.spawn
+        boss = next(r for r in generator.rooms if r.room_type == "boss")
+        astar = astar_path(generator.grid, start, boss.center)
+        bfs = bfs_path(generator.grid, start, boss.center)
+        self.assertIsNotNone(astar)
+        self.assertEqual(len(astar), len(bfs))
+
+
+class ProjectionTests(unittest.TestCase):
+    """Regression tests for Phase 1A: projection must stay identical."""
+
+    def test_world_to_screen_known_values(self):
+        cam = Camera(0, 0, zoom=1.0)
+        # World (0,0) with camera at origin -> center of the screen.
+        self.assertEqual(world_to_screen(0, 0, cam),
+                         (SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2))
+        # One tile east: +24 px x, +12 px y at zoom 1 (2:1 diamond).
+        self.assertEqual(world_to_screen(1, 0, cam),
+                         (SCREEN_WIDTH / 2 + 24, SCREEN_HEIGHT / 2 + 12))
+
+    def test_screen_to_map_roundtrip(self):
+        # world -> screen -> world must give the original position back,
+        # at every zoom level and camera position (mouse aiming depends on it).
+        for zoom in [0.5, 1.0, 2.6, 4.0]:
+            cam = Camera(123.0, -45.0, zoom=zoom)
+            for column, row in [(0, 0), (3, 7), (10.5, 2.25)]:
+                sx, sy = world_to_screen(column, row, cam)
+                c2, r2 = screen_to_map(sx, sy, cam)
+                self.assertAlmostEqual(column, c2, places=6)
+                self.assertAlmostEqual(row, r2, places=6)
+
+    def test_camera_zoom_clamped(self):
+        cam = Camera()
+        cam.set_zoom(100)
+        self.assertEqual(cam.zoom, 5.0)
+        cam.set_zoom(0.001)
+        self.assertEqual(cam.zoom, 0.15)
+
+    def test_camera_follow_snaps_with_large_dt(self):
+        cam = Camera(0, 0)
+        cam.follow(10, 10, 1.0)  # dt=1s -> factor 1 -> exact target
+        self.assertAlmostEqual(cam.x, 0.0)  # (10-10) * half_width = 0
+        self.assertGreater(cam.y, 0.0)
+
+    def test_camera_follow_gradual(self):
+        # Small dt -> lerp moves only part of the distance (smooth follow).
+        cam = Camera(0, 0)
+        target_x = 10 * cam.zoomed_half_width
+        cam.follow(10, 0, 0.01)
+        self.assertGreater(cam.x, 0.0)
+        self.assertLess(cam.x, target_x)
+
+    def test_camera_methods_roundtrip(self):
+        # Same roundtrip but through the Camera class interface.
+        for zoom in [0.5, 2.6, 4.0]:
+            cam = Camera(50.0, -20.0, zoom=zoom)
+            for column, row in [(2, 5), (7.5, 1.25)]:
+                sx, sy = cam.world_to_screen(column, row)
+                c2, r2 = cam.screen_to_map(sx, sy)
+                self.assertAlmostEqual(column, c2, places=6)
+                self.assertAlmostEqual(row, r2, places=6)
+
+    def test_overview_zooms_out_and_restores(self):
+        cam = Camera()
+        cam.enter_overview(96, 72)
+        self.assertLess(cam.zoom, DEFAULT_ZOOM)
+        cam.exit_overview(3, 4)
+        self.assertEqual(cam.zoom, DEFAULT_ZOOM)
+
+
+class MainLoopTest(unittest.TestCase):
+    """Phase 1B: desktop main() must still work with CLI options."""
+
+    def test_main_runs_with_cli_args(self):
+        # Desktop smoke test with a mocked pygame: main() must create the
+        # display, parse "--wave 5 12345", run frames and exit on QUIT.
+        import importlib
+        from unittest.mock import MagicMock
+        saved_argv = sys.argv
+        saved_pygame = sys.modules["pygame"]
+        fake = MagicMock()
+        quit_event = MagicMock()
+        quit_event.type = fake.QUIT
+        fake.event.get.side_effect = [[], [], [quit_event]]  # 3 frames then QUIT
+        fake.mouse.get_pos.return_value = (640, 400)
+        fake.mouse.get_pressed.return_value = (False, False, False)
+        fake.time.Clock.return_value.tick.return_value = 16
+        sys.modules["pygame"] = fake
+        sys.argv = ["last_echo_game.py", "--wave", "5", "12345"]
+        try:
+            module = importlib.reload(lg)
+            self.assertTrue(asyncio.iscoroutinefunction(module.main))
+            asyncio.run(module.main())  # runs frames then exits on QUIT
+            fake.display.set_mode.assert_called_once()
+            fake.display.set_caption.assert_called_once_with(
+                "Last Echo - Wave 5 (seed: 12345)")
+            self.assertIsNotNone(module.screen)
+        finally:
+            sys.modules["pygame"] = saved_pygame
+            sys.argv = saved_argv
+            importlib.reload(lg)
+
+
+class NoSideEffectsTest(unittest.TestCase):
+    """Phase 1B: importing last_echo_game must have no side effects."""
+
+    def test_import_has_no_side_effects(self):
+        # Reload the module with a fresh pygame mock and verify that
+        # pygame.init() and display.set_mode() were NOT called at import
+        # time, and that no screen/background surfaces exist yet.
+        import importlib
+        from unittest.mock import MagicMock
+        saved_pygame = sys.modules["pygame"]
+        fake_pygame = MagicMock()
+        sys.modules["pygame"] = fake_pygame
+        try:
+            fresh = importlib.reload(lg)
+            fake_pygame.init.assert_not_called()
+            fake_pygame.display.set_mode.assert_not_called()
+            self.assertIsNone(fresh.screen)
+            self.assertIsNone(fresh.background)
+        finally:
+            sys.modules["pygame"] = saved_pygame
+            importlib.reload(lg)  # restore module globals to import state
+
+
+class RenderSmokeTest(unittest.TestCase):
+    """Gameplay + render smoke test, saved as a real test.
+
+    Runs the game logic for a few frames and executes every draw
+    function with a Camera. With real pygame it uses a dummy video
+    driver so no window appears; with pygame mocked (headless) it only
+    checks that the calls do not crash. It does NOT check pixels.
+    """
+
+    def test_gameplay_and_render_smoke(self):
+        import os
+        if hasattr(lg, "init_display"):
+            # Phase 1B+: display is created by init_display(), not import.
+            old_driver = os.environ.get("SDL_VIDEODRIVER")
+            os.environ["SDL_VIDEODRIVER"] = "dummy"  # no visible window
+            lg.init_display()
+        else:
+            old_driver = None
+        try:
+            game = lg.Game(42)
+            render_map = lg.RenderMap(game.generator)
+            cam = Camera()
+            cam.center_on(game.player.x, game.player.y)
+            for i in range(30):
+                move = (1.0 if i % 2 else 0.0, 0.0)
+                game.update(1 / 60, move, True,
+                            (game.player.x + 1, game.player.y))
+                cam.follow(game.player.x, game.player.y, 1 / 60)
+            for (wx, wy, cell, room, is_door) in render_map.floors[:20]:
+                sx = wx * cam.zoom - cam.x + SCREEN_WIDTH * 0.5
+                sy = wy * cam.zoom - cam.y + SCREEN_HEIGHT * 0.5
+                lg.draw_floor(sx, sy, render_map.floor_color(cell, room, False),
+                              is_door, 0, cam)
+            for (wx, wy, depth) in render_map.walls[:10]:
+                lg.draw_wall(wx * cam.zoom - cam.x + SCREEN_WIDTH * 0.5,
+                             wy * cam.zoom - cam.y + SCREEN_HEIGHT * 0.5, cam)
+            lg.draw_player(game.player, cam)
+            for enemy in game.enemies[:2]:
+                lg.draw_enemy(enemy, cam)
+            for proj in game.projectiles[:2]:
+                lg.draw_projectile(proj, cam)
+            for effect in game.effects[:2]:
+                lg.draw_effect(effect, cam)
+            lg.draw_hud(game)
+            cam.enter_overview(game.grid.width, game.grid.height)
+            cam.exit_overview(game.player.x, game.player.y)
+        finally:
+            if old_driver is None:
+                os.environ.pop("SDL_VIDEODRIVER", None)
+            else:
+                os.environ["SDL_VIDEODRIVER"] = old_driver
+
+
+class StabilityTest(unittest.TestCase):
+    def test_no_entity_inside_walls(self):
+        rng = random.Random(7)
+        game = lg.Game(1)
+        for _ in range(600):
+            if game.state == "gameover":
+                break
+            move = (rng.choice([-1.0, 0.0, 1.0]), rng.choice([-1.0, 0.0, 1.0]))
+            aim = (game.player.x + rng.uniform(-5, 5),
+                   game.player.y + rng.uniform(-5, 5))
+            game.update(1 / 60, move, rng.random() < 0.7, aim)
+            for proj in game.projectiles:
+                self.assertTrue(game.grid.is_walkable(round(proj.x), round(proj.y)))
+            for enemy in game.enemies:
+                self.assertTrue(
+                    game.grid.is_walkable(round(enemy.x), round(enemy.y)))
+
+
+if __name__ == "__main__":
+    unittest.main()

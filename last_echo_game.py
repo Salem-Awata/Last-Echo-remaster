@@ -22,31 +22,21 @@ Usage:
     python last_echo_game.py --wave 5     # start at wave 5
 """
 
+import asyncio
 import math
 import random
 import sys
 
 import pygame
 
+from camera import Camera
+from iso_projection import HALF_HEIGHT, HALF_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH
 from mapgen import (
     CORRIDOR, EMPTY, ROOM, SPECIAL, WALKABLE,
     GeneratorConfig, MapGenerator, astar_path, rooms_for_wave,
 )
 
-SCREEN_WIDTH = 1280
-SCREEN_HEIGHT = 800
-TILE_WIDTH = 48
-TILE_HEIGHT = 24
-HALF_WIDTH = TILE_WIDTH // 2
-HALF_HEIGHT = TILE_HEIGHT // 2
-CAMERA_FOLLOW_SPEED = 8.0
-
-WALL_HEIGHT_TILES = 18
 PLAYER_RADIUS = 0.18
-
-DEFAULT_ZOOM = 2.6
-MIN_ZOOM = 0.15
-MAX_ZOOM = 5.0
 
 PROJECTILE_SPEED = 14.0
 PROJECTILE_LIFE = 1.2
@@ -65,23 +55,6 @@ DEBUG_ROOM_PALETTE = [
     (50, 90, 60), (70, 70, 100), (90, 70, 50), (50, 80, 90),
     (80, 50, 70), (60, 85, 85), (85, 85, 50), (55, 60, 95),
 ]
-
-# Zoom-dependent values, updated by set_zoom().
-zoom = DEFAULT_ZOOM
-wall_height = round(WALL_HEIGHT_TILES * zoom)
-ZOOMED_HALF_WIDTH = HALF_WIDTH * zoom
-ZOOMED_HALF_HEIGHT = HALF_HEIGHT * zoom
-ZOOMED_TILE_HEIGHT = TILE_HEIGHT * zoom
-
-
-def set_zoom(value):
-    global zoom, wall_height
-    global ZOOMED_HALF_WIDTH, ZOOMED_HALF_HEIGHT, ZOOMED_TILE_HEIGHT
-    zoom = max(MIN_ZOOM, min(MAX_ZOOM, value))
-    wall_height = round(WALL_HEIGHT_TILES * zoom)
-    ZOOMED_HALF_WIDTH = HALF_WIDTH * zoom
-    ZOOMED_HALF_HEIGHT = HALF_HEIGHT * zoom
-    ZOOMED_TILE_HEIGHT = TILE_HEIGHT * zoom
 
 
 # ===========================================================================
@@ -338,14 +311,16 @@ def parse_args(argv):
     return seed, wave
 
 
-pygame.init()
-screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
-clock = pygame.time.Clock()
-
-title_font = pygame.font.Font(None, 44)
-font = pygame.font.Font(None, 28)
-small_font = pygame.font.Font(None, 20)
-big_font = pygame.font.Font(None, 64)
+# Display-related globals. They stay None at import time and are created
+# ONCE by init_display() (called from main). Importing this module must
+# have NO side effects: no window, no fonts, no argument parsing.
+screen = None
+clock = None
+title_font = None
+font = None
+small_font = None
+big_font = None
+background = None
 
 cyan = (71, 221, 242)
 gold = (255, 204, 91)
@@ -381,29 +356,32 @@ def make_background():
     return surface
 
 
-background = make_background()
+def init_display():
+    """Create the window, clock, fonts and background exactly once.
 
-
-def world_to_screen(column, row, cam_x, cam_y):
-    wx = (column - row) * ZOOMED_HALF_WIDTH
-    wy = (column + row) * ZOOMED_HALF_HEIGHT
-    return wx - cam_x + SCREEN_WIDTH * 0.5, wy - cam_y + SCREEN_HEIGHT * 0.5
-
-
-def screen_to_map(sx, sy, cam_x, cam_y):
-    a = (sx - SCREEN_WIDTH * 0.5 + cam_x) / ZOOMED_HALF_WIDTH
-    b = (sy - SCREEN_HEIGHT * 0.5 + cam_y) / ZOOMED_HALF_HEIGHT
-    return (a + b) / 2, (b - a) / 2
+    Called from main() (and from tests). Keeping this out of module level
+    means importing last_echo_game has no side effects, which matters for
+    tests and for web builds (Pygbag).
+    """
+    global screen, clock, title_font, font, small_font, big_font, background
+    pygame.init()
+    screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+    clock = pygame.time.Clock()
+    title_font = pygame.font.Font(None, 44)
+    font = pygame.font.Font(None, 28)
+    small_font = pygame.font.Font(None, 20)
+    big_font = pygame.font.Font(None, 64)
+    background = make_background()
 
 
 def on_screen(sx, sy, margin=180):
     return -margin <= sx <= SCREEN_WIDTH + margin and -margin <= sy <= SCREEN_HEIGHT + margin
 
 
-def diamond_points(x, y):
-    hw = round(ZOOMED_HALF_WIDTH)
-    hh = round(ZOOMED_HALF_HEIGHT)
-    th = round(ZOOMED_TILE_HEIGHT)
+def diamond_points(x, y, cam):
+    hw = round(cam.zoomed_half_width)
+    hh = round(cam.zoomed_half_height)
+    th = round(cam.zoomed_tile_height)
     return [(x, y), (x + hw, y + hh), (x, y + th), (x - hw, y + hh)]
 
 
@@ -412,12 +390,12 @@ def inset_points(points, center_x, center_y, amount):
              round(center_y + (y - center_y) * amount)) for x, y in points]
 
 
-def draw_floor(sx, sy, color, is_door, pulse):
+def draw_floor(sx, sy, color, is_door, pulse, cam):
     x, y = round(sx), round(sy)
-    points = diamond_points(x, y)
+    points = diamond_points(x, y, cam)
     pygame.draw.polygon(screen, color, points)
     pygame.draw.polygon(screen, line_color, points, 1)
-    center_y = y + round(ZOOMED_HALF_HEIGHT)
+    center_y = y + round(cam.zoomed_half_height)
     if is_door:
         light = (45, 154 + pulse, 183 + pulse)
         pygame.draw.polygon(screen, (19, 91, 117), inset_points(points, x, center_y, 0.8))
@@ -427,10 +405,10 @@ def draw_floor(sx, sy, color, is_door, pulse):
         pygame.draw.line(screen, (40, 72, 90), inner[0], inner[1], 1)
 
 
-def draw_wall(sx, sy):
+def draw_wall(sx, sy, cam):
     x, y = round(sx), round(sy)
-    base = diamond_points(x, y)
-    top = [(px, py - wall_height) for px, py in base]
+    base = diamond_points(x, y, cam)
+    top = [(px, py - cam.wall_height) for px, py in base]
     left_side = [top[3], top[2], base[2], base[3]]
     right_side = [top[1], top[2], base[2], base[1]]
     pygame.draw.polygon(screen, wall_left, left_side)
@@ -439,11 +417,11 @@ def draw_wall(sx, sy):
     pygame.draw.polygon(screen, (94, 125, 143), top, 1)
 
 
-def draw_player(player, cam_x, cam_y):
-    s = zoom
-    sx, sy = world_to_screen(player.x, player.y, cam_x, cam_y)
+def draw_player(player, cam):
+    s = cam.zoom
+    sx, sy = cam.world_to_screen(player.x, player.y)
     x = round(sx)
-    y = round(sy + ZOOMED_HALF_HEIGHT)
+    y = round(sy + cam.zoomed_half_height)
     # Aim indicator: gun barrel toward the mouse.
     gx = x + round(player.aim_x * 26 * s)
     gy = y - round(17 * s) + round(player.aim_y * 13 * s)
@@ -474,11 +452,11 @@ def draw_player(player, cam_x, cam_y):
                      (x + round(4 * s), y - round(29 * s)), max(1, round(2 * s)))
 
 
-def draw_enemy(enemy, cam_x, cam_y):
-    s = zoom
-    sx, sy = world_to_screen(enemy.x, enemy.y, cam_x, cam_y)
+def draw_enemy(enemy, cam):
+    s = cam.zoom
+    sx, sy = cam.world_to_screen(enemy.x, enemy.y)
     x = round(sx)
-    y = round(sy + ZOOMED_HALF_HEIGHT)
+    y = round(sy + cam.zoomed_half_height)
     body = (255, 90, 90) if enemy.hit_flash > 0 else (190, 60, 60)
     pygame.draw.ellipse(screen, (40, 15, 20),
                         (x - round(11 * s), y - round(4 * s), round(22 * s), round(9 * s)))
@@ -500,19 +478,19 @@ def draw_enemy(enemy, cam_x, cam_y):
                           max(2, round(3 * s))))
 
 
-def draw_projectile(proj, cam_x, cam_y):
-    sx, sy = world_to_screen(proj.x, proj.y, cam_x, cam_y)
+def draw_projectile(proj, cam):
+    sx, sy = cam.world_to_screen(proj.x, proj.y)
     x, y = round(sx), round(sy)
-    r = max(2, round(4 * zoom))
+    r = max(2, round(4 * cam.zoom))
     pygame.draw.circle(screen, (120, 230, 255), (x, y), r)
     pygame.draw.circle(screen, (230, 250, 255), (x, y), max(1, r // 2))
 
 
-def draw_effect(effect, cam_x, cam_y):
-    sx, sy = world_to_screen(effect.x, effect.y, cam_x, cam_y)
+def draw_effect(effect, cam):
+    sx, sy = cam.world_to_screen(effect.x, effect.y)
     ratio = max(0.0, effect.life / effect.max_life)
     color = tuple(round(c * ratio) for c in effect.color)
-    r = max(1, round(effect.radius * ZOOMED_HALF_WIDTH))
+    r = max(1, round(effect.radius * cam.zoomed_half_width))
     pygame.draw.circle(screen, color, (round(sx), round(sy)), r, 2)
 
 
@@ -613,37 +591,17 @@ def draw_hud(game):
 # Main loop
 # ===========================================================================
 
-def main():
+async def main():
+    init_display()  # create window/clock/fonts/background exactly once
     seed, wave = parse_args(sys.argv[1:])
     game = Game(seed, wave)
     render_map = RenderMap(game.generator)
 
+    cam = Camera()
     player = game.player
-    camera_x = (player.x - player.y) * ZOOMED_HALF_WIDTH
-    camera_y = (player.x + player.y) * ZOOMED_HALF_HEIGHT + ZOOMED_HALF_HEIGHT
+    cam.center_on(player.x, player.y)
     overview = False
     debug = False
-    saved_zoom = DEFAULT_ZOOM
-
-    def enter_overview():
-        nonlocal camera_x, camera_y, saved_zoom
-        saved_zoom = zoom
-        grid = game.grid
-        hw, hh, th = HALF_WIDTH, HALF_HEIGHT, TILE_HEIGHT
-        min_wx, max_wx = -grid.height * hw, grid.width * hw
-        min_wy = -WALL_HEIGHT_TILES
-        max_wy = (grid.width + grid.height - 2) * hh + th + 16
-        z = min(SCREEN_WIDTH * 0.95 / (max_wx - min_wx),
-                SCREEN_HEIGHT * 0.82 / (max_wy - min_wy))
-        set_zoom(z)
-        camera_x = (min_wx + max_wx) / 2 * zoom
-        camera_y = (min_wy + max_wy) / 2 * zoom
-
-    def exit_overview():
-        nonlocal camera_x, camera_y
-        set_zoom(saved_zoom)
-        camera_x = (player.x - player.y) * ZOOMED_HALF_WIDTH
-        camera_y = (player.x + player.y) * ZOOMED_HALF_HEIGHT + ZOOMED_HALF_HEIGHT
 
     pygame.display.set_caption(f"Last Echo - Wave {game.wave} (seed: {seed})")
 
@@ -655,7 +613,10 @@ def main():
             if event.type == pygame.QUIT:
                 running = False
             elif event.type == pygame.MOUSEWHEEL:
-                set_zoom(zoom * 1.12 if event.y > 0 else zoom / 1.12)
+                if event.y > 0:
+                    cam.set_zoom(cam.zoom * 1.12)
+                elif event.y < 0:
+                    cam.set_zoom(cam.zoom / 1.12)
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     running = False
@@ -664,42 +625,39 @@ def main():
                 elif event.key == pygame.K_m:
                     overview = not overview
                     if overview:
-                        enter_overview()
+                        cam.enter_overview(game.grid.width, game.grid.height)
                     else:
-                        exit_overview()
+                        cam.exit_overview(player.x, player.y)
                 elif event.key == pygame.K_r and game.state == "gameover":
                     game = Game(random.randrange(0, 2**31), wave)
                     render_map = RenderMap(game.generator)
                     player = game.player
-                    exit_overview()
+                    cam.exit_overview(player.x, player.y)
 
         keys = pygame.key.get_pressed()
         mc = (1.0 if keys[pygame.K_d] else 0.0) - (1.0 if keys[pygame.K_a] else 0.0)
         mr = (1.0 if keys[pygame.K_s] else 0.0) - (1.0 if keys[pygame.K_w] else 0.0)
         mouse_x, mouse_y = pygame.mouse.get_pos()
-        aim = screen_to_map(mouse_x, mouse_y, camera_x, camera_y)
+        aim = cam.screen_to_map(mouse_x, mouse_y)
         shoot = pygame.mouse.get_pressed()[0] or keys[pygame.K_SPACE]
 
         game.update(dt, (mc, mr), shoot, aim)
 
         if not overview and game.state == "playing":
             player = game.player
-            pwx = (player.x - player.y) * ZOOMED_HALF_WIDTH
-            pwy = (player.x + player.y) * ZOOMED_HALF_HEIGHT + ZOOMED_HALF_HEIGHT
-            follow = min(1.0, CAMERA_FOLLOW_SPEED * dt)
-            camera_x += (pwx - camera_x) * follow
-            camera_y += (pwy - camera_y) * follow
+            cam.follow(player.x, player.y, dt)
 
         screen.blit(background, (0, 0))
         pulse = round((math.sin(pygame.time.get_ticks() / 550) + 1) * 14)
         half_w, half_h = SCREEN_WIDTH * 0.5, SCREEN_HEIGHT * 0.5
 
         for (wx, wy, cell, room, is_door) in render_map.floors:
-            sx = wx * zoom - camera_x + half_w
-            sy = wy * zoom - camera_y + half_h
+            sx = wx * cam.zoom - cam.x + half_w
+            sy = wy * cam.zoom - cam.y + half_h
             if not on_screen(sx, sy):
                 continue
-            draw_floor(sx, sy, render_map.floor_color(cell, room, debug), is_door, pulse)
+            draw_floor(sx, sy, render_map.floor_color(cell, room, debug),
+                       is_door, pulse, cam)
 
         player_depth = game.player.x + game.player.y
 
@@ -707,10 +665,10 @@ def main():
         for (wx, wy, depth) in render_map.walls:
             if depth >= player_depth:
                 continue
-            sx = wx * zoom - camera_x + half_w
-            sy = wy * zoom - camera_y + half_h
+            sx = wx * cam.zoom - cam.x + half_w
+            sy = wy * cam.zoom - cam.y + half_h
             if on_screen(sx, sy, margin=240):
-                draw_wall(sx, sy)
+                draw_wall(sx, sy, cam)
 
         # Actors (enemies + player) sorted by depth for correct overlap.
         actors = [(e.x + e.y, "enemy", e) for e in game.enemies]
@@ -718,29 +676,32 @@ def main():
         actors.sort(key=lambda item: item[0])
         for (_d, kind, obj) in actors:
             if kind == "player":
-                draw_player(obj, camera_x, camera_y)
+                draw_player(obj, cam)
             else:
-                draw_enemy(obj, camera_x, camera_y)
+                draw_enemy(obj, cam)
 
         for proj in game.projectiles:
-            draw_projectile(proj, camera_x, camera_y)
+            draw_projectile(proj, cam)
         for effect in game.effects:
-            draw_effect(effect, camera_x, camera_y)
+            draw_effect(effect, cam)
 
         # Walls in front of the player.
         for (wx, wy, depth) in render_map.walls:
             if depth < player_depth:
                 continue
-            sx = wx * zoom - camera_x + half_w
-            sy = wy * zoom - camera_y + half_h
+            sx = wx * cam.zoom - cam.x + half_w
+            sy = wy * cam.zoom - cam.y + half_h
             if on_screen(sx, sy, margin=240):
-                draw_wall(sx, sy)
+                draw_wall(sx, sy, cam)
 
         draw_hud(game)
         pygame.display.flip()
+        # Yield to the event loop every frame so the loop stays
+        # async-compatible (needed for web builds such as Pygbag).
+        await asyncio.sleep(0)
 
     pygame.quit()
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())

@@ -26,7 +26,7 @@ import sys
 import pygame
 
 from mapgen import (
-    CORRIDOR, EMPTY, ROOM, SPECIAL, WALKABLE, DIRECTIONS,
+    CORRIDOR, EMPTY, ROOM, SPECIAL, WALKABLE,
     GeneratorConfig, MapGenerator, rooms_for_wave,
 )
 
@@ -81,7 +81,7 @@ ROOM_TYPE_COLORS = {
     "hub": (30, 58, 74),
     "lab": (44, 42, 66),
 }
-CORRIDOR_COLOR = (38, 42, 58)
+CORRIDOR_COLOR = (52, 78, 100)
 DEBUG_CORRIDOR_COLOR = (40, 90, 140)
 DEBUG_ROOM_PALETTE = [
     (50, 90, 60), (70, 70, 100), (90, 70, 50), (50, 80, 90),
@@ -308,7 +308,10 @@ class RenderMap:
                     self.floors.append((wx, wy, cell, room, (x, y) in generator.doors))
                 elif cell == EMPTY and any(
                         grid.get(x + dx, y + dy) in WALKABLE
-                        for dx, dy in DIRECTIONS.values()):
+                        for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+                        if (dx, dy) != (0, 0)):
+                    # 8-neighborhood: fills diagonal corners so wall
+                    # outlines stay solid instead of fragmenting.
                     self.walls.append((wx, wy, x + y))
 
         self.walls.sort(key=lambda w: w[2])

@@ -28,7 +28,7 @@ Generation pipeline
 -------------------
 1. ROOMS: grow from a start room placed near a random corner of the
    grid (spawn is never mid-map). Each iteration picks a
-   connectable module, a free side, a short gap (1-3 cells by default)
+   connectable module, a free side, a short gap (2-4 cells by default)
    and a random room size; the candidate is kept if it is in bounds and
    does not overlap other modules (with padding). Every module is
    connected to the network - no isolated rooms.
@@ -80,14 +80,14 @@ ROOM_TYPE_WEIGHTS = {"arena": 5, "treasure": 2, "hub": 2, "lab": 1}
 PERSONALITY_PRESETS = {
     "linear": {
         "loop_probability": 0.0, "chain": True, "room_padding": 2,
-        "corridor_gap_max": 2,
+        "corridor_gap_max": 3,
     },
     "branching": {"loop_probability": 0.05, "chain": False},
     "complex": {"loop_probability": 0.4, "chain": False},
     "compact": {
-        "loop_probability": 0.2, "chain": False, "room_padding": 1,
-        "grid_width": 48, "grid_height": 40,
-        "corridor_gap_max": 2,
+        "loop_probability": 0.2, "chain": False, "room_padding": 2,
+        "grid_width": 56, "grid_height": 44,
+        "corridor_gap_min": 2, "corridor_gap_max": 3,
         "room_count_min": 6, "room_count_max": 12,
     },
     "extended": {
@@ -120,8 +120,8 @@ class GeneratorConfig:
     room_height_min: int = 4
     room_height_max: int = 6
     room_padding: int = 2
-    corridor_gap_min: int = 1
-    corridor_gap_max: int = 3
+    corridor_gap_min: int = 2
+    corridor_gap_max: int = 4
     chain: bool = False
     loop_probability: float = 0.2
     loop_max_distance: int = 14
@@ -553,11 +553,16 @@ class MapGenerator:
                     self.grid.set(x, y, CORRIDOR)
 
     def _compute_doors(self):
+        """One door per corridor endpoint - never whole strips of wall.
+
+        Doors are derived from corridor path endpoints, so a corridor
+        running parallel along a room wall does not light up every
+        adjacent wall tile.
+        """
         self.doors = set()
-        for y in range(self.grid.height):
-            for x in range(self.grid.width):
-                if self.grid.get(x, y) != CORRIDOR:
-                    continue
+        for path in self.corridors:
+            for endpoint in (path[0], path[-1]):
+                x, y = endpoint
                 for dx, dy in DIRECTIONS.values():
                     if self.grid.get(x + dx, y + dy) == ROOM:
                         self.doors.add((x + dx, y + dy))

@@ -28,6 +28,10 @@ except ImportError:
     sys.modules["pygame"] = unittest.mock.MagicMock()
 
 import last_echo_game as lg
+from camera import Camera, DEFAULT_ZOOM
+from iso_projection import (
+    SCREEN_HEIGHT, SCREEN_WIDTH, screen_to_map, world_to_screen,
+)
 from mapgen import (
     GeneratorConfig, MapGenerator, MapValidator, astar_path, bfs_path,
     rooms_for_wave,
@@ -119,6 +123,50 @@ class CombatTests(unittest.TestCase):
         bfs = bfs_path(generator.grid, start, boss.center)
         self.assertIsNotNone(astar)
         self.assertEqual(len(astar), len(bfs))
+
+
+class ProjectionTests(unittest.TestCase):
+    """Regression tests for Phase 1A: projection must stay identical."""
+
+    def test_world_to_screen_known_values(self):
+        cam = Camera(0, 0, zoom=1.0)
+        # World (0,0) with camera at origin -> center of the screen.
+        self.assertEqual(world_to_screen(0, 0, cam),
+                         (SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2))
+        # One tile east: +24 px x, +12 px y at zoom 1 (2:1 diamond).
+        self.assertEqual(world_to_screen(1, 0, cam),
+                         (SCREEN_WIDTH / 2 + 24, SCREEN_HEIGHT / 2 + 12))
+
+    def test_screen_to_map_roundtrip(self):
+        # world -> screen -> world must give the original position back,
+        # at every zoom level and camera position (mouse aiming depends on it).
+        for zoom in [0.5, 1.0, 2.6, 4.0]:
+            cam = Camera(123.0, -45.0, zoom=zoom)
+            for column, row in [(0, 0), (3, 7), (10.5, 2.25)]:
+                sx, sy = world_to_screen(column, row, cam)
+                c2, r2 = screen_to_map(sx, sy, cam)
+                self.assertAlmostEqual(column, c2, places=6)
+                self.assertAlmostEqual(row, r2, places=6)
+
+    def test_camera_zoom_clamped(self):
+        cam = Camera()
+        cam.set_zoom(100)
+        self.assertEqual(cam.zoom, 5.0)
+        cam.set_zoom(0.001)
+        self.assertEqual(cam.zoom, 0.15)
+
+    def test_camera_follow_snaps_with_large_dt(self):
+        cam = Camera(0, 0)
+        cam.follow(10, 10, 1.0)  # dt=1s -> factor 1 -> exact target
+        self.assertAlmostEqual(cam.x, 0.0)  # (10-10) * half_width = 0
+        self.assertGreater(cam.y, 0.0)
+
+    def test_overview_zooms_out_and_restores(self):
+        cam = Camera()
+        cam.enter_overview(96, 72)
+        self.assertLess(cam.zoom, DEFAULT_ZOOM)
+        cam.exit_overview(3, 4)
+        self.assertEqual(cam.zoom, DEFAULT_ZOOM)
 
 
 class StabilityTest(unittest.TestCase):

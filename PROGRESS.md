@@ -222,3 +222,21 @@ Phase 1 steps (one commit each, tests after every step):
 - 1C. Convert main loop to async (`async def main`,
   `await asyncio.sleep(0)` per frame, `asyncio.run(main())`).
 - 1D. Pygbag report only: what would still fail in a web build.
+
+### Phase 1A — DONE
+
+- New `iso_projection.py`: pure math projection functions
+  (`world_to_screen`, `screen_to_map`) + tile/screen constants. No
+  Pygame, easy to test.
+- New `camera.py`: `Camera` class — position, zoom (clamped), smooth
+  follow (lerp), overview enter/exit, zoom-dependent tile sizes as
+  properties (single source for the renderer).
+- `last_echo_game.py`: module-level zoom globals and `set_zoom` removed;
+  draw functions now take a `cam` parameter; `main()` uses `Camera`.
+  Gameplay behavior identical.
+- New `ProjectionTests` (5 tests): known projection values, world->screen
+  ->world roundtrip at 4 zoom levels, zoom clamping, follow snapping,
+  overview zoom restore.
+- Verification: 15/15 unittest tests pass; render smoke test (all draw
+  functions + overview with Camera) passes; `python mapgen.py` 370 maps
+  PASS; same seed = same map confirmed.

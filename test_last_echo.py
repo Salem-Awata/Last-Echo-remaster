@@ -17,6 +17,7 @@ Headless note: if pygame is not installed (CI/server), a mock module is
 injected so the game LOGIC can be imported. No drawing happens in tests.
 """
 
+import asyncio
 import random
 import sys
 import unittest
@@ -208,7 +209,8 @@ class MainLoopTest(unittest.TestCase):
         sys.argv = ["last_echo_game.py", "--wave", "5", "12345"]
         try:
             module = importlib.reload(lg)
-            module.main()  # returns cleanly after the QUIT event
+            self.assertTrue(asyncio.iscoroutinefunction(module.main))
+            asyncio.run(module.main())  # runs frames then exits on QUIT
             fake.display.set_mode.assert_called_once()
             fake.display.set_caption.assert_called_once_with(
                 "Last Echo - Wave 5 (seed: 12345)")

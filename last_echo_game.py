@@ -22,6 +22,7 @@ Usage:
     python last_echo_game.py --wave 5     # start at wave 5
 """
 
+import asyncio
 import math
 import random
 import sys
@@ -590,7 +591,7 @@ def draw_hud(game):
 # Main loop
 # ===========================================================================
 
-def main():
+async def main():
     init_display()  # create window/clock/fonts/background exactly once
     seed, wave = parse_args(sys.argv[1:])
     game = Game(seed, wave)
@@ -695,9 +696,12 @@ def main():
 
         draw_hud(game)
         pygame.display.flip()
+        # Yield to the event loop every frame so the loop stays
+        # async-compatible (needed for web builds such as Pygbag).
+        await asyncio.sleep(0)
 
     pygame.quit()
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())

@@ -285,3 +285,17 @@ Phase 1 steps (one commit each, tests after every step):
 - Verification: 20/20 unittest tests pass; render smoke test passes;
   mapgen self-test 370 maps PASS; same seed = same map confirmed.
   Desktop `python last_echo_game.py` and CLI options unchanged.
+
+## Phase 1C — DONE (async main loop)
+
+- `main()` is now `async def main()`; each frame ends with
+  `await asyncio.sleep(0)` to yield to the event loop (web-friendly).
+- Entry point is `asyncio.run(main())` under `if __name__ == "__main__"`.
+- Desktop behavior unchanged: init_display(), CLI parsing, 60 FPS
+  clock.tick throttling, camera, rendering all identical.
+- MainLoopTest updated: asserts main is a coroutine function and runs it
+  with asyncio.run() using mocked pygame (3 frames then QUIT).
+- Note: 1B (import-time side effects into main) was already completed in
+  the previous step; this step was the remaining async-loop item.
+- Verification: 20/20 tests pass; render smoke PASS; 370 map checks PASS;
+  same seed = same map.

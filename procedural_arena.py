@@ -5,10 +5,12 @@ LAST ECHO - Procedural Network Isometric Renderer
 Renders maps produced by mapgen.py in isometric view.
 
 Controls:
-    WASD  - move the player (collision uses the generated collision grid)
-    R     - regenerate with a new random seed
-    F1    - toggle debug overlay (cell types, room IDs, spawn)
-    ESC   - quit
+    WASD    - move the player (collision uses the generated collision grid)
+    R       - regenerate with a new random seed
+    M       - toggle map overview (fits the whole map on screen)
+    Mouse wheel - zoom in / out
+    F1      - toggle debug overlay (cell types, room IDs, spawn)
+    ESC     - quit
 
 Usage:
     python procedural_arena.py           # random seed
@@ -34,12 +36,15 @@ TILE_WIDTH = 48
 TILE_HEIGHT = 24
 HALF_WIDTH = TILE_WIDTH // 2
 HALF_HEIGHT = TILE_HEIGHT // 2
-CAMERA_ZOOM = 2.6
 CAMERA_FOLLOW_SPEED = 8.0
 
 WALL_HEIGHT_TILES = 18
 PLAYER_SPEED = 4.0
 PLAYER_RADIUS = 0.24
+
+DEFAULT_ZOOM = 2.6
+MIN_ZOOM = 0.15
+MAX_ZOOM = 5.0
 
 ROOM_TYPE_COLORS = {
     "start": (56, 88, 44),
@@ -56,10 +61,23 @@ DEBUG_ROOM_PALETTE = [
     (80, 50, 70), (60, 85, 85), (85, 85, 50), (55, 60, 95),
 ]
 
-wall_height = round(WALL_HEIGHT_TILES * CAMERA_ZOOM)
-ZOOMED_HALF_WIDTH = HALF_WIDTH * CAMERA_ZOOM
-ZOOMED_HALF_HEIGHT = HALF_HEIGHT * CAMERA_ZOOM
-ZOOMED_TILE_HEIGHT = TILE_HEIGHT * CAMERA_ZOOM
+# Zoom-dependent values, updated by set_zoom().
+zoom = DEFAULT_ZOOM
+wall_height = round(WALL_HEIGHT_TILES * zoom)
+ZOOMED_HALF_WIDTH = HALF_WIDTH * zoom
+ZOOMED_HALF_HEIGHT = HALF_HEIGHT * zoom
+ZOOMED_TILE_HEIGHT = TILE_HEIGHT * zoom
+
+
+def set_zoom(value):
+    global zoom, wall_height
+    global ZOOMED_HALF_WIDTH, ZOOMED_HALF_HEIGHT, ZOOMED_TILE_HEIGHT
+    zoom = max(MIN_ZOOM, min(MAX_ZOOM, value))
+    wall_height = round(WALL_HEIGHT_TILES * zoom)
+    ZOOMED_HALF_WIDTH = HALF_WIDTH * zoom
+    ZOOMED_HALF_HEIGHT = HALF_HEIGHT * zoom
+    ZOOMED_TILE_HEIGHT = TILE_HEIGHT * zoom
+
 
 pygame.init()
 screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
@@ -108,16 +126,25 @@ background = make_background()
 
 
 def make_player_glow():
-    size = round(72 * CAMERA_ZOOM)
+    """Base glow at zoom 1.0; scaled per zoom level with caching."""
+    size = 72
     half = size // 2
     glow = pygame.Surface((size, size), pygame.SRCALPHA)
     for radius, alpha in [(34, 8), (26, 13), (19, 22), (13, 35)]:
-        pygame.draw.circle(glow, (255, 190, 75, alpha), (half, half), round(radius * CAMERA_ZOOM))
+        pygame.draw.circle(glow, (255, 190, 75, alpha), (half, half), radius)
     return glow
 
 
-player_glow = make_player_glow()
-player_glow_half = player_glow.get_width() // 2
+BASE_PLAYER_GLOW = make_player_glow()
+_glow_cache = {}
+
+
+def player_glow_for(z):
+    key = round(z, 2)
+    if key not in _glow_cache:
+        size = max(1, round(72 * z))
+        _glow_cache[key] = pygame.transform.scale(BASE_PLAYER_GLOW, (size, size))
+    return _glow_cache[key]
 
 
 def world_to_screen(column, row, cam_x, cam_y):
@@ -171,27 +198,28 @@ def draw_wall(sx, sy):
     pygame.draw.polygon(screen, (94, 125, 143), top, 1)
     cap = inset_points(top, x, y + round(ZOOMED_HALF_HEIGHT) - wall_height, 0.72)
     pygame.draw.line(screen, (87, 115, 134), cap[0], cap[1], 1)
-    if (x + y) % 3 == 0:
-        s = CAMERA_ZOOM
+    if zoom >= 1.5 and (x + y) % 3 == 0:
+        s = zoom
         a = (x + round(4 * s), y + round(ZOOMED_TILE_HEIGHT) - wall_height // 2)
         b = (x + round(14 * s), y + round(ZOOMED_TILE_HEIGHT) - wall_height // 2 - round(5 * s))
         pygame.draw.line(screen, (53, 150, 171), a, b, 3)
 
 
 def draw_player(column, row, cam_x, cam_y):
-    s = CAMERA_ZOOM
+    s = zoom
     sx, sy = world_to_screen(column, row, cam_x, cam_y)
     x = round(sx)
     y = round(sy + ZOOMED_HALF_HEIGHT)
-    screen.blit(player_glow, (x - player_glow_half, y - round(48 * s)))
+    glow = player_glow_for(zoom)
+    screen.blit(glow, (x - glow.get_width() // 2, y - round(48 * s)))
     pygame.draw.ellipse(screen, (12, 27, 39), (x - round(13 * s), y - round(5 * s), round(26 * s), round(10 * s)))
     pygame.draw.ellipse(screen, gold, (x - round(12 * s), y - round(4 * s), round(24 * s), round(8 * s)), 3)
-    pygame.draw.line(screen, (85, 67, 55), (x - round(2 * s), y - round(13 * s)), (x - round(6 * s), y - round(4 * s)), round(4 * s))
-    pygame.draw.line(screen, (160, 107, 53), (x + round(2 * s), y - round(13 * s)), (x + round(5 * s), y - round(3 * s)), round(4 * s))
-    pygame.draw.ellipse(screen, gold, (x - round(9 * s), y - round(5 * s), round(7 * s), round(4 * s)))
-    pygame.draw.ellipse(screen, gold, (x + round(2 * s), y - round(4 * s), round(7 * s), round(4 * s)))
-    pygame.draw.line(screen, (205, 143, 59), (x - round(4 * s), y - round(20 * s)), (x - round(9 * s), y - round(13 * s)), round(4 * s))
-    pygame.draw.line(screen, gold, (x + round(4 * s), y - round(20 * s)), (x + round(9 * s), y - round(14 * s)), round(4 * s))
+    pygame.draw.line(screen, (85, 67, 55), (x - round(2 * s), y - round(13 * s)), (x - round(6 * s), y - round(4 * s)), max(1, round(4 * s)))
+    pygame.draw.line(screen, (160, 107, 53), (x + round(2 * s), y - round(13 * s)), (x + round(5 * s), y - round(3 * s)), max(1, round(4 * s)))
+    pygame.draw.ellipse(screen, gold, (x - round(9 * s), y - round(5 * s), max(1, round(7 * s)), max(1, round(4 * s))))
+    pygame.draw.ellipse(screen, gold, (x + round(2 * s), y - round(4 * s), max(1, round(7 * s)), max(1, round(4 * s))))
+    pygame.draw.line(screen, (205, 143, 59), (x - round(4 * s), y - round(20 * s)), (x - round(9 * s), y - round(13 * s)), max(1, round(4 * s)))
+    pygame.draw.line(screen, gold, (x + round(4 * s), y - round(20 * s)), (x + round(9 * s), y - round(14 * s)), max(1, round(4 * s)))
     suit = [
         (x - round(5 * s), y - round(22 * s)),
         (x + round(4 * s), y - round(23 * s)),
@@ -200,15 +228,36 @@ def draw_player(column, row, cam_x, cam_y):
         (x - round(5 * s), y - round(13 * s)),
     ]
     pygame.draw.polygon(screen, (173, 108, 48), suit)
-    pygame.draw.polygon(screen, gold, suit, 3)
-    pygame.draw.circle(screen, (255, 237, 170), (x + round(1 * s), y - round(17 * s)), round(2 * s))
-    pygame.draw.ellipse(screen, gold, (x - round(6 * s), y - round(33 * s), round(12 * s), round(12 * s)))
-    pygame.draw.ellipse(screen, (24, 75, 96), (x - round(4 * s), y - round(30 * s), round(10 * s), round(5 * s)))
-    pygame.draw.line(screen, cyan, (x - round(2 * s), y - round(29 * s)), (x + round(4 * s), y - round(29 * s)), 2)
+    pygame.draw.polygon(screen, gold, suit, max(1, round(3 * s)))
+    pygame.draw.circle(screen, (255, 237, 170), (x + round(1 * s), y - round(17 * s)), max(1, round(2 * s)))
+    pygame.draw.ellipse(screen, gold, (x - round(6 * s), y - round(33 * s), max(1, round(12 * s)), max(1, round(12 * s))))
+    pygame.draw.ellipse(screen, (24, 75, 96), (x - round(4 * s), y - round(30 * s), max(1, round(10 * s)), max(1, round(5 * s))))
+    pygame.draw.line(screen, cyan, (x - round(2 * s), y - round(29 * s)), (x + round(4 * s), y - round(29 * s)), max(1, round(2 * s)))
+
+
+def compute_overview(grid_w, grid_h):
+    """Zoom + camera center that fits the whole map on screen."""
+    hw, hh, th = HALF_WIDTH, HALF_HEIGHT, TILE_HEIGHT
+    min_wx = -grid_h * hw
+    max_wx = grid_w * hw
+    min_wy = -WALL_HEIGHT_TILES
+    max_wy = (grid_w + grid_h - 2) * hh + th + 16
+    world_w = max_wx - min_wx
+    world_h = max_wy - min_wy
+    z_x = SCREEN_WIDTH * 0.95 / world_w
+    z_y = SCREEN_HEIGHT * 0.82 / world_h
+    z = max(MIN_ZOOM, min(MAX_ZOOM, min(z_x, z_y)))
+    cam_x = (min_wx + max_wx) / 2 * z
+    cam_y = (min_wy + max_wy) / 2 * z
+    return z, cam_x, cam_y
 
 
 class RenderMap:
-    """Precomputed world-space render data for one generated map."""
+    """Precomputed world-space render data for one generated map.
+
+    Coordinates are stored unscaled (zoom 1.0) so zooming is just a
+    multiplication at draw time.
+    """
 
     def __init__(self, generator):
         self.generator = generator
@@ -218,15 +267,15 @@ class RenderMap:
             for cell in room.cells():
                 room_map[cell] = room
 
-        self.floors = []  # (wx, wy, cell, room, is_door)
-        self.walls = []   # (wx, wy, depth)
-        self.labels = []  # (wx, wy, text)
+        self.floors = []  # (wx, wy, cell, room, is_door) - unscaled
+        self.walls = []   # (wx, wy, depth) - unscaled
+        self.labels = []  # (wx, wy, text) - unscaled
 
         for y in range(grid.height):
             for x in range(grid.width):
                 cell = grid.get(x, y)
-                wx = (x - y) * ZOOMED_HALF_WIDTH
-                wy = (x + y) * ZOOMED_HALF_HEIGHT
+                wx = (x - y) * HALF_WIDTH
+                wy = (x + y) * HALF_HEIGHT
                 if cell in WALKABLE:
                     room = room_map.get((x, y))
                     self.floors.append((wx, wy, cell, room, (x, y) in generator.doors))
@@ -238,8 +287,8 @@ class RenderMap:
         self.walls.sort(key=lambda w: w[2])
         for room in generator.rooms:
             cx, cy = room.center
-            wx = (cx - cy) * ZOOMED_HALF_WIDTH
-            wy = (cx + cy) * ZOOMED_HALF_HEIGHT + ZOOMED_HALF_HEIGHT
+            wx = (cx - cy) * HALF_WIDTH
+            wy = (cx + cy) * HALF_HEIGHT + HALF_HEIGHT
             self.labels.append((wx, wy, f"{room.id}:{room.room_type}"))
 
     def floor_color(self, cell, room, debug):
@@ -271,6 +320,8 @@ def main():
 
     current_seed = SEED
     debug = False
+    overview = False
+    saved_zoom = DEFAULT_ZOOM
 
     def walkable_at(column, row):
         for dc in (-PLAYER_RADIUS, PLAYER_RADIUS):
@@ -279,9 +330,26 @@ def main():
                     return False
         return True
 
+    def center_camera_on_player():
+        nonlocal camera_x, camera_y
+        camera_x = (player_column - player_row) * ZOOMED_HALF_WIDTH
+        camera_y = (player_column + player_row) * ZOOMED_HALF_HEIGHT + ZOOMED_HALF_HEIGHT
+
+    def enter_overview():
+        nonlocal camera_x, camera_y, saved_zoom
+        saved_zoom = zoom
+        z, cx, cy = compute_overview(generator.grid.width, generator.grid.height)
+        set_zoom(z)
+        camera_x, camera_y = cx, cy
+
+    def exit_overview():
+        nonlocal camera_x, camera_y
+        set_zoom(saved_zoom)
+        center_camera_on_player()
+
     def regenerate(new_seed):
         nonlocal generator, render_map, player_column, player_row
-        nonlocal camera_x, camera_y, current_seed
+        nonlocal current_seed
         gen = MapGenerator(GeneratorConfig())
         gen.generate(new_seed)
         generator = gen
@@ -289,9 +357,11 @@ def main():
         spawn_x, spawn_y = gen.spawn
         player_column = float(spawn_x)
         player_row = float(spawn_y)
-        camera_x = (player_column - player_row) * ZOOMED_HALF_WIDTH
-        camera_y = (player_column + player_row) * ZOOMED_HALF_HEIGHT + ZOOMED_HALF_HEIGHT
         current_seed = new_seed
+        if overview:
+            enter_overview()
+        else:
+            center_camera_on_player()
         pygame.display.set_caption(f"Last Echo - Procedural Network (seed: {new_seed})")
 
     pygame.display.set_caption(f"Last Echo - Procedural Network (seed: {SEED})")
@@ -303,6 +373,11 @@ def main():
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
+            elif event.type == pygame.MOUSEWHEEL:
+                if event.y > 0:
+                    set_zoom(zoom * 1.12)
+                elif event.y < 0:
+                    set_zoom(zoom / 1.12)
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     running = False
@@ -310,6 +385,12 @@ def main():
                     regenerate(random.randrange(0, 2**31))
                 elif event.key == pygame.K_F1:
                     debug = not debug
+                elif event.key == pygame.K_m:
+                    overview = not overview
+                    if overview:
+                        enter_overview()
+                    else:
+                        exit_overview()
 
         keys = pygame.key.get_pressed()
         move_column = 0.0
@@ -334,11 +415,12 @@ def main():
         if walkable_at(player_column, next_row):
             player_row = next_row
 
-        player_wx = (player_column - player_row) * ZOOMED_HALF_WIDTH
-        player_wy = (player_column + player_row) * ZOOMED_HALF_HEIGHT + ZOOMED_HALF_HEIGHT
-        follow = min(1.0, CAMERA_FOLLOW_SPEED * delta_time)
-        camera_x += (player_wx - camera_x) * follow
-        camera_y += (player_wy - camera_y) * follow
+        if not overview:
+            player_wx = (player_column - player_row) * ZOOMED_HALF_WIDTH
+            player_wy = (player_column + player_row) * ZOOMED_HALF_HEIGHT + ZOOMED_HALF_HEIGHT
+            follow = min(1.0, CAMERA_FOLLOW_SPEED * delta_time)
+            camera_x += (player_wx - camera_x) * follow
+            camera_y += (player_wy - camera_y) * follow
 
         screen.blit(background, (0, 0))
         pulse = round((math.sin(pygame.time.get_ticks() / 550) + 1) * 14)
@@ -347,8 +429,8 @@ def main():
         half_h = SCREEN_HEIGHT * 0.5
 
         for (wx, wy, cell, room, is_door) in render_map.floors:
-            sx = wx - camera_x + half_w
-            sy = wy - camera_y + half_h
+            sx = wx * zoom - camera_x + half_w
+            sy = wy * zoom - camera_y + half_h
             if not on_screen(sx, sy):
                 continue
             color = render_map.floor_color(cell, room, debug)
@@ -356,56 +438,57 @@ def main():
 
         if debug:
             for (wx, wy, text) in render_map.labels:
-                sx = wx - camera_x + half_w
-                sy = wy - camera_y + half_h
+                sx = wx * zoom - camera_x + half_w
+                sy = wy * zoom - camera_y + half_h
                 if on_screen(sx, sy, margin=60):
                     label = small_font.render(text, True, (255, 255, 255))
                     screen.blit(label, (round(sx) - label.get_width() // 2,
                                         round(sy) - label.get_height() // 2))
-            spawn_wx = (generator.spawn[0] - generator.spawn[1]) * ZOOMED_HALF_WIDTH
-            spawn_wy = (generator.spawn[0] + generator.spawn[1]) * ZOOMED_HALF_HEIGHT
-            ssx = round(spawn_wx - camera_x + half_w)
-            ssy = round(spawn_wy - camera_y + half_h)
-            pygame.draw.circle(screen, gold, (ssx, ssy), 6, 2)
+            ssx, ssy = world_to_screen(generator.spawn[0], generator.spawn[1],
+                                       camera_x, camera_y)
+            pygame.draw.circle(screen, gold, (round(ssx), round(ssy)), 6, 2)
 
         player_depth = player_column + player_row
         for (wx, wy, depth) in render_map.walls:
-            sx = wx - camera_x + half_w
-            sy = wy - camera_y + half_h
+            if depth >= player_depth:
+                continue
+            sx = wx * zoom - camera_x + half_w
+            sy = wy * zoom - camera_y + half_h
             if not on_screen(sx, sy, margin=240):
                 continue
-            if depth < player_depth:
-                draw_wall(sx, sy)
-            # walls in front of the player are drawn after the player below
+            draw_wall(sx, sy)
 
         draw_player(player_column, player_row, camera_x, camera_y)
 
         for (wx, wy, depth) in render_map.walls:
             if depth < player_depth:
                 continue
-            sx = wx - camera_x + half_w
-            sy = wy - camera_y + half_h
+            sx = wx * zoom - camera_x + half_w
+            sy = wy * zoom - camera_y + half_h
             if not on_screen(sx, sy, margin=240):
                 continue
             draw_wall(sx, sy)
 
         # HUD
-        pygame.draw.rect(screen, (13, 30, 46), (22, 20, 360, 92), border_radius=8)
-        pygame.draw.rect(screen, (39, 75, 94), (22, 20, 360, 92), 1, border_radius=8)
+        pygame.draw.rect(screen, (13, 30, 46), (22, 20, 380, 92), border_radius=8)
+        pygame.draw.rect(screen, (39, 75, 94), (22, 20, 380, 92), 1, border_radius=8)
         screen.blit(title_surf, (34, 24))
         info = small_font.render(
             f"SEED {current_seed}  |  {generator.personality}  |  "
-            f"{len(generator.rooms)} rooms  |  {len(generator.corridors)} corridors",
+            f"{len(generator.rooms)} rooms  |  zoom {zoom:.2f}",
             True, cyan)
         screen.blit(info, (36, 66))
-        mode = small_font.render("DEBUG OVERLAY: ON (F1)" if debug else "F1: debug overlay",
-                                 True, (193, 218, 228))
+        mode_text = "OVERVIEW (M to return)" if overview else "F1: debug overlay"
+        if debug:
+            mode_text += "  |  DEBUG ON"
+        mode = small_font.render(mode_text, True, (193, 218, 228))
         screen.blit(mode, (36, 88))
 
-        pygame.draw.rect(screen, (13, 30, 46), (22, SCREEN_HEIGHT - 58, 460, 36), border_radius=6)
-        controls = font.render("WASD MOVE   R REGENERATE   F1 DEBUG   ESC QUIT",
-                               True, (193, 218, 228))
-        screen.blit(controls, (34, SCREEN_HEIGHT - 54))
+        pygame.draw.rect(screen, (13, 30, 46), (22, SCREEN_HEIGHT - 58, 700, 36), border_radius=6)
+        controls = small_font.render(
+            "WASD MOVE   R REGENERATE   M OVERVIEW   WHEEL ZOOM   F1 DEBUG   ESC QUIT",
+            True, (193, 218, 228))
+        screen.blit(controls, (34, SCREEN_HEIGHT - 52))
 
         pygame.display.flip()
 

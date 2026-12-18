@@ -26,7 +26,8 @@ room count grows with the wave number and caps at MAX_ROOMS:
 
 Generation pipeline
 -------------------
-1. ROOMS: grow from a center start room. Each iteration picks a
+1. ROOMS: grow from a start room placed near a random corner of the
+   grid (spawn is never mid-map). Each iteration picks a
    connectable module, a free side, a short gap (1-3 cells by default)
    and a random room size; the candidate is kept if it is in bounds and
    does not overlap other modules (with padding). Every module is
@@ -332,11 +333,21 @@ class MapGenerator:
         used_sides = {}  # room.id -> set of sides already used for growth
         sealed = set()   # ids of optional modules with no connections
 
-        # First module near the center of the grid.
+        # First module near a random corner: the spawn is never mid-map.
         w = rng.randint(cfg.room_width_min, cfg.room_width_max)
         h = rng.randint(cfg.room_height_min, cfg.room_height_max)
-        x = max(1, min(cfg.grid_width - w - 2, (cfg.grid_width - w) // 2 + rng.randint(-2, 2)))
-        y = max(1, min(cfg.grid_height - h - 2, (cfg.grid_height - h) // 2 + rng.randint(-2, 2)))
+        corner = rng.choice(["NW", "NE", "SW", "SE"])
+        margin = rng.randint(1, 3)
+        if corner in ("NW", "SW"):
+            x = margin
+        else:
+            x = cfg.grid_width - w - 1 - margin
+        if corner in ("NW", "NE"):
+            y = margin
+        else:
+            y = cfg.grid_height - h - 1 - margin
+        x = max(1, min(cfg.grid_width - w - 2, x))
+        y = max(1, min(cfg.grid_height - h - 2, y))
         first = Room(0, x, y, w, h, room_type="start", required=True)
         rooms.append(first)
         used_sides[first.id] = set()

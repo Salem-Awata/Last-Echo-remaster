@@ -36,6 +36,7 @@ import pygame
 
 from camera import Camera
 from collision import can_stand, cell_half_size, slide_move
+from gate_visuals import draw_gate
 from visual_background import SpaceBackground
 from sprite_colors import room_palette
 from asset_visuals import (
@@ -493,7 +494,7 @@ def draw_floor(sx, sy, color, is_door, pulse, cam, tile_id=None, target=None, sh
     target = screen if target is None else target
     x, y = round(sx), round(sy)
     points = diamond_points(x, y, cam)
-    if tile_id is not None and not is_door and draw_terrain(target, x, y, cam, tile_id, shade, palette):
+    if tile_id is not None and draw_terrain(target, x, y, cam, tile_id, shade, palette):
         return
     pygame.draw.polygon(target, color, points)
     pygame.draw.polygon(target, line_color, points, 1)
@@ -593,14 +594,21 @@ def build_render_queue(render_map, game, cam, debug=False):
 
     for wx, wy, depth in render_map.walls:
         sx, sy = projected_world(wx, wy, cam)
-        if on_screen(sx, sy, margin=240):
+        if on_screen(sx, sy, margin=max(120, math.ceil(70 * cam.zoom))):
             add(depth, WALL_LAYER, "wall", (wx, wy, render_map.wall_styles.get((wx, wy), (0, False))),
                 (sx, sy + cam.zoomed_half_height))
 
     for wx, wy, depth, kind in render_map.blocks:
         sx, sy = projected_world(wx, wy, cam)
-        if on_screen(sx, sy, margin=240):
+        if on_screen(sx, sy, margin=max(120, math.ceil(70 * cam.zoom))):
             add(depth, PROP_LAYER, "prop", (wx, wy, kind, render_map.room_palettes.get((wx, wy), "cold")),
+                (sx, sy + cam.zoomed_half_height))
+
+    for wx, wy in render_map.door_positions:
+        sx, sy = projected_world(wx, wy, cam)
+        if on_screen(sx, sy, margin=max(120, math.ceil(70 * cam.zoom))):
+            depth = (wx / HALF_WIDTH + wy / HALF_HEIGHT) / 2
+            add(depth, PROP_LAYER, "gate", (wx, wy, game.wave_break > 0),
                 (sx, sy + cam.zoomed_half_height))
 
     for enemy in game.enemies:
@@ -614,17 +622,22 @@ def build_render_queue(render_map, game, cam, debug=False):
 
 
 def draw_render_item(item, cam):
+    if item.kind == "gate":
+        wx, wy, opened = item.data
+        sx, sy = projected_world(wx, wy, cam)
+        draw_gate(screen, sx, sy + cam.zoomed_half_height, cam.zoom, opened)
+        return
     if item.kind == "wall":
         wx, wy = item.data[:2]
         sx, sy = projected_world(wx, wy, cam)
-        if on_screen(sx, sy, margin=240):
+        if on_screen(sx, sy, margin=max(120, math.ceil(70 * cam.zoom))):
             draw_wall(sx, sy, cam, item.data[2] if len(item.data) > 2 else (0, False))
         return
     if item.kind == "prop":
         wx, wy, kind = item.data[:3]
         palette = item.data[3] if len(item.data) > 3 else "cold"
         sx, sy = projected_world(wx, wy, cam)
-        if on_screen(sx, sy, margin=240):
+        if on_screen(sx, sy, margin=max(120, math.ceil(70 * cam.zoom))):
             if kind == "pillar" and draw_tower(screen, round(sx), round(sy + cam.zoomed_half_height), cam.zoom, palette):
                 return
             if kind != "pillar" and draw_moon_prop(screen, kind, sx, sy + cam.zoomed_half_height, cam.zoom, palette):
@@ -632,7 +645,7 @@ def draw_render_item(item, cam):
             draw_block(sx, sy, cam, DEBUG_BLOCK_COLORS[kind],
                        DEBUG_BLOCK_HEIGHT[kind])
         return
-    if not on_screen(item.foot_anchor[0], item.foot_anchor[1], margin=240):
+    if not on_screen(item.foot_anchor[0], item.foot_anchor[1], margin=max(120, math.ceil(70 * cam.zoom))):
         return
     if item.kind == "player":
         draw_player(item.data, cam)
@@ -763,7 +776,7 @@ class RenderMap:
                             color = DEBUG_HAZARD_COLOR
                         tile, shade = self.floor_styles[(wx, wy)]
                         palette = self.room_palettes.get((wx, wy), "cold")
-                        draw_floor(x, y, color, door, 14, cam, None if debug else tile, chunk, shade, palette)
+                        draw_floor(x, y, color, False, 14, cam, None if debug else tile, chunk, shade, palette)
                         mark = self.floor_marks.get((wx, wy))
                         if mark is not None and not debug and not door:
                             width = max(1, round(48 * cam.zoom))
@@ -1071,13 +1084,6 @@ async def main():
         view = copy.copy(cam)
         view.x, view.y = round(cam.x), round(cam.y)
         background.draw(screen, view, pygame.time.get_ticks() / 1000)
-        if render_map.landmark_anchor and not debug:
-            wx, wy = render_map.landmark_anchor
-            sx, sy = projected_world(wx, wy, view)
-            landmark = castle_landmark(max(2, round(160 * view.zoom)))
-            if landmark is not None:
-                screen.blit(landmark, (round(sx - landmark.get_width() / 2),
-                                       round(sy - landmark.get_height() - 12 * view.zoom)))
         render_map.draw_cached_floor(view, debug)
 
         for item in build_render_queue(render_map, game, view, debug):

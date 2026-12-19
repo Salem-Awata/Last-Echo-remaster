@@ -23,3 +23,14 @@ at a time. A* now considers blocked cells. F1 draws the collision outlines.
 Tests: 21 passed, including obstacle checks across 20 seeds. Offscreen
 startup captured in docs/progress/phase1.png. Projectile collision and
 destructible behavior remain unverified and unchanged.
+
+## Phase 2 — rendering
+
+The fixed 240-pixel culling margin did not scale with zoom. The tallest
+sprites can exceed it at maximum zoom. Culling now uses a zoom-dependent
+margin. The map landmark draw was removed. Door tiles now use a cached arch
+sprite in the depth queue. The arch shows a closed appearance during play
+and an open appearance during the clear banner. Door traversal is not locked,
+since enemies currently spawn across rooms during active waves.
+21 tests passed. Offscreen startup and phase2.png were checked. Full visual
+checks around doors and at maximum zoom remain for manual playtesting.

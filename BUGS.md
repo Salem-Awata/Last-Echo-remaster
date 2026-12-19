@@ -15,3 +15,16 @@ was removed because its exclusions did not prevent the problem. The
 tools/build_web.py staging script copies only runtime modules and selected
 assets. Its Pygbag build completed successfully. Browser execution has not
 been checked.
+
+## B002 — Transition could adopt the old map
+
+Severity: high. If the shop closed on a long frame before map preparation
+finished, the next wave could start on the old map. The transition now waits
+for a prepared map. Reproduce in test_transitions.py.
+
+# Current limitations
+
+The full combat bot, projectile checks, specialized enemy behavior, complete
+animation states, and full balance pass are not implemented or verified.
+The visual door state is not a physical lock. Browser execution and manual
+feel, overlap and flicker checks remain open. The staged Pygbag build succeeds.

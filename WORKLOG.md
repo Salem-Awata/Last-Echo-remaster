@@ -84,3 +84,29 @@ A direct pack included .venv, so the build was stopped. The staging script
 builds from a selected runtime file list. The staged Pygbag build completed.
 Desktop entry point ran for 150 offscreen frames. Browser execution remains
 unverified.
+
+## QA and performance
+
+25 seeds, waves 1–15, three movement modes, 120 frames each completed
+with 1,125 cases and no errors. These are short headless movement sessions
+with a forced shop check, not complete playthroughs. Collision stress performed
+360,000 checks across 25 seeds. An offscreen render profile identified wall
+blits, A* and background blits as major costs. Cached color-key wall surfaces,
+indexed static objects and smaller background patches reduced the 200-frame
+mean from 14.61 ms to 4.40 ms on this machine. A later 500-frame run measured
+4.16 ms mean and 15.38 ms worst after warmup. These numbers exclude display
+waiting and do not establish laptop or browser FPS.
+
+## Final verification
+
+Three 25-seed movement QA runs completed 1,125 cases each with zero failures.
+Each case covers 120 fixed steps at a selected wave, with a forced shop check.
+The collision stress tool completed 360,000 checks across 25 seeds.
+49 targeted tests passed, including map, transition, rendering and startup
+checks. Existing rendering tests were updated to use the real offscreen SDL
+loop and the new static-object index. The latest staged Pygbag build succeeded
+and its archive excludes the virtual environment and build folders.
+Title and pause screenshots were inspected in docs/progress/.
+The background redesign was skipped because earlier requested phases remain
+incomplete. No full combat playthrough, browser playtest or balance validation
+was completed.

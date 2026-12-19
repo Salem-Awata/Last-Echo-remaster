@@ -107,8 +107,13 @@ class CombatTests(unittest.TestCase):
     def test_wave_progression(self):
         game = lg.Game(42)
         game.enemies = []
+        game.update(1 / 60, (0, 0), False, (0, 0))
+        game.next_wave_generator = MapGenerator(lg.make_generator_config(2)).generate(
+            lg.next_wave_seed(42, 2))
         for _ in range(240):
             game.update(1 / 60, (0, 0), False, (0, 0))
+            if game.state == "shop":
+                game.leave_shop()
         self.assertEqual(game.wave, 2)
         self.assertTrue(game.enemies)
 
@@ -381,6 +386,8 @@ class RenderQueueTests(unittest.TestCase):
         render_map = lg.RenderMap(game.generator)
         render_map.walls = [(0, 0, 95)]
         render_map.blocks = []
+        render_map.static_chunks = {"walls": {(0, 0): render_map.walls}, "blocks": {}}
+        render_map.door_positions = []
         items = lg.build_render_queue(render_map, game, Camera(), debug=False)
         self.assertEqual([item.kind for item in items],
                          ["enemy", "wall", "player"])
@@ -389,6 +396,7 @@ class RenderQueueTests(unittest.TestCase):
         game = lg.Game(42, wave=3)
         render_map = lg.RenderMap(game.generator)
         cam = Camera()
+        cam.enter_overview(game.grid.width, game.grid.height, render_map.content_cells)
         items = lg.build_render_queue(render_map, game, cam, debug=True)
         keys = [item.sort_key() for item in items]
         self.assertEqual(keys, sorted(keys))
@@ -396,19 +404,19 @@ class RenderQueueTests(unittest.TestCase):
                         {item.kind for item in items})
 
         player_item = next(item for item in items if item.kind == "player")
-        sx, sy = cam.world_to_screen(game.player.x, game.player.y)
+        sx, sy = lg.render_world_to_screen(game.player.x, game.player.y, cam)
         self.assertEqual(player_item.foot_anchor,
-                         (sx, sy + cam.zoomed_half_height))
+                         (sx, sy + round(cam.zoomed_half_height)))
 
         wall_item = next(item for item in items if item.kind == "wall")
-        wx, wy = wall_item.data
-        expected = (wx * cam.zoom - cam.x + SCREEN_WIDTH * 0.5,
-                    wy * cam.zoom - cam.y + SCREEN_HEIGHT * 0.5 +
-                    cam.zoomed_half_height)
+        wx, wy = wall_item.data[:2]
+        sx, sy = lg.projected_world(wx, wy, cam)
+        expected = (sx, sy + cam.zoomed_half_height)
         self.assertEqual(wall_item.foot_anchor, expected)
 
         without_debug = lg.build_render_queue(render_map, game, cam, debug=False)
-        self.assertNotIn("prop", {item.kind for item in without_debug})
+        self.assertEqual({item.kind for item in without_debug},
+                         {item.kind for item in items})
 
 
 class ProjectionTests(unittest.TestCase):
@@ -502,71 +510,38 @@ class ProjectionTests(unittest.TestCase):
 
 
 class MainLoopTest(unittest.TestCase):
-    """Phase 1B: desktop main() must still work with CLI options."""
+    """Run the real SDL loop offscreen and send a few events."""
+
+    def run_events(self, events, argv):
+        import os
+        import pygame
+        from unittest.mock import patch
+        captions = []
+        with patch.dict(os.environ, {"SDL_VIDEODRIVER": "dummy",
+                                     "SDL_AUDIODRIVER": "dummy"}):
+            with patch.object(pygame.event, "get", side_effect=events):
+                with patch.object(pygame.display, "set_caption",
+                                  side_effect=lambda text: captions.append(text)):
+                    with patch.object(sys, "argv", argv):
+                        self.assertTrue(asyncio.iscoroutinefunction(lg.main))
+                        asyncio.run(lg.main())
+        return captions
 
     def test_main_runs_with_cli_args(self):
-        # Desktop smoke test with a mocked pygame: main() must create the
-        # display, parse "--wave 5 12345", run frames and exit on QUIT.
-        import importlib
-        from unittest.mock import MagicMock
-        saved_argv = sys.argv
-        saved_pygame = sys.modules["pygame"]
-        fake = MagicMock()
-        quit_event = MagicMock()
-        quit_event.type = fake.QUIT
-        fake.event.get.side_effect = [[], [], [quit_event]]  # 3 frames then QUIT
-        fake.mouse.get_pos.return_value = (640, 400)
-        fake.mouse.get_pressed.return_value = (False, False, False)
-        fake.time.Clock.return_value.tick.return_value = 16
-        sys.modules["pygame"] = fake
-        sys.argv = ["last_echo_game.py", "--wave", "5", "12345"]
-        try:
-            module = importlib.reload(lg)
-            self.assertTrue(asyncio.iscoroutinefunction(module.main))
-            asyncio.run(module.main())  # runs frames then exits on QUIT
-            fake.display.set_mode.assert_called_once()
-            fake.display.set_caption.assert_called_once_with(
-                "Last Echo - Wave 5 (seed: 12345)")
-            self.assertIsNotNone(module.screen)
-        finally:
-            sys.modules["pygame"] = saved_pygame
-            sys.argv = saved_argv
-            importlib.reload(lg)
-
+        import pygame
+        captions = self.run_events(
+            [[], [], [pygame.event.Event(pygame.QUIT)]],
+            ["last_echo_game.py", "--wave", "5", "12345"])
+        self.assertIn("Last Echo - Wave 5 (seed: 12345)", captions)
 
     def test_dev_hotkeys_reload_and_cycle_templates(self):
-        import importlib
-        from unittest.mock import MagicMock
-        saved_argv = sys.argv
-        saved_pygame = sys.modules["pygame"]
-        fake = MagicMock()
-
-        def key_event(key):
-            event = MagicMock()
-            event.type = fake.KEYDOWN
-            event.key = key
-            return event
-
-        quit_event = MagicMock()
-        quit_event.type = fake.QUIT
-        fake.event.get.side_effect = [
-            [key_event(fake.K_F9)], [key_event(fake.K_t)], [quit_event]]
-        fake.mouse.get_pos.return_value = (640, 400)
-        fake.mouse.get_pressed.return_value = (False, False, False)
-        fake.time.Clock.return_value.tick.return_value = 16
-        sys.modules["pygame"] = fake
-        sys.argv = ["last_echo_game.py", "--seed", "123", "--wave", "3"]
-        try:
-            module = importlib.reload(lg)
-            asyncio.run(module.main())
-            captions = [call.args[0]
-                        for call in fake.display.set_caption.call_args_list]
-            self.assertTrue(any("template=foundry" in caption
-                                for caption in captions), captions)
-        finally:
-            sys.modules["pygame"] = saved_pygame
-            sys.argv = saved_argv
-            importlib.reload(lg)
+        import pygame
+        captions = self.run_events([
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F9)],
+            [pygame.event.Event(pygame.KEYDOWN, key=pygame.K_t)],
+            [pygame.event.Event(pygame.QUIT)]],
+            ["last_echo_game.py", "--seed", "123", "--wave", "3"])
+        self.assertTrue(any("template=foundry" in caption for caption in captions), captions)
 
 
 class NoSideEffectsTest(unittest.TestCase):

@@ -425,9 +425,12 @@ class Game:
                 self.shop_options = shop_choices(self.seed, self.wave)
                 self.shop_bought = False
                 return
-            if self.next_wave_generator is not None:
-                self.adopt_generator(self.next_wave_generator)
-                self.next_wave_generator = None
+            if self.next_wave_generator is None:
+                # The next map may still be preparing after the shop closes.
+                self.wave_break = 0.05
+                return
+            self.adopt_generator(self.next_wave_generator)
+            self.next_wave_generator = None
             self.next_wave_pending = False
             self.spawn_wave(self.wave + 1)
 
@@ -669,13 +672,13 @@ def build_render_queue(render_map, game, cam, debug=False):
         items.append(RenderItem(depth, layer, kind, data, foot_anchor, sequence))
         sequence += 1
 
-    for wx, wy, depth in render_map.walls:
+    for wx, wy, depth in render_map.visible_static(cam, 'walls'):
         sx, sy = projected_world(wx, wy, cam)
         if on_screen(sx, sy, margin=max(120, math.ceil(70 * cam.zoom))):
             add(depth, WALL_LAYER, "wall", (wx, wy, render_map.wall_styles.get((wx, wy), (0, False))),
                 (sx, sy + cam.zoomed_half_height))
 
-    for wx, wy, depth, kind in render_map.blocks:
+    for wx, wy, depth, kind in render_map.visible_static(cam, 'blocks'):
         sx, sy = projected_world(wx, wy, cam)
         if on_screen(sx, sy, margin=max(120, math.ceil(70 * cam.zoom))):
             add(depth, PROP_LAYER, "prop", (wx, wy, kind, render_map.room_palettes.get((wx, wy), "cold")),
@@ -805,12 +808,32 @@ class RenderMap:
             self.wall_styles[(wx, wy)] = (visual_rng.randint(-2, 2), visual_rng.random() < 0.30,
                                           self.wall_palettes.get((wx, wy), "cold"))
         self.landmark_anchor = min(self.floors, key=lambda floor: floor[1])[:2] if self.floors else None
+        # Index static objects in projected-world chunks for fast camera culling.
+        self.static_chunks = {}
+        for kind, objects in (("walls", self.walls), ("blocks", self.blocks)):
+            chunks = {}
+            for item in objects:
+                wx, wy = item[:2]
+                chunks.setdefault((wx // 256, wy // 256), []).append(item)
+            self.static_chunks[kind] = chunks
         self.floor_cache = None
         self.floor_cache_key = None
         self.floor_cache_camera = (0, 0)
         self.chunk_key = None
         self.chunk_index = {}
         self.chunks = OrderedDict()
+
+    def visible_static(self, cam, kind):
+        """Return nearby static objects, including their sprite margins."""
+        margin = 70
+        left = (cam.x - SCREEN_WIDTH / 2) / cam.zoom - margin
+        right = (cam.x + SCREEN_WIDTH / 2) / cam.zoom + margin
+        top = (cam.y - SCREEN_HEIGHT / 2) / cam.zoom - margin
+        bottom = (cam.y + SCREEN_HEIGHT / 2) / cam.zoom + margin
+        chunks = self.static_chunks[kind]
+        for cy in range(math.floor(top / 256), math.floor(bottom / 256) + 1):
+            for cx in range(math.floor(left / 256), math.floor(right / 256) + 1):
+                yield from chunks.get((cx, cy), ())
 
     def draw_cached_floor(self, cam, debug):
         """Cache small world-space chunks so walking never rebuilds the whole view."""
@@ -925,7 +948,7 @@ def draw_hud(game, render_map=None, cam=None):
     pygame.draw.rect(screen, (80, 200, 120), (30, 30, round(256 * hp), 20), border_radius=4)
     label = text_image(small_font, f"HP {game.player.health}/{game.player.max_health}", TEXT)
     screen.blit(label, label.get_rect(center=(158, 40)))
-    dash = 1 - min(1.0, game.player.dash_cooldown / DASH_COOLDOWN)
+    dash = 1 - min(1.0, game.player.dash_cooldown / (DASH_COOLDOWN * game.rewards.dash_multiplier))
     label = text_image(small_font, "DASH", TEXT)
     screen.blit(label, (30, 57))
     pygame.draw.rect(screen, (37, 48, 62), (85, 62, 201, 8), border_radius=3)

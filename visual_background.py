@@ -41,7 +41,12 @@ def distant_objects(rng):
                         [(x - 7, y), (x - 3, y - 5), (x + 5, y - 4),
                          (x + 8, y + 1), (x + 2, y + 5), (x - 5, y + 4)])
     pygame.draw.line(layer, (105, 112, 132, 140), (x - 4, y - 2), (x + 3, y - 3))
-    return layer
+    # Keep only the small patches containing each object.
+    patches = []
+    for x, y in points:
+        rect = pygame.Rect(x - 30, y - 25, 60, 50).clip(layer.get_rect())
+        patches.append((layer.subsurface(rect).copy(), rect.topleft))
+    return patches
 
 
 class SpaceBackground:
@@ -97,5 +102,10 @@ class SpaceBackground:
         surface.blit(self.base, (0, 0))
         x, y = (cam.x, cam.y) if cam is not None else (0, 0)
         self.draw_layer(surface, self.stars, round(-x * 0.025), round(-y * 0.025))
-        self.draw_layer(surface, self.objects, round(-x * 0.012 + seconds * 0.35),
-                        round(-y * 0.012))
+        ox = round(-x * 0.012 + seconds * 0.35)
+        oy = round(-y * 0.012)
+        for image, (px, py) in self.objects:
+            sx, sy = (px + ox) % SCREEN_WIDTH, (py + oy) % SCREEN_HEIGHT
+            for dx in (sx, sx - SCREEN_WIDTH):
+                for dy in (sy, sy - SCREEN_HEIGHT):
+                    surface.blit(image, (dx, dy))

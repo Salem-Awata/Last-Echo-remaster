@@ -75,7 +75,15 @@ def wall_tile(variant, width, shade=0, cracked=False, palette="cold"):
         pygame.draw.lines(tile, (28, 43, 59), False,
                           [(round(a * width), round(b * width)) for a, b in points],
                           max(1, width // 45))
-    return tile
+    # Wall art has a hard transparent edge. A cached color-key surface
+    # avoids blending every pixel on every frame.
+    if pygame.display.get_surface() is None:
+        return tile
+    keyed = pygame.Surface(tile.get_size()).convert()
+    keyed.fill((1, 2, 3))
+    keyed.blit(tile, (0, 0))
+    keyed.set_colorkey((1, 2, 3), pygame.RLEACCEL)
+    return keyed
 
 
 def draw_wall_tile(surface, x, y, cam, shade=0, cracked=False, palette="cold"):

@@ -110,3 +110,12 @@ Title and pause screenshots were inspected in docs/progress/.
 The background redesign was skipped because earlier requested phases remain
 incomplete. No full combat playthrough, browser playtest or balance validation
 was completed.
+
+# Current continuation — navigation
+
+Shooting and weapon work were skipped in this pass. Existing map generation,
+collision, dash, shop and visual identity were already present.
+Added movement goal selection for direct pursuit, spacing and flanking.
+Speed values are in constants.py. Existing contact behavior is unchanged.
+The specialized attack patterns and low-cover traversal remain incomplete.
+32 targeted tests passed; the short movement QA passed 90 cases.

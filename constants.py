@@ -29,3 +29,13 @@ DASH_SPEED_MULTIPLIER = 3.0
 COIN_VALUE = 10
 COIN_PICKUP_RADIUS = 0.65
 SHOP_PRICES = {"health": 25, "heal": 15, "speed": 30, "dash": 25}
+
+# Movement speeds are measured in grid tiles per second.
+PLAYER_SPEED = 4.0
+ENEMY_BASE_SPEED = 1.5
+ENEMY_SPEED_PER_WAVE = 0.08
+ENEMY_MAX_SPEED = 3.0
+ENEMY_SPEED_SCALE = {
+    "stalker": 1.0, "brute": 0.72, "ranger": 0.92,
+    "phantom": 1.05, "ravager": 1.0, "architect": 0.75,
+}

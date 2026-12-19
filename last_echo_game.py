@@ -34,7 +34,11 @@ import sys
 
 import pygame
 
-from constants import DASH_DURATION, DASH_COOLDOWN, DASH_SPEED_MULTIPLIER
+from constants import (
+    DASH_DURATION, DASH_COOLDOWN, DASH_SPEED_MULTIPLIER, PLAYER_SPEED,
+    ENEMY_BASE_SPEED, ENEMY_SPEED_PER_WAVE, ENEMY_MAX_SPEED, ENEMY_SPEED_SCALE,
+)
+from enemy_navigation import navigation_goal
 from camera import Camera
 from collision import can_stand, cell_half_size, slide_move
 from gate_visuals import draw_gate
@@ -97,7 +101,7 @@ class Player:
         self.x, self.y = float(x), float(y)
         self.max_health = 100
         self.health = 100
-        self.speed = 4.0
+        self.speed = PLAYER_SPEED
         self.radius = PLAYER_RADIUS
         self.fire_rate = 0.22
         self.shoot_timer = 0.0
@@ -116,7 +120,7 @@ class Enemy:
         self.kind = 'stalker'
         self.max_health = 30 + wave * 15
         self.health = self.max_health
-        self.speed = min(3.0, 1.5 + wave * 0.08)
+        self.speed = min(ENEMY_MAX_SPEED, ENEMY_BASE_SPEED + wave * ENEMY_SPEED_PER_WAVE)
         self.damage = 8
         self.radius = 0.26
         self.attack_timer = 0.0
@@ -212,6 +216,7 @@ class Game:
             if pos is not None:
                 enemy = Enemy(pos[0], pos[1], number)
                 enemy.kind = enemy_kind(number, index)
+                enemy.speed *= ENEMY_SPEED_SCALE[enemy.kind]
                 self.enemies.append(enemy)
 
     def find_spawn_point(self):
@@ -296,7 +301,6 @@ class Game:
 
     def update_enemies(self, dt):
         player = self.player
-        goal = (round(player.x), round(player.y))
         path_budget = 3  # Spread expensive searches over several frames.
         for enemy in self.enemies:
             enemy.attack_timer = max(0.0, enemy.attack_timer - dt)
@@ -316,6 +320,9 @@ class Game:
                         self.state = "gameover"
                 continue
 
+            goal = navigation_goal(self.grid, enemy, player)
+            if goal is None:
+                continue
             start = (round(enemy.x), round(enemy.y))
             if enemy.repath_timer <= 0 and path_budget > 0:
                 path = astar_path(self.grid, start, goal) or []
@@ -330,7 +337,10 @@ class Game:
             if enemy.path:
                 tx, ty = enemy.path[0]
             elif start == goal:
-                tx, ty = player.x, player.y
+                if goal == (round(player.x), round(player.y)):
+                    tx, ty = player.x, player.y
+                else:
+                    tx, ty = goal
             else:
                 continue  # Wait for the next path search instead of crossing walls.
             dx, dy = tx - enemy.x, ty - enemy.y

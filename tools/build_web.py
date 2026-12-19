@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STAGE = ROOT / "build" / "web_stage"
 MODULES = (
     "main.py", "last_echo_game.py", "camera.py", "collision.py", "constants.py",
-    "enemy_visuals.py", "gate_visuals.py", "grid_flags.py", "iso_projection.py",
+    "enemy_visuals.py", "enemy_navigation.py", "gate_visuals.py", "grid_flags.py", "iso_projection.py",
     "knight_sprites.py", "asset_visuals.py", "moon_visuals.py", "mapgen.py",
     "render_queue.py", "rewards.py", "sprite_colors.py", "templates.py",
     "ui_panels.py", "visual_background.py",

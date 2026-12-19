@@ -9,7 +9,7 @@ enemies that path toward the player, HP bars, wave counter, score.
 Controls:
     WASD        - move
     Mouse       - aim
-    Left click  - hold to shoot (or SPACE)
+    Shift       - run
     M           - toggle map overview
     Mouse wheel - zoom
     F1          - debug overlay (logical obstacle blocks)
@@ -26,6 +26,8 @@ Usage:
 """
 
 import asyncio
+import copy
+from collections import OrderedDict
 import math
 import random
 import sys
@@ -33,6 +35,9 @@ import sys
 import pygame
 
 from camera import Camera
+from asset_visuals import draw_terrain, draw_critter, draw_wall_tile, draw_nature, draw_moon_prop
+from knight_sprites import draw_knight
+from moon_visuals import draw_mage, draw_tower, castle_landmark
 from iso_projection import HALF_HEIGHT, HALF_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH
 from mapgen import (
     CORRIDOR, EMPTY, ROOM, SPECIAL, WALKABLE,
@@ -97,6 +102,7 @@ class Player:
 class Enemy:
     def __init__(self, x, y, wave):
         self.x, self.y = float(x), float(y)
+        self.start_x, self.start_y = self.x, self.y
         self.max_health = 30 + wave * 15
         self.health = self.max_health
         self.speed = min(3.0, 1.5 + wave * 0.08)
@@ -224,17 +230,21 @@ class Game:
 
     def update_player(self, dt, move, shoot, aim):
         player = self.player
+        old_x, old_y = player.x, player.y
         mc, mr = move
-        if mc and mr:
-            inv = 0.70710678
-            mc *= inv
-            mr *= inv
-        nx = player.x + mc * player.speed * dt
+        length = math.hypot(mc, mr)
+        if length:
+            mc /= length
+            mr /= length
+        speed = player.speed * (1.5 if getattr(player, "visual_running", False) else 1.0)
+        nx = player.x + mc * speed * dt
         if self.walkable_at(nx, player.y):
             player.x = nx
-        ny = player.y + mr * player.speed * dt
+        ny = player.y + mr * speed * dt
         if self.walkable_at(player.x, ny):
             player.y = ny
+
+        player.visual_motion = (player.x - old_x, player.y - old_y)
 
         # Aim toward the mouse position in grid space.
         ax, ay = aim[0] - player.x, aim[1] - player.y
@@ -242,53 +252,58 @@ class Game:
         if length > 0.01:
             player.aim_x, player.aim_y = ax / length, ay / length
 
-        player.shoot_timer = max(0.0, player.shoot_timer - dt)
-        if shoot and player.shoot_timer <= 0:
-            player.shoot_timer = player.fire_rate
-            sx = player.x + player.aim_x * 0.4
-            sy = player.y + player.aim_y * 0.4
-            self.projectiles.append(
-                Projectile(sx, sy, player.aim_x, player.aim_y, player.damage))
-            self.effects.append(Effect(sx, sy, (120, 230, 255), 0.18, 0.12))
 
     def update_enemies(self, dt):
         player = self.player
-        pcell = (round(player.x), round(player.y))
+        goal = (round(player.x), round(player.y))
+        path_budget = 3  # Spread expensive searches over several frames.
         for enemy in self.enemies:
             enemy.attack_timer = max(0.0, enemy.attack_timer - dt)
             enemy.hit_flash = max(0.0, enemy.hit_flash - dt)
+            enemy.repath_timer -= dt
+            enemy.visual_direction = (0.0, 0.0)
             dist = math.hypot(player.x - enemy.x, player.y - enemy.y)
-
             if dist < 0.55:
                 if enemy.attack_timer <= 0:
                     enemy.attack_timer = 1.0
                     player.health -= enemy.damage
-                    self.effects.append(
-                        Effect(player.x, player.y, (255, 80, 80), 0.35, 0.3))
+                    self.effects.append(Effect(player.x, player.y, (255, 80, 80), 0.35, 0.3))
                     if player.health <= 0:
                         player.health = 0
                         self.state = "gameover"
                 continue
 
-            enemy.repath_timer -= dt
-            ecell = (round(enemy.x), round(enemy.y))
-            if enemy.repath_timer <= 0 or not enemy.path:
-                enemy.repath_timer = 0.4 + self.rng.random() * 0.2
-                if ecell != pcell and self.grid.is_walkable(*ecell):
-                    enemy.path = astar_path(self.grid, ecell, pcell) or []
+            start = (round(enemy.x), round(enemy.y))
+            if enemy.repath_timer <= 0 and path_budget > 0:
+                path = astar_path(self.grid, start, goal) or []
+                enemy.path = path[1:]  # Do not walk back to the rounded start cell.
+                enemy.repath_timer = 0.45 + self.rng.random() * 0.3
+                path_budget -= 1
 
-            if len(enemy.path) > 1:
-                tx, ty = enemy.path[1]
-                dx, dy = tx - enemy.x, ty - enemy.y
-                d = math.hypot(dx, dy)
-                if d < 0.15:
-                    enemy.path.pop(0)
-                elif d > 0.001:
-                    enemy.x += dx / d * enemy.speed * dt
-                    enemy.y += dy / d * enemy.speed * dt
-            elif dist > 0.01:
-                enemy.x += (player.x - enemy.x) / dist * enemy.speed * dt
-                enemy.y += (player.y - enemy.y) / dist * enemy.speed * dt
+            # Advance past reached waypoints and never overshoot the next one.
+            while enemy.path and math.hypot(enemy.path[0][0] - enemy.x,
+                                             enemy.path[0][1] - enemy.y) < 0.08:
+                enemy.path.pop(0)
+            if enemy.path:
+                tx, ty = enemy.path[0]
+            elif start == goal:
+                tx, ty = player.x, player.y
+            else:
+                continue  # Wait for the next path search instead of crossing walls.
+            dx, dy = tx - enemy.x, ty - enemy.y
+            distance = math.hypot(dx, dy)
+            if distance < 0.001:
+                continue
+            step = min(distance, enemy.speed * dt)
+            dx, dy = dx / distance * step, dy / distance * step
+            old_x, old_y = enemy.x, enemy.y
+            if self.walkable_at(enemy.x + dx, enemy.y, 0.18):
+                enemy.x += dx
+            if self.walkable_at(enemy.x, enemy.y + dy, 0.18):
+                enemy.y += dy
+            enemy.visual_direction = (enemy.x - old_x, enemy.y - old_y)
+            if math.hypot(*enemy.visual_direction) < 0.00001:
+                enemy.repath_timer = min(enemy.repath_timer, 0.15)
 
     def update_projectiles(self, dt):
         remaining = []
@@ -483,23 +498,28 @@ def inset_points(points, center_x, center_y, amount):
              round(center_y + (y - center_y) * amount)) for x, y in points]
 
 
-def draw_floor(sx, sy, color, is_door, pulse, cam):
+def draw_floor(sx, sy, color, is_door, pulse, cam, tile_id=None, target=None):
+    target = screen if target is None else target
     x, y = round(sx), round(sy)
     points = diamond_points(x, y, cam)
-    pygame.draw.polygon(screen, color, points)
-    pygame.draw.polygon(screen, line_color, points, 1)
+    if tile_id is not None and not is_door and draw_terrain(target, x, y, cam, tile_id):
+        return
+    pygame.draw.polygon(target, color, points)
+    pygame.draw.polygon(target, line_color, points, 1)
     center_y = y + round(cam.zoomed_half_height)
     if is_door:
         light = (45, 154 + pulse, 183 + pulse)
-        pygame.draw.polygon(screen, (19, 91, 117), inset_points(points, x, center_y, 0.8))
-        pygame.draw.polygon(screen, light, inset_points(points, x, center_y, 0.7), 3)
+        pygame.draw.polygon(target, (19, 91, 117), inset_points(points, x, center_y, 0.8))
+        pygame.draw.polygon(target, light, inset_points(points, x, center_y, 0.7), 3)
     else:
         inner = inset_points(points, x, center_y, 0.82)
-        pygame.draw.line(screen, (40, 72, 90), inner[0], inner[1], 1)
+        pygame.draw.line(target, (40, 72, 90), inner[0], inner[1], 1)
 
 
 def draw_wall(sx, sy, cam):
     x, y = round(sx), round(sy)
+    if draw_wall_tile(screen, x, y, cam):
+        return
     base = diamond_points(x, y, cam)
     top = [(px, py - cam.wall_height) for px, py in base]
     left_side = [top[3], top[2], base[2], base[3]]
@@ -537,34 +557,8 @@ def draw_player(player, cam):
     sx, sy = cam.world_to_screen(player.x, player.y)
     x = round(sx)
     y = round(sy + cam.zoomed_half_height)
-    # Aim indicator: gun barrel toward the mouse.
-    gx = x + round(player.aim_x * 26 * s)
-    gy = y - round(17 * s) + round(player.aim_y * 13 * s)
-    pygame.draw.line(screen, (200, 220, 230), (x, y - round(17 * s)), (gx, gy),
-                     max(1, round(3 * s)))
-    pygame.draw.ellipse(screen, (12, 27, 39),
-                        (x - round(13 * s), y - round(5 * s), round(26 * s), round(10 * s)))
-    pygame.draw.ellipse(screen, gold,
-                        (x - round(12 * s), y - round(4 * s), round(24 * s), round(8 * s)), 3)
-    pygame.draw.line(screen, (85, 67, 55), (x - round(2 * s), y - round(13 * s)),
-                     (x - round(6 * s), y - round(4 * s)), max(1, round(4 * s)))
-    pygame.draw.line(screen, (160, 107, 53), (x + round(2 * s), y - round(13 * s)),
-                     (x + round(5 * s), y - round(3 * s)), max(1, round(4 * s)))
-    suit = [
-        (x - round(5 * s), y - round(22 * s)),
-        (x + round(4 * s), y - round(23 * s)),
-        (x + round(7 * s), y - round(15 * s)),
-        (x + round(2 * s), y - round(10 * s)),
-        (x - round(5 * s), y - round(13 * s)),
-    ]
-    pygame.draw.polygon(screen, (173, 108, 48), suit)
-    pygame.draw.polygon(screen, gold, suit, max(1, round(3 * s)))
-    pygame.draw.ellipse(screen, gold,
-                        (x - round(6 * s), y - round(33 * s), round(12 * s), round(12 * s)))
-    pygame.draw.ellipse(screen, (24, 75, 96),
-                        (x - round(4 * s), y - round(30 * s), round(10 * s), round(5 * s)))
-    pygame.draw.line(screen, cyan, (x - round(2 * s), y - round(29 * s)),
-                     (x + round(4 * s), y - round(29 * s)), max(1, round(2 * s)))
+    if not draw_mage(screen, player, x, y, s) and not draw_knight(screen, player, x, y, s):
+        pygame.draw.circle(screen, cyan, (x, y), max(3, round(7 * s)))
 
 
 def draw_enemy(enemy, cam):
@@ -572,6 +566,13 @@ def draw_enemy(enemy, cam):
     sx, sy = cam.world_to_screen(enemy.x, enemy.y)
     x = round(sx)
     y = round(sy + cam.zoomed_half_height)
+    if draw_critter(screen, enemy, x, y, s):
+        if enemy.health < enemy.max_health:
+            w = round(24 * s)
+            ratio = max(0.0, enemy.health / enemy.max_health)
+            pygame.draw.rect(screen, (60, 20, 20), (x-w//2, y-round(38*s), w, max(2, round(3*s))))
+            pygame.draw.rect(screen, (255, 80, 80), (x-w//2, y-round(38*s), round(w*ratio), max(2, round(3*s))))
+        return
     body = (255, 90, 90) if enemy.hit_flash > 0 else (190, 60, 60)
     pygame.draw.ellipse(screen, (40, 15, 20),
                         (x - round(11 * s), y - round(4 * s), round(22 * s), round(9 * s)))
@@ -621,14 +622,22 @@ def build_render_queue(render_map, game, cam, debug=False):
 
     for wx, wy, depth in render_map.walls:
         sx, sy = projected_world(wx, wy, cam)
-        add(depth, WALL_LAYER, "wall", (wx, wy),
-            (sx, sy + cam.zoomed_half_height))
+        if on_screen(sx, sy, margin=240):
+            add(depth, WALL_LAYER, "wall", (wx, wy),
+                (sx, sy + cam.zoomed_half_height))
 
-    if debug:
-        for wx, wy, depth, kind in render_map.blocks:
-            sx, sy = projected_world(wx, wy, cam)
+    for wx, wy, depth, kind in render_map.blocks:
+        sx, sy = projected_world(wx, wy, cam)
+        if on_screen(sx, sy, margin=240):
             add(depth, PROP_LAYER, "prop", (wx, wy, kind),
                 (sx, sy + cam.zoomed_half_height))
+
+    if not debug:
+        for wx, wy, depth, kind in render_map.nature:
+            sx, sy = projected_world(wx, wy, cam)
+            if on_screen(sx, sy, margin=240):
+                add(depth, PROP_LAYER, "nature", (wx, wy, kind),
+                    (sx, sy + cam.zoomed_half_height))
 
     for enemy in game.enemies:
         add(enemy.x + enemy.y, ACTOR_LAYER, "enemy", enemy,
@@ -641,6 +650,11 @@ def build_render_queue(render_map, game, cam, debug=False):
 
 
 def draw_render_item(item, cam):
+    if item.kind == "nature":
+        wx, wy, kind = item.data
+        sx, sy = projected_world(wx, wy, cam)
+        draw_nature(screen, kind, sx, sy + cam.zoomed_half_height, cam.zoom)
+        return
     if item.kind == "wall":
         wx, wy = item.data
         sx, sy = projected_world(wx, wy, cam)
@@ -651,6 +665,10 @@ def draw_render_item(item, cam):
         wx, wy, kind = item.data
         sx, sy = projected_world(wx, wy, cam)
         if on_screen(sx, sy, margin=240):
+            if kind == "pillar" and draw_tower(screen, round(sx), round(sy + cam.zoomed_half_height), cam.zoom):
+                return
+            if kind != "pillar" and draw_moon_prop(screen, kind, sx, sy + cam.zoomed_half_height, cam.zoom):
+                return
             draw_block(sx, sy, cam, DEBUG_BLOCK_COLORS[kind],
                        DEBUG_BLOCK_HEIGHT[kind])
         return
@@ -674,6 +692,7 @@ class RenderMap:
                 room_map[cell] = room
         self.floors = []
         self.walls = []
+        self.nature = []
         self.blocks = []  # (wx, wy, depth, kind) for F1 debug obstacle blocks
         self.content_cells = []  # non-EMPTY cells used by content-aware overview
         for y in range(grid.height):
@@ -681,6 +700,13 @@ class RenderMap:
                 cell = grid.get(x, y)
                 wx = (x - y) * HALF_WIDTH
                 wy = (x + y) * HALF_HEIGHT
+                if cell == EMPTY:
+                    near_floor = any(grid.get(x + dx, y + dy) in WALKABLE
+                                     for dx in range(-3, 4) for dy in range(-3, 4))
+                    near_wall = any(grid.get(x + dx, y + dy) in WALKABLE
+                                    for dx in range(-1, 2) for dy in range(-1, 2))
+                    if near_floor and not near_wall and (x * 17 + y * 31) % 7 == 0:
+                        self.nature.append((wx, wy, x + y, (x * 7 + y * 13) % 5))
                 if cell != EMPTY:
                     self.content_cells.append((x, y))
                 if cell in WALKABLE:
@@ -697,6 +723,58 @@ class RenderMap:
                         if (dx, dy) != (0, 0)):
                     self.walls.append((wx, wy, x + y))
         self.walls.sort(key=lambda w: w[2])
+        self.landmark_anchor = min(self.floors, key=lambda floor: floor[1])[:2] if self.floors else None
+        self.floor_cache = None
+        self.floor_cache_key = None
+        self.floor_cache_camera = (0, 0)
+        self.chunk_key = None
+        self.chunk_index = {}
+        self.chunks = OrderedDict()
+
+    def draw_cached_floor(self, cam, debug):
+        """Cache small world-space chunks so walking never rebuilds the whole view."""
+        chunk_size = 256
+        key = (cam.zoom, debug)
+        if key != self.chunk_key:
+            self.chunk_key = key
+            self.chunk_index = {}
+            self.chunks.clear()
+            for floor in self.floors:
+                wx, wy = floor[:2]
+                px, py = round(wx * cam.zoom), round(wy * cam.zoom)
+                hw = math.ceil(cam.zoomed_half_width) + 2
+                th = math.ceil(cam.zoomed_tile_height) + 2
+                for cy in range((py - 2) // chunk_size, (py + th) // chunk_size + 1):
+                    for cx in range((px - hw) // chunk_size, (px + hw) // chunk_size + 1):
+                        self.chunk_index.setdefault((cx, cy), []).append(floor)
+
+        ox = round(SCREEN_WIDTH * 0.5 - cam.x)
+        oy = round(SCREEN_HEIGHT * 0.5 - cam.y)
+        for cy in range((-oy) // chunk_size, (SCREEN_HEIGHT - oy) // chunk_size + 1):
+            for cx in range((-ox) // chunk_size, (SCREEN_WIDTH - ox) // chunk_size + 1):
+                pos = (cx, cy)
+                if pos not in self.chunk_index:
+                    continue
+                chunk = self.chunks.get(pos)
+                if chunk is None:
+                    chunk = pygame.Surface((chunk_size, chunk_size)).convert()
+                    chunk.fill((1, 2, 3))
+                    for wx, wy, cell, room, door, kind in self.chunk_index[pos]:
+                        x = round(wx * cam.zoom) - cx * chunk_size
+                        y = round(wy * cam.zoom) - cy * chunk_size
+                        color = self.floor_color(cell, room, debug)
+                        if debug and kind == "hazard":
+                            color = DEBUG_HAZARD_COLOR
+                        tile = (int(abs(wx + wy) // 24) % 2 if cell == CORRIDOR else
+                                (1, 2, 1, 3, 2, 4, 1, 2, 1, 2, 2, 1)[int(abs(wx * 3 + wy * 5) // 12) % 12])
+                        draw_floor(x, y, color, door, 14, cam, None if debug else tile, chunk)
+                    chunk.set_colorkey((1, 2, 3), pygame.RLEACCEL)
+                    self.chunks[pos] = chunk
+                    if len(self.chunks) > 256:
+                        self.chunks.popitem(last=False)
+                else:
+                    self.chunks.move_to_end(pos)
+                screen.blit(chunk, (ox + cx * chunk_size, oy + cy * chunk_size))
 
     def floor_color(self, cell, room, debug):
         if debug:
@@ -889,13 +967,16 @@ async def main():
             update_caption()
 
         keys = pygame.key.get_pressed()
-        mc = (1.0 if keys[pygame.K_d] else 0.0) - (1.0 if keys[pygame.K_a] else 0.0)
-        mr = (1.0 if keys[pygame.K_s] else 0.0) - (1.0 if keys[pygame.K_w] else 0.0)
+        # WASD describes screen directions. Convert them to the isometric grid.
+        screen_dx = int(keys[pygame.K_d]) - int(keys[pygame.K_a])
+        screen_dy = int(keys[pygame.K_s]) - int(keys[pygame.K_w])
+        mc = (screen_dx + 2 * screen_dy) / 2
+        mr = (2 * screen_dy - screen_dx) / 2
         mouse_x, mouse_y = pygame.mouse.get_pos()
         aim = cam.screen_to_map(mouse_x, mouse_y)
-        shoot = pygame.mouse.get_pressed()[0] or keys[pygame.K_SPACE]
+        game.player.visual_running = keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]
 
-        game.update(dt, (mc, mr), shoot, aim)
+        game.update(dt, (mc, mr), False, aim)
 
         if (game.state == "playing" and game.wave_break > 0
                 and not game.next_wave_pending and not game.next_wave_error
@@ -935,23 +1016,25 @@ async def main():
         pulse = round((math.sin(pygame.time.get_ticks() / 550) + 1) * 14)
         half_w, half_h = SCREEN_WIDTH * 0.5, SCREEN_HEIGHT * 0.5
 
-        for (wx, wy, cell, room, is_door, kind) in render_map.floors:
-            sx = wx * cam.zoom - cam.x + half_w
-            sy = wy * cam.zoom - cam.y + half_h
-            if not on_screen(sx, sy):
-                continue
-            color = render_map.floor_color(cell, room, debug)
-            if debug and kind == "hazard":
-                color = DEBUG_HAZARD_COLOR  # flat tint: hazards are walkable
-            draw_floor(sx, sy, color, is_door, pulse, cam)
+        # Keep the simulation camera smooth and use one pixel-aligned copy for drawing.
+        view = copy.copy(cam)
+        view.x, view.y = round(cam.x), round(cam.y)
+        if render_map.landmark_anchor and not debug:
+            wx, wy = render_map.landmark_anchor
+            sx, sy = projected_world(wx, wy, view)
+            landmark = castle_landmark(max(2, round(160 * view.zoom)))
+            if landmark is not None:
+                screen.blit(landmark, (round(sx - landmark.get_width() / 2),
+                                       round(sy - landmark.get_height() - 12 * view.zoom)))
+        render_map.draw_cached_floor(view, debug)
 
-        for item in build_render_queue(render_map, game, cam, debug):
-            draw_render_item(item, cam)
+        for item in build_render_queue(render_map, game, view, debug):
+            draw_render_item(item, view)
 
         for proj in game.projectiles:
-            draw_projectile(proj, cam)
+            draw_projectile(proj, view)
         for effect in game.effects:
-            draw_effect(effect, cam)
+            draw_effect(effect, view)
 
         draw_hud(game)
         pygame.display.flip()

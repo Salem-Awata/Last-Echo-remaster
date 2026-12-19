@@ -15,8 +15,8 @@ HALF_HEIGHT = TILE_HEIGHT // 2
 CAMERA_ZOOM = 3.2
 CAMERA_FOLLOW_SPEED = 8.0
 
-ROOM_COUNT = 4
-ROOM_SIZE = 6
+ROOM_COUNT = 3
+ROOM_SIZE = 5
 ROOM_STEP = ROOM_SIZE + 1  # Room plus one wall tile
 MAP_SIZE = ROOM_COUNT * ROOM_SIZE + (ROOM_COUNT - 1) + 2  # Outer wall included
 
@@ -277,8 +277,7 @@ def draw_wall(column, row, cam_x, cam_y):
         pygame.draw.line(screen, (53, 150, 171), a, b, 3)
 
     # Two archive beacons mark opposite ends of the arena.
-    beacon_positions = [(2, 2), (MAP_SIZE - 5, MAP_SIZE - 5)]
-    if (column, row) in beacon_positions:
+    if (column, row) in [(2, 2), (14, 14)]:
         draw_hologram(x, y + round(ZOOMED_HALF_HEIGHT) - wall_height, cyan)
 
 

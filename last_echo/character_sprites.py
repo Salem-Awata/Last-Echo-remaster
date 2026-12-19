@@ -2,6 +2,8 @@ from functools import lru_cache
 from pathlib import Path
 import pygame
 
+from last_echo.constants import SWING_DURATION
+
 ROOT = Path(__file__).resolve().parent.parent
 SHADOW = "assets/shadow_series/"
 FREE = SHADOW + "SHADOW Series - The Free Assets/"
@@ -30,6 +32,8 @@ SHEETS["hunter"] = {
     "idle": (HUNT_FULL + "1 - Idle.png", 240),
     "walk": (HUNT_FULL + "2 - Run.png", 240),
     "dash": (HUNT_FULL + "6 - dash.png", 240),
+    "attack": (HUNT_FULL + "10 - attack 1.png", 240),
+    "alternate": (HUNT_FULL + "11 - attack 3.png", 240),
     "hurt": (HUNT_FULL + "14 - hit.png", 240),
     "die": (HUNT_FULL + "15 - death.png", 240),
 }
@@ -182,6 +186,10 @@ def hunter_pose(player, now):
         if not hasattr(player, "sprite_death_start"):
             player.sprite_death_start = now
         return "die", min(1.0, (now - player.sprite_death_start) / 0.8)
+    if getattr(player, "attack_timer", 0.0) > 0:
+        # A swing alternates between the two sword attack sheets.
+        pose = "alternate" if getattr(player, "attack_variant", 0) else "attack"
+        return pose, 1 - player.attack_timer / SWING_DURATION
     if getattr(player, "visual_hurt", 0) > 0:
         return "hurt", 1 - player.visual_hurt / 0.15
     if player.dash_time > 0:
@@ -196,11 +204,11 @@ def draw_hunter(surface, player, x, foot_y, zoom):
     dx, dy = getattr(player, "visual_motion", (0, 0))
     if state == "dash":
         dx, dy = player.dash_direction
-    if abs(dx) + abs(dy) < 0.00001:
+    if abs(dx) + abs(dy) < 0.00001 or state in ("attack", "alternate"):
         dx, dy = player.aim_x, player.aim_y
     left = dx - dy < 0
     height = round(45 * zoom)
-    if state in ("dash", "hurt", "die"):
+    if state in ("dash", "hurt", "die", "attack", "alternate"):
         image = action_image("hunter", state, max(0, progress), left, height)
     else:
         image = sprite_image("hunter", state, progress, left, height)

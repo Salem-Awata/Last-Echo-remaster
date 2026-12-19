@@ -12,14 +12,17 @@ Controls:
     Left click  - hold to shoot (or SPACE)
     M           - toggle map overview
     Mouse wheel - zoom
-    F1          - debug overlay
+    F1          - debug overlay (logical obstacle blocks)
+    F9          - dev reload of the current seed/wave
+    T           - dev cycle through the five inspection templates
     R           - retry (on game over)
     ESC         - quit
 
 Usage:
     python last_echo_game.py              # random seed
     python last_echo_game.py 12345        # fixed seed
-    python last_echo_game.py --wave 5     # start at wave 5
+    python last_echo_game.py --seed 12345 --wave 5
+    python last_echo_game.py --seed 12345 --wave 7 --template reactor
 """
 
 import asyncio
@@ -35,6 +38,7 @@ from mapgen import (
     CORRIDOR, EMPTY, ROOM, SPECIAL, WALKABLE,
     GeneratorConfig, MapGenerator, astar_path, rooms_for_wave,
 )
+from templates import TEMPLATES
 
 PLAYER_RADIUS = 0.18
 
@@ -123,18 +127,31 @@ class Effect:
         self.growth = growth
 
 
+def make_generator_config(wave=None, template_override=None):
+    if wave is not None:
+        config = GeneratorConfig(room_count=rooms_for_wave(wave), wave=wave)
+    else:
+        # Default game: random room count, wave-1 templates.
+        config = GeneratorConfig(wave=1)
+    if template_override:
+        config.template_override = template_override
+    return config
+
+
 class Game:
-    def __init__(self, seed, wave=None):
-        if wave is not None:
-            config = GeneratorConfig(room_count=rooms_for_wave(wave), wave=wave)
-        else:
-            # Default game: random room count, wave-1 templates.
-            config = GeneratorConfig(wave=1)
-        self.generator = MapGenerator(config)
-        self.generator.generate(seed)
+    def __init__(self, seed, wave=None, template_override=None, generator=None):
+        if generator is None:
+            config = make_generator_config(wave, template_override)
+            generator = MapGenerator(config)
+            generator.generate(seed)
+        self.generator = generator
         self.grid = self.generator.grid
         self.rooms = self.generator.rooms
+        self.seed = seed
         self.rng = random.Random(seed)
+        self.next_wave_generator = None
+        self.next_wave_pending = False
+        self.next_wave_error = ""
 
         spawn_x, spawn_y = self.generator.spawn
         self.player = Player(spawn_x, spawn_y)
@@ -145,13 +162,24 @@ class Game:
         self.wave = 0
         self.wave_break = 0.0
         self.state = "playing"
-        self.spawn_wave(max(1, wave or 1))
+        self.spawn_wave(max(1, wave or self.generator.config.wave or 1))
+
+    def adopt_generator(self, generator):
+        """Use a prepared map for the next wave, preserving player progress."""
+        self.generator = generator
+        self.grid = generator.grid
+        self.rooms = generator.rooms
+        self.player.x, self.player.y = map(float, generator.spawn)
+        self.enemies = []
+        self.projectiles = []
+        self.effects = []
 
     # ------------------------------------------------------------- spawning
 
     def spawn_wave(self, number):
         self.wave = number
         self.wave_break = 0.0
+        self.next_wave_error = ""
         count = 2 + number
         for _ in range(count):
             pos = self.find_spawn_point()
@@ -299,10 +327,18 @@ class Game:
         if self.wave_break <= 0:
             self.wave_break = 3.0
             self.score += 250
-        else:
-            self.wave_break -= dt
-            if self.wave_break <= 0:
-                self.spawn_wave(self.wave + 1)
+            return
+        if self.next_wave_pending and self.next_wave_generator is None:
+            # Keep the intro screen up until the prepared map is ready.
+            self.wave_break = 0.05
+            return
+        self.wave_break -= dt
+        if self.wave_break <= 0:
+            if self.next_wave_generator is not None:
+                self.adopt_generator(self.next_wave_generator)
+                self.next_wave_generator = None
+            self.next_wave_pending = False
+            self.spawn_wave(self.wave + 1)
 
 
 # ===========================================================================
@@ -317,6 +353,9 @@ def parse_args(argv):
         if argv[i] == "--wave" and i + 1 < len(argv):
             wave = int(argv[i + 1])
             i += 2
+        elif argv[i] == "--seed" and i + 1 < len(argv):
+            seed = int(argv[i + 1])
+            i += 2
         elif argv[i].lstrip("-").isdigit():
             seed = int(argv[i])
             i += 1
@@ -325,6 +364,33 @@ def parse_args(argv):
     if seed is None:
         seed = random.randrange(0, 2**31)
     return seed, wave
+
+
+def parse_template_override(argv):
+    """Return a validated --template KEY for dev map inspection."""
+    if "--template" in argv:
+        index = argv.index("--template")
+        if index + 1 < len(argv) and argv[index + 1] in TEMPLATES:
+            return argv[index + 1]
+    return None
+
+
+# (template key, representative wave) used by the T inspection hotkey.
+TEMPLATE_PRESETS = (
+    ("foundry", 3),
+    ("reactor", 7),
+    ("depot", 13),
+    ("killbox", 17),
+    ("boss", 10),
+)
+
+
+def next_template_preset(current):
+    """Cycle through the five templates, starting at foundry if unset."""
+    keys = [key for key, _wave in TEMPLATE_PRESETS]
+    if current not in keys:
+        return TEMPLATE_PRESETS[0]
+    return TEMPLATE_PRESETS[(keys.index(current) + 1) % len(keys)]
 
 
 # Display-related globals. They stay None at import time and are created
@@ -536,6 +602,7 @@ class RenderMap:
     """Precomputed unscaled world-space render data for the generated map."""
 
     def __init__(self, generator):
+        self.generator = generator
         grid = generator.grid
         room_map = {}
         for room in generator.rooms:
@@ -544,11 +611,14 @@ class RenderMap:
         self.floors = []
         self.walls = []
         self.blocks = []  # (wx, wy, depth, kind) for F1 debug obstacle blocks
+        self.content_cells = []  # non-EMPTY cells used by content-aware overview
         for y in range(grid.height):
             for x in range(grid.width):
                 cell = grid.get(x, y)
                 wx = (x - y) * HALF_WIDTH
                 wy = (x + y) * HALF_HEIGHT
+                if cell != EMPTY:
+                    self.content_cells.append((x, y))
                 if cell in WALKABLE:
                     room = room_map.get((x, y))
                     flag = grid.flag_at(x, y)
@@ -580,8 +650,8 @@ class RenderMap:
 
 
 def draw_hud(game):
-    pygame.draw.rect(screen, (13, 30, 46), (22, 20, 300, 128), border_radius=8)
-    pygame.draw.rect(screen, (39, 75, 94), (22, 20, 300, 128), 1, border_radius=8)
+    pygame.draw.rect(screen, (13, 30, 46), (22, 20, 300, 156), border_radius=8)
+    pygame.draw.rect(screen, (39, 75, 94), (22, 20, 300, 156), 1, border_radius=8)
 
     hp_ratio = max(0.0, game.player.health / game.player.max_health)
     hp_color = (80, 200, 120) if hp_ratio > 0.5 else (220, 170, 60) if hp_ratio > 0.25 else (220, 70, 70)
@@ -599,13 +669,21 @@ def draw_hud(game):
     wave_text = small_font.render("SURVIVE. REPLAY. PREVAIL.", True, (150, 180, 195))
     screen.blit(wave_text, (36, 108))
 
+    if game.generator.config.template_override:
+        dev_text = small_font.render(
+            f"DEV TEMPLATE {game.generator.config.template_override}  "
+            "F9 RELOAD  T NEXT", True, gold)
+        screen.blit(dev_text, (36, 132))
+
     wave_surf = big_font.render(f"WAVE {game.wave}", True, (213, 242, 248))
     screen.blit(wave_surf, (SCREEN_WIDTH // 2 - wave_surf.get_width() // 2, 24))
 
     if game.wave_break > 0 and game.state == "playing":
-        text = small_font.render(
-            f"WAVE CLEARED!  +250   Next wave in {game.wave_break:.1f}s",
-            True, gold)
+        if game.next_wave_pending and game.next_wave_generator is None:
+            message = "PREPARING NEXT WAVE..."
+        else:
+            message = f"WAVE CLEARED!  +250   Next wave in {game.wave_break:.1f}s"
+        text = small_font.render(message, True, gold)
         screen.blit(text, (SCREEN_WIDTH // 2 - text.get_width() // 2, 100))
 
     pygame.draw.rect(screen, (13, 30, 46), (22, SCREEN_HEIGHT - 58, 640, 36),
@@ -635,10 +713,51 @@ def draw_hud(game):
 # Main loop
 # ===========================================================================
 
+def next_wave_seed(seed, wave):
+    """Derive a stable, independent layout seed for the next wave."""
+    return seed + wave * 7919
+
+
+class MapGenerationJob:
+    """One cooperative generation step per call; no threads are used."""
+
+    def __init__(self, seed, wave, template_override=None):
+        self.generator = MapGenerator(
+            make_generator_config(wave, template_override))
+        self.steps = self.generator.iter_generation(seed)
+        self.done = False
+
+    def advance(self):
+        if self.done:
+            return True
+        try:
+            next(self.steps)
+        except StopIteration:
+            self.done = True
+            return True
+        return False
+
+
+async def load_game_with_intro(seed, wave, template_override=None):
+    """Paint a loading screen and generate cooperatively between steps."""
+    screen.blit(background, (0, 0))
+    loading = big_font.render("LOADING LAST ECHO", True, cyan)
+    screen.blit(loading, (SCREEN_WIDTH // 2 - 220, SCREEN_HEIGHT // 2 - 30))
+    pygame.display.flip()
+    await asyncio.sleep(0)
+    generator = MapGenerator(make_generator_config(wave, template_override))
+    for _step in generator.iter_generation(seed):
+        await asyncio.sleep(0)
+    game = Game(seed, wave, template_override, generator=generator)
+    await asyncio.sleep(0)
+    return game
+
+
 async def main():
     init_display()  # create window/clock/fonts/background exactly once
     seed, wave = parse_args(sys.argv[1:])
-    game = Game(seed, wave)
+    template_override = parse_template_override(sys.argv[1:])
+    game = await load_game_with_intro(seed, wave, template_override)
     render_map = RenderMap(game.generator)
 
     cam = Camera()
@@ -646,8 +765,15 @@ async def main():
     cam.center_on(player.x, player.y)
     overview = False
     debug = False
+    pending_load = None
+    generation_job = None
 
-    pygame.display.set_caption(f"Last Echo - Wave {game.wave} (seed: {seed})")
+    def update_caption():
+        suffix = f" template={template_override}" if template_override else ""
+        pygame.display.set_caption(
+            f"Last Echo - Wave {game.wave} (seed: {seed}){suffix}")
+
+    update_caption()
 
     running = True
     while running:
@@ -669,14 +795,34 @@ async def main():
                 elif event.key == pygame.K_m:
                     overview = not overview
                     if overview:
-                        cam.enter_overview(game.grid.width, game.grid.height)
+                        cam.enter_overview(game.grid.width, game.grid.height,
+                                           render_map.content_cells)
                     else:
                         cam.exit_overview(player.x, player.y)
+                elif event.key == pygame.K_F9:
+                    # Dev reload: regenerate the current seed/wave through
+                    # the loading path instead of blocking an input frame.
+                    pending_load = (seed, wave, template_override)
+                elif event.key == pygame.K_t:
+                    # Dev inspection: cycle all five templates. Each preset
+                    # uses its representative wave so the map is comparable.
+                    template_override, template_wave = next_template_preset(
+                        template_override)
+                    pending_load = (seed, template_wave, template_override)
                 elif event.key == pygame.K_r and game.state == "gameover":
-                    game = Game(random.randrange(0, 2**31), wave)
-                    render_map = RenderMap(game.generator)
-                    player = game.player
-                    cam.exit_overview(player.x, player.y)
+                    pending_load = (random.randrange(0, 2**31), wave,
+                                    template_override)
+
+        if pending_load is not None:
+            seed, wave, template_override = pending_load
+            pending_load = None
+            generation_job = None
+            game = await load_game_with_intro(seed, wave, template_override)
+            render_map = RenderMap(game.generator)
+            player = game.player
+            overview = False
+            cam.center_on(player.x, player.y)
+            update_caption()
 
         keys = pygame.key.get_pressed()
         mc = (1.0 if keys[pygame.K_d] else 0.0) - (1.0 if keys[pygame.K_a] else 0.0)
@@ -686,6 +832,36 @@ async def main():
         shoot = pygame.mouse.get_pressed()[0] or keys[pygame.K_SPACE]
 
         game.update(dt, (mc, mr), shoot, aim)
+
+        if (game.state == "playing" and game.wave_break > 0
+                and not game.next_wave_pending and not game.next_wave_error
+                and generation_job is None):
+            next_wave = game.wave + 1
+            generation_job = MapGenerationJob(
+                next_wave_seed(seed, next_wave), next_wave, template_override)
+            game.next_wave_pending = True
+
+        if generation_job is not None:
+            try:
+                if generation_job.advance():
+                    game.next_wave_generator = generation_job.generator
+                    generation_job = None
+            except Exception as exc:
+                # If preparation fails, keep the existing playable map rather
+                # than blocking the wave transition or crashing the browser.
+                generation_job = None
+                game.next_wave_pending = False
+                game.next_wave_error = str(exc)
+            await asyncio.sleep(0)
+
+        if render_map.generator is not game.generator:
+            render_map = RenderMap(game.generator)
+            player = game.player
+            if overview:
+                cam.enter_overview(game.grid.width, game.grid.height,
+                                   render_map.content_cells)
+            else:
+                cam.center_on(player.x, player.y)
 
         if not overview and game.state == "playing":
             player = game.player

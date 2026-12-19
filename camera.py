@@ -78,12 +78,36 @@ class Camera:
 
     # --- overview mode (M key): fit the whole map on screen ---
 
-    def enter_overview(self, grid_width, grid_height):
+    def enter_overview(self, grid_width, grid_height, cells=None):
+        """Fit the whole map, or only the supplied content cells, on screen.
+
+        cells is an optional iterable of (column, row) cells. Supplying the
+        generated rooms/corridors avoids fitting empty grid space and keeps
+        the visible map centered. The two-argument form retains the original
+        full-grid behaviour for callers and tests.
+        """
         self.saved_zoom = self.zoom
         hw, hh, th = HALF_WIDTH, HALF_HEIGHT, TILE_HEIGHT
-        min_wx, max_wx = -grid_height * hw, grid_width * hw
-        min_wy = -WALL_HEIGHT_TILES
-        max_wy = (grid_width + grid_height - 2) * hh + th + 16
+        if cells is None:
+            min_wx, max_wx = -grid_height * hw, grid_width * hw
+            min_wy = -WALL_HEIGHT_TILES
+            max_wy = (grid_width + grid_height - 2) * hh + th + 16
+        else:
+            min_wx = min_wy = float("inf")
+            max_wx = max_wy = float("-inf")
+            for column, row in cells:
+                wx = (column - row) * hw
+                wy = (column + row) * hh
+                min_wx = min(min_wx, wx - hw)
+                max_wx = max(max_wx, wx + hw)
+                min_wy = min(min_wy, wy - WALL_HEIGHT_TILES)
+                max_wy = max(max_wy, wy + th)
+            if min_wx == float("inf"):
+                # Empty content: fall back to the full grid rather than
+                # producing an invalid zoom or camera position.
+                min_wx, max_wx = -grid_height * hw, grid_width * hw
+                min_wy = -WALL_HEIGHT_TILES
+                max_wy = (grid_width + grid_height - 2) * hh + th + 16
         z = min(SCREEN_WIDTH * 0.95 / (max_wx - min_wx),
                 SCREEN_HEIGHT * 0.82 / (max_wy - min_wy))
         self.set_zoom(z)

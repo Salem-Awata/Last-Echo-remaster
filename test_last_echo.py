@@ -31,14 +31,17 @@ except ImportError:
 import last_echo_game as lg
 from camera import Camera, DEFAULT_ZOOM
 from iso_projection import (
-    SCREEN_HEIGHT, SCREEN_WIDTH, screen_to_map, world_to_screen,
+    HALF_HEIGHT, HALF_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH, TILE_HEIGHT,
+    screen_to_map, world_to_screen,
 )
 from mapgen import (
-    GeneratorConfig, MapGenerator, MapValidator, astar_path, bfs_path,
-    rooms_for_wave,
+    GeneratorConfig, MapGenerator, MapGrid, MapValidator, Room, astar_path,
+    bfs_path, rooms_for_wave,
 )
 from grid_flags import (
-    LARGE_LANE, OBSTACLE_FLAGS, can_move, flags_signature, validate_clearance,
+    LARGE_LANE, OBSTACLE_FLAGS, CellFlags, can_move, flags_signature,
+    large_region_components, obstacle_cells, reachable_cells, standable_cells,
+    validate_clearance, validate_large_region,
 )
 from templates import TEMPLATES, template_for_wave
 
@@ -228,6 +231,132 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual(flags_signature(first.grid), flags_signature(second.grid))
 
 
+    def test_native_room_minimum_and_iterable_generation(self):
+        for wave in (3, 7, 13, 17, 10):
+            gen = MapGenerator(GeneratorConfig(
+                room_count=rooms_for_wave(wave), wave=wave))
+            gen.generate(42)
+            for room in gen.rooms:
+                if room.room_type in ("arena", "boss"):
+                    self.assertGreaterEqual(room.w, 18)
+                    self.assertGreaterEqual(room.h, 10)
+
+        synchronous = MapGenerator(GeneratorConfig(
+            room_count=rooms_for_wave(17), wave=17))
+        synchronous.generate(42)
+        stepped = MapGenerator(GeneratorConfig(
+            room_count=rooms_for_wave(17), wave=17))
+        list(stepped.iter_generation(42))
+        self.assertEqual(synchronous.grid.cells, stepped.grid.cells)
+        self.assertEqual(flags_signature(synchronous.grid),
+                         flags_signature(stepped.grid))
+
+    def test_next_wave_adoption_preserves_progress(self):
+        game = lg.Game(42, wave=1)
+        prepared = MapGenerator(GeneratorConfig(
+            room_count=rooms_for_wave(2), wave=2))
+        prepared.generate(lg.next_wave_seed(42, 2))
+        game.player.health = 73
+        game.score = 500
+        game.enemies = []
+        game.wave_break = 0.01
+        game.next_wave_pending = True
+        game.next_wave_generator = prepared
+        game.check_wave(0.1)
+        self.assertEqual(game.wave, 2)
+        self.assertEqual(game.player.health, 73)
+        self.assertEqual(game.score, 500)
+        self.assertIs(game.grid, prepared.grid)
+        self.assertEqual((game.player.x, game.player.y), prepared.spawn)
+        self.assertTrue(game.enemies)
+
+
+    def test_large_region_is_one_and_contains_required_cells(self):
+        for wave in (1, 3, 7, 10, 13, 17):
+            for seed in range(3):
+                gen = MapGenerator(GeneratorConfig(
+                    room_count=rooms_for_wave(wave), wave=wave))
+                gen.generate(seed)
+                components = large_region_components(gen.grid)
+                self.assertEqual(len(components), 1,
+                                 f"wave {wave} seed {seed}")
+                required = gen.required_large_cells()
+                self.assertTrue(required <= components[0],
+                                f"wave {wave} seed {seed}: missing "
+                                f"{sorted(required - components[0])[:5]}")
+                self.assertIn(gen.spawn, components[0])
+                self.assertTrue(gen.spawn_gates <= components[0])
+                self.assertEqual(gen._spawn_gate_errors(), [])
+                self.assertEqual(validate_large_region(
+                    gen.grid, gen.spawn, required), [])
+
+    def test_large_region_rejects_disconnected_island(self):
+        grid = MapGrid(9, 5, fill=0)
+        for y in range(1, 4):
+            for x in (1, 2, 3, 5, 6, 7):
+                grid.set(x, y, 2)  # ROOM
+        errors = validate_large_region(grid, (2, 2), {(6, 2)})
+        self.assertTrue(any("disconnected" in error for error in errors),
+                        errors)
+
+    def test_defining_obstacles_are_not_dropped_from_accepted_stamps(self):
+        for wave in (3, 7, 13, 17, 10):
+            for seed in range(3):
+                gen = MapGenerator(GeneratorConfig(
+                    room_count=rooms_for_wave(wave), wave=wave))
+                gen.generate(seed)
+                accepted = set(gen.accepted_stamps)
+                for item in gen.drop_log:
+                    if not item["defining"]:
+                        continue
+                    identity = (item["room"], item["template"],
+                                item["orientation"], item["keepout_mode"])
+                    self.assertNotIn(identity, accepted,
+                                     f"accepted gutted template: {item}")
+
+    def test_drop_log_contains_specific_reasons(self):
+        # Exercise the legacy small-room path deliberately: native sizing
+        # now prevents these validation failures in normal wave-7 maps.
+        gen = MapGenerator(GeneratorConfig(
+            room_count=rooms_for_wave(7), wave=7, grow_combat_rooms=False))
+        gen.generate(0)
+        self.assertTrue(gen.drop_log)
+        self.assertTrue(all(item["reason"] for item in gen.drop_log))
+        self.assertTrue(any(item["reason"] == "validation_failed"
+                            for item in gen.drop_log))
+        self.assertTrue(any(item["reason"] == "keepout"
+                            for item in gen.drop_log))
+
+    def test_thin_obstacles_occupy_at_least_one_cell_and_cache_invalidates(self):
+        grid = MapGrid(20, 12, fill=2)
+        room = Room(0, 0, 0, 20, 12)
+        thin = {"kind": "cover", "fx": 0.5, "fy": 0.5,
+                "fw": 0.001, "fh": 0.001}
+        self.assertEqual(len(obstacle_cells(grid, room, thin)), 1)
+        before = standable_cells(grid, LARGE_LANE)
+        self.assertIn((10, 6), before)
+        grid.set_flag(10, 6, CellFlags(
+            kind="wall", blocks_move=True, blocks_shots=True, blocks_sight=True))
+        after = standable_cells(grid, LARGE_LANE)
+        self.assertNotIn((10, 6), after)
+
+    def test_template_override_and_dev_cycle(self):
+        game = lg.Game(42, wave=7, template_override="depot")
+        self.assertTrue(game.generator.stamped)
+        self.assertEqual({key for _rid, key, _orientation, _placed
+                          in game.generator.stamped}, {"depot"})
+        self.assertEqual(lg.parse_args(["--seed", "123", "--wave", "7"]),
+                         (123, 7))
+        self.assertEqual(lg.parse_template_override(
+            ["--template", "reactor"]), "reactor")
+        self.assertIsNone(lg.parse_template_override(["--template", "bad"]))
+        keys = [lg.next_template_preset(None)[0]]
+        for _ in range(4):
+            keys.append(lg.next_template_preset(keys[-1])[0])
+        self.assertEqual(keys, ["foundry", "reactor", "depot", "killbox", "boss"])
+        self.assertEqual(lg.next_template_preset("boss")[0], "foundry")
+
+
 class ProjectionTests(unittest.TestCase):
     """Regression tests for Phase 1A: projection must stay identical."""
 
@@ -290,6 +419,34 @@ class ProjectionTests(unittest.TestCase):
         self.assertEqual(cam.zoom, DEFAULT_ZOOM)
 
 
+    def test_overview_content_is_centered_not_full_empty_grid(self):
+        # Content in one corner must be centered even though the logical
+        # grid is much larger. This guards the pre-1A framing bug as well.
+        cells = [(2, 3), (3, 3), (2, 4), (3, 4)]
+        cam = Camera()
+        cam.enter_overview(96, 72, cells)
+        points = []
+        for column, row in cells:
+            sx, sy = cam.world_to_screen(column, row)
+            hw = HALF_WIDTH * cam.zoom
+            hh = HALF_HEIGHT * cam.zoom
+            th = TILE_HEIGHT * cam.zoom
+            points.extend([
+                (sx, sy), (sx + hw, sy + hh), (sx, sy + th),
+                (sx - hw, sy + hh), (sx, sy - cam.wall_height),
+            ])
+        xs = [point[0] for point in points]
+        ys = [point[1] for point in points]
+        self.assertAlmostEqual((min(xs) + max(xs)) / 2,
+                               SCREEN_WIDTH / 2, delta=1.0)
+        self.assertAlmostEqual((min(ys) + max(ys)) / 2,
+                               SCREEN_HEIGHT / 2, delta=1.0)
+        self.assertGreaterEqual(min(xs), 0)
+        self.assertLessEqual(max(xs), SCREEN_WIDTH)
+        self.assertGreaterEqual(min(ys), 0)
+        self.assertLessEqual(max(ys), SCREEN_HEIGHT)
+
+
 class MainLoopTest(unittest.TestCase):
     """Phase 1B: desktop main() must still work with CLI options."""
 
@@ -317,6 +474,41 @@ class MainLoopTest(unittest.TestCase):
             fake.display.set_caption.assert_called_once_with(
                 "Last Echo - Wave 5 (seed: 12345)")
             self.assertIsNotNone(module.screen)
+        finally:
+            sys.modules["pygame"] = saved_pygame
+            sys.argv = saved_argv
+            importlib.reload(lg)
+
+
+    def test_dev_hotkeys_reload_and_cycle_templates(self):
+        import importlib
+        from unittest.mock import MagicMock
+        saved_argv = sys.argv
+        saved_pygame = sys.modules["pygame"]
+        fake = MagicMock()
+
+        def key_event(key):
+            event = MagicMock()
+            event.type = fake.KEYDOWN
+            event.key = key
+            return event
+
+        quit_event = MagicMock()
+        quit_event.type = fake.QUIT
+        fake.event.get.side_effect = [
+            [key_event(fake.K_F9)], [key_event(fake.K_t)], [quit_event]]
+        fake.mouse.get_pos.return_value = (640, 400)
+        fake.mouse.get_pressed.return_value = (False, False, False)
+        fake.time.Clock.return_value.tick.return_value = 16
+        sys.modules["pygame"] = fake
+        sys.argv = ["last_echo_game.py", "--seed", "123", "--wave", "3"]
+        try:
+            module = importlib.reload(lg)
+            asyncio.run(module.main())
+            captions = [call.args[0]
+                        for call in fake.display.set_caption.call_args_list]
+            self.assertTrue(any("template=foundry" in caption
+                                for caption in captions), captions)
         finally:
             sys.modules["pygame"] = saved_pygame
             sys.argv = saved_argv

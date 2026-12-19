@@ -38,6 +38,7 @@ from mapgen import (
     CORRIDOR, EMPTY, ROOM, SPECIAL, WALKABLE,
     GeneratorConfig, MapGenerator, astar_path, rooms_for_wave,
 )
+from render_queue import ACTOR_LAYER, PROP_LAYER, WALL_LAYER, RenderItem
 from templates import TEMPLATES
 
 PLAYER_RADIUS = 0.18
@@ -460,6 +461,16 @@ def on_screen(sx, sy, margin=180):
     return -margin <= sx <= SCREEN_WIDTH + margin and -margin <= sy <= SCREEN_HEIGHT + margin
 
 
+def projected_world(wx, wy, cam):
+    return (wx * cam.zoom - cam.x + SCREEN_WIDTH * 0.5,
+            wy * cam.zoom - cam.y + SCREEN_HEIGHT * 0.5)
+
+
+def actor_foot_anchor(entity, cam):
+    sx, sy = cam.world_to_screen(entity.x, entity.y)
+    return sx, sy + cam.zoomed_half_height
+
+
 def diamond_points(x, y, cam):
     hw = round(cam.zoomed_half_width)
     hh = round(cam.zoomed_half_height)
@@ -596,6 +607,59 @@ def draw_effect(effect, cam):
     color = tuple(round(c * ratio) for c in effect.color)
     r = max(1, round(effect.radius * cam.zoomed_half_width))
     pygame.draw.circle(screen, color, (round(sx), round(sy)), r, 2)
+
+
+def build_render_queue(render_map, game, cam, debug=False):
+    """Build one depth-sorted pass for walls, debug props and actors."""
+    items = []
+    sequence = 0
+
+    def add(depth, layer, kind, data, foot_anchor):
+        nonlocal sequence
+        items.append(RenderItem(depth, layer, kind, data, foot_anchor, sequence))
+        sequence += 1
+
+    for wx, wy, depth in render_map.walls:
+        sx, sy = projected_world(wx, wy, cam)
+        add(depth, WALL_LAYER, "wall", (wx, wy),
+            (sx, sy + cam.zoomed_half_height))
+
+    if debug:
+        for wx, wy, depth, kind in render_map.blocks:
+            sx, sy = projected_world(wx, wy, cam)
+            add(depth, PROP_LAYER, "prop", (wx, wy, kind),
+                (sx, sy + cam.zoomed_half_height))
+
+    for enemy in game.enemies:
+        add(enemy.x + enemy.y, ACTOR_LAYER, "enemy", enemy,
+            actor_foot_anchor(enemy, cam))
+
+    player = game.player
+    add(player.x + player.y, ACTOR_LAYER, "player", player,
+        actor_foot_anchor(player, cam))
+    return sorted(items, key=lambda item: item.sort_key())
+
+
+def draw_render_item(item, cam):
+    if item.kind == "wall":
+        wx, wy = item.data
+        sx, sy = projected_world(wx, wy, cam)
+        if on_screen(sx, sy, margin=240):
+            draw_wall(sx, sy, cam)
+        return
+    if item.kind == "prop":
+        wx, wy, kind = item.data
+        sx, sy = projected_world(wx, wy, cam)
+        if on_screen(sx, sy, margin=240):
+            draw_block(sx, sy, cam, DEBUG_BLOCK_COLORS[kind],
+                       DEBUG_BLOCK_HEIGHT[kind])
+        return
+    if not on_screen(item.foot_anchor[0], item.foot_anchor[1], margin=240):
+        return
+    if item.kind == "player":
+        draw_player(item.data, cam)
+    elif item.kind == "enemy":
+        draw_enemy(item.data, cam)
 
 
 class RenderMap:
@@ -881,62 +945,13 @@ async def main():
                 color = DEBUG_HAZARD_COLOR  # flat tint: hazards are walkable
             draw_floor(sx, sy, color, is_door, pulse, cam)
 
-        player_depth = game.player.x + game.player.y
-
-        # Walls behind the player.
-        for (wx, wy, depth) in render_map.walls:
-            if depth >= player_depth:
-                continue
-            sx = wx * cam.zoom - cam.x + half_w
-            sy = wy * cam.zoom - cam.y + half_h
-            if on_screen(sx, sy, margin=240):
-                draw_wall(sx, sy, cam)
-
-        # F1 debug: obstacle blocks behind the player (depth-sorted like walls).
-        if debug:
-            for (wx, wy, depth, kind) in render_map.blocks:
-                if depth >= player_depth:
-                    continue
-                sx = wx * cam.zoom - cam.x + half_w
-                sy = wy * cam.zoom - cam.y + half_h
-                if on_screen(sx, sy, margin=240):
-                    draw_block(sx, sy, cam, DEBUG_BLOCK_COLORS[kind],
-                               DEBUG_BLOCK_HEIGHT[kind])
-
-        # Actors (enemies + player) sorted by depth for correct overlap.
-        actors = [(e.x + e.y, "enemy", e) for e in game.enemies]
-        actors.append((game.player.x + game.player.y, "player", game.player))
-        actors.sort(key=lambda item: item[0])
-        for (_d, kind, obj) in actors:
-            if kind == "player":
-                draw_player(obj, cam)
-            else:
-                draw_enemy(obj, cam)
+        for item in build_render_queue(render_map, game, cam, debug):
+            draw_render_item(item, cam)
 
         for proj in game.projectiles:
             draw_projectile(proj, cam)
         for effect in game.effects:
             draw_effect(effect, cam)
-
-        # Walls in front of the player.
-        for (wx, wy, depth) in render_map.walls:
-            if depth < player_depth:
-                continue
-            sx = wx * cam.zoom - cam.x + half_w
-            sy = wy * cam.zoom - cam.y + half_h
-            if on_screen(sx, sy, margin=240):
-                draw_wall(sx, sy, cam)
-
-        # F1 debug: obstacle blocks in front of the player.
-        if debug:
-            for (wx, wy, depth, kind) in render_map.blocks:
-                if depth < player_depth:
-                    continue
-                sx = wx * cam.zoom - cam.x + half_w
-                sy = wy * cam.zoom - cam.y + half_h
-                if on_screen(sx, sy, margin=240):
-                    draw_block(sx, sy, cam, DEBUG_BLOCK_COLORS[kind],
-                               DEBUG_BLOCK_HEIGHT[kind])
 
         draw_hud(game)
         pygame.display.flip()

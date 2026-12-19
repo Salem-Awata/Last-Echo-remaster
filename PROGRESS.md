@@ -663,3 +663,21 @@ failures.
   exercise legacy small-room failures; normal native-size maps no longer
   produce that fallback. New tests cover native minimums, iterator equality
   and next-wave adoption.
+
+## V0 unified render queue
+
+- `render_queue.py` defines `RenderItem` and the layer priorities actor < prop
+  < wall. Items sort by foot depth, layer, then a stable sequence number.
+- `build_render_queue()` combines existing walls, F1 obstacle props, enemies
+  and the player. Actor and static-object foot anchors use the same projected
+  tile-center position; no gameplay coordinates or collision rules changed.
+- The main loop now draws that single queue instead of separate behind-player
+  and front-player wall/prop passes. Projectiles and effects remain a separate
+  effects pass after world objects.
+- Props remain F1/debug-only in this commit. Normal prop visibility must wait
+  for the collision/raycast work so visible obstacles and gameplay flags do
+  not disagree; final sprite art is also a later step.
+- `RenderSmokeTest` now exercises the queue and its draw dispatcher. A focused
+  regression proves an enemy/wall/player sequence follows depth rather than
+  being split around the player. The suite has 40 passing tests, and
+  `python3 mapgen.py` still passes all 395 maps.

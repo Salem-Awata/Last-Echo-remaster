@@ -42,3 +42,12 @@ while dashing, and a HUD cooldown bar. Space and right mouse request a dash.
 Movement uses short collision steps to avoid jumping through obstacles.
 22 tests passed and the startup frame was captured. The requested weapon
 changes were not implemented. Dash appearance still needs a hands-on check.
+
+## Phase 4 — enemy appearance
+
+Added cached pixel figures for five enemy identities and the Architect.
+Their directions and walking frames follow movement. Enemy kinds unlock
+gradually, with an Architect appearance on every fifth wave. The existing
+movement and contact behavior remain shared. Specialized attacks, phase
+behavior and full animation states are still outstanding.
+23 tests passed. Offscreen startup captured in phase4.png.

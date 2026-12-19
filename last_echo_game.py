@@ -38,6 +38,7 @@ from constants import DASH_DURATION, DASH_COOLDOWN, DASH_SPEED_MULTIPLIER
 from camera import Camera
 from collision import can_stand, cell_half_size, slide_move
 from gate_visuals import draw_gate
+from enemy_visuals import enemy_kind, draw_enemy_sprite
 from visual_background import SpaceBackground
 from sprite_colors import room_palette
 from asset_visuals import (
@@ -118,6 +119,7 @@ class Enemy:
     def __init__(self, x, y, wave):
         self.x, self.y = float(x), float(y)
         self.start_x, self.start_y = self.x, self.y
+        self.kind = 'stalker'
         self.max_health = 30 + wave * 15
         self.health = self.max_health
         self.speed = min(3.0, 1.5 + wave * 0.08)
@@ -204,10 +206,12 @@ class Game:
         self.wave_break = 0.0
         self.next_wave_error = ""
         count = 2 + number
-        for _ in range(count):
+        for index in range(count):
             pos = self.find_spawn_point()
             if pos is not None:
-                self.enemies.append(Enemy(pos[0], pos[1], number))
+                enemy = Enemy(pos[0], pos[1], number)
+                enemy.kind = enemy_kind(number, index)
+                self.enemies.append(enemy)
 
     def find_spawn_point(self):
         """Random room cell far from the player."""
@@ -337,6 +341,10 @@ class Game:
             enemy.x, enemy.y = slide_move(
                 self.grid, enemy.x, enemy.y, dx, dy, enemy.radius)
             enemy.visual_direction = (enemy.x - old_x, enemy.y - old_y)
+            if abs(enemy.visual_direction[0]) + abs(enemy.visual_direction[1]) > 0.00001:
+                vx, vy = enemy.visual_direction
+                sx, sy = vx - vy, (vx + vy) * 0.5
+                enemy.sprite_direction = (0 if sy >= 0 else 2) + (1 if sx < 0 else 0)
             if math.hypot(*enemy.visual_direction) < 0.00001:
                 enemy.repath_timer = min(enemy.repath_timer, 0.15)
 
@@ -592,7 +600,7 @@ def draw_player(player, cam):
 def draw_enemy(enemy, cam):
     s = cam.zoom
     x, y = actor_foot_anchor(enemy, cam)
-    draw_hood(screen, x, y, s, enemy.hit_flash > 0)
+    draw_enemy_sprite(screen, enemy, x, y, s)
     if enemy.health < enemy.max_health:
         w = max(2, round(24 * s))
         h = max(2, round(3 * s))

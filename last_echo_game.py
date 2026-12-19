@@ -36,7 +36,10 @@ import pygame
 
 from camera import Camera
 from visual_background import SpaceBackground
-from asset_visuals import draw_terrain, draw_critter, draw_wall_tile, draw_nature, draw_moon_prop
+from asset_visuals import (
+    draw_terrain, draw_wall_tile, draw_moon_prop, floor_mark,
+    draw_player_glow, draw_hood,
+)
 from knight_sprites import draw_knight
 from moon_visuals import draw_mage, draw_tower, castle_landmark
 from iso_projection import HALF_HEIGHT, HALF_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH
@@ -505,9 +508,9 @@ def draw_floor(sx, sy, color, is_door, pulse, cam, tile_id=None, target=None, sh
         pygame.draw.line(target, (40, 72, 90), inner[0], inner[1], 1)
 
 
-def draw_wall(sx, sy, cam):
+def draw_wall(sx, sy, cam, style=(0, False)):
     x, y = round(sx), round(sy)
-    if draw_wall_tile(screen, x, y, cam):
+    if draw_wall_tile(screen, x, y, cam, *style):
         return
     base = diamond_points(x, y, cam)
     top = [(px, py - cam.wall_height) for px, py in base]
@@ -546,6 +549,7 @@ def draw_player(player, cam):
     sx, sy = cam.world_to_screen(player.x, player.y)
     x = round(sx)
     y = round(sy + cam.zoomed_half_height)
+    draw_player_glow(screen, x, y, s)
     if not draw_mage(screen, player, x, y, s) and not draw_knight(screen, player, x, y, s):
         pygame.draw.circle(screen, cyan, (x, y), max(3, round(7 * s)))
 
@@ -555,32 +559,15 @@ def draw_enemy(enemy, cam):
     sx, sy = cam.world_to_screen(enemy.x, enemy.y)
     x = round(sx)
     y = round(sy + cam.zoomed_half_height)
-    if draw_critter(screen, enemy, x, y, s):
-        if enemy.health < enemy.max_health:
-            w = round(24 * s)
-            ratio = max(0.0, enemy.health / enemy.max_health)
-            pygame.draw.rect(screen, (60, 20, 20), (x-w//2, y-round(38*s), w, max(2, round(3*s))))
-            pygame.draw.rect(screen, (255, 80, 80), (x-w//2, y-round(38*s), round(w*ratio), max(2, round(3*s))))
-        return
-    body = (255, 90, 90) if enemy.hit_flash > 0 else (190, 60, 60)
-    pygame.draw.ellipse(screen, (40, 15, 20),
-                        (x - round(11 * s), y - round(4 * s), round(22 * s), round(9 * s)))
-    pygame.draw.rect(screen, body,
-                     (x - round(7 * s), y - round(24 * s), round(14 * s), round(18 * s)),
-                     border_radius=max(1, round(3 * s)))
-    pygame.draw.circle(screen, (255, 210, 120), (x, y - round(18 * s)), max(1, round(3 * s)))
-    pygame.draw.line(screen, (120, 40, 40), (x - round(7 * s), y - round(20 * s)),
-                     (x - round(12 * s), y - round(12 * s)), max(1, round(3 * s)))
-    pygame.draw.line(screen, (120, 40, 40), (x + round(7 * s), y - round(20 * s)),
-                     (x + round(12 * s), y - round(12 * s)), max(1, round(3 * s)))
+    draw_hood(screen, x, y, s, enemy.hit_flash > 0)
     if enemy.health < enemy.max_health:
-        w = round(24 * s)
+        w = max(2, round(24 * s))
+        h = max(2, round(3 * s))
         ratio = max(0.0, enemy.health / enemy.max_health)
-        pygame.draw.rect(screen, (60, 20, 20),
-                         (x - w // 2, y - round(32 * s), w, max(2, round(3 * s))))
-        pygame.draw.rect(screen, (255, 80, 80),
-                         (x - w // 2, y - round(32 * s), round(w * ratio),
-                          max(2, round(3 * s))))
+        bar = pygame.Rect(x - w // 2, y - round(46 * s), w, h)
+        pygame.draw.rect(screen, (40, 20, 25), bar)
+        pygame.draw.rect(screen, (255, 90, 90),
+                         (bar.x, bar.y, round(w * ratio), h))
 
 
 def draw_projectile(proj, cam):
@@ -612,7 +599,7 @@ def build_render_queue(render_map, game, cam, debug=False):
     for wx, wy, depth in render_map.walls:
         sx, sy = projected_world(wx, wy, cam)
         if on_screen(sx, sy, margin=240):
-            add(depth, WALL_LAYER, "wall", (wx, wy),
+            add(depth, WALL_LAYER, "wall", (wx, wy, render_map.wall_styles.get((wx, wy), (0, False))),
                 (sx, sy + cam.zoomed_half_height))
 
     for wx, wy, depth, kind in render_map.blocks:
@@ -620,13 +607,6 @@ def build_render_queue(render_map, game, cam, debug=False):
         if on_screen(sx, sy, margin=240):
             add(depth, PROP_LAYER, "prop", (wx, wy, kind),
                 (sx, sy + cam.zoomed_half_height))
-
-    if not debug:
-        for wx, wy, depth, kind in render_map.nature:
-            sx, sy = projected_world(wx, wy, cam)
-            if on_screen(sx, sy, margin=240):
-                add(depth, PROP_LAYER, "nature", (wx, wy, kind),
-                    (sx, sy + cam.zoomed_half_height))
 
     for enemy in game.enemies:
         add(enemy.x + enemy.y, ACTOR_LAYER, "enemy", enemy,
@@ -639,16 +619,11 @@ def build_render_queue(render_map, game, cam, debug=False):
 
 
 def draw_render_item(item, cam):
-    if item.kind == "nature":
-        wx, wy, kind = item.data
-        sx, sy = projected_world(wx, wy, cam)
-        draw_nature(screen, kind, sx, sy + cam.zoomed_half_height, cam.zoom)
-        return
     if item.kind == "wall":
-        wx, wy = item.data
+        wx, wy = item.data[:2]
         sx, sy = projected_world(wx, wy, cam)
         if on_screen(sx, sy, margin=240):
-            draw_wall(sx, sy, cam)
+            draw_wall(sx, sy, cam, item.data[2] if len(item.data) > 2 else (0, False))
         return
     if item.kind == "prop":
         wx, wy, kind = item.data
@@ -684,7 +659,9 @@ class RenderMap:
                 room_map[cell] = room
         self.floors = []
         self.walls = []
-        self.nature = []
+        self.floor_marks = {}
+        self.wall_styles = {}
+        self.door_positions = []
         self.blocks = []  # (wx, wy, depth, kind) for F1 debug obstacle blocks
         self.content_cells = []  # non-EMPTY cells used by content-aware overview
         for y in range(grid.height):
@@ -692,13 +669,6 @@ class RenderMap:
                 cell = grid.get(x, y)
                 wx = (x - y) * HALF_WIDTH
                 wy = (x + y) * HALF_HEIGHT
-                if cell == EMPTY:
-                    near_floor = any(grid.get(x + dx, y + dy) in WALKABLE
-                                     for dx in range(-3, 4) for dy in range(-3, 4))
-                    near_wall = any(grid.get(x + dx, y + dy) in WALKABLE
-                                    for dx in range(-1, 2) for dy in range(-1, 2))
-                    if near_floor and not near_wall and (x * 17 + y * 31) % 7 == 0:
-                        self.nature.append((wx, wy, x + y, (x * 7 + y * 13) % 5))
                 if cell != EMPTY:
                     self.content_cells.append((x, y))
                 if cell in WALKABLE:
@@ -714,8 +684,10 @@ class RenderMap:
                     room = room_map.get((x, y))
                     flag = grid.flag_at(x, y)
                     kind = flag.kind if flag is not None else None
-                    self.floors.append((wx, wy, cell, room,
-                                        (x, y) in generator.doors, kind))
+                    door = (x, y) in generator.doors
+                    self.floors.append((wx, wy, cell, room, door, kind))
+                    if door:
+                        self.door_positions.append((wx, wy))
                     if kind in DEBUG_BLOCK_COLORS:
                         self.blocks.append((wx, wy, x + y, kind))
                 elif cell == EMPTY and any(
@@ -723,7 +695,23 @@ class RenderMap:
                         for dx in (-1, 0, 1) for dy in (-1, 0, 1)
                         if (dx, dy) != (0, 0)):
                     self.walls.append((wx, wy, x + y))
+        # Small marks occur mostly beside walls. Keep neighbouring marks apart.
+        marked_cells = set()
+        for y in range(grid.height):
+            for x in range(grid.width):
+                if grid.get(x, y) not in WALKABLE or (x, y) in generator.doors:
+                    continue
+                near_edge = any(grid.get(x + dx, y + dy) not in WALKABLE
+                                for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+                                if (dx, dy) != (0, 0))
+                nearby_mark = any((x + dx, y + dy) in marked_cells
+                                  for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+                if near_edge and not nearby_mark and visual_rng.random() < 0.06:
+                    marked_cells.add((x, y))
+                    self.floor_marks[((x - y) * HALF_WIDTH, (x + y) * HALF_HEIGHT)] = visual_rng.randrange(3)
         self.walls.sort(key=lambda w: w[2])
+        for wx, wy, _ in self.walls:
+            self.wall_styles[(wx, wy)] = (visual_rng.randint(-2, 2), visual_rng.random() < 0.30)
         self.landmark_anchor = min(self.floors, key=lambda floor: floor[1])[:2] if self.floors else None
         self.floor_cache = None
         self.floor_cache_key = None
@@ -768,6 +756,11 @@ class RenderMap:
                             color = DEBUG_HAZARD_COLOR
                         tile, shade = self.floor_styles[(wx, wy)]
                         draw_floor(x, y, color, door, 14, cam, None if debug else tile, chunk, shade)
+                        mark = self.floor_marks.get((wx, wy))
+                        if mark is not None and not debug and not door:
+                            width = max(1, round(48 * cam.zoom))
+                            chunk.blit(floor_mark(width, mark),
+                                       (round(x - width / 2), y))
                     chunk.set_colorkey((1, 2, 3), pygame.RLEACCEL)
                     self.chunks[pos] = chunk
                     if len(self.chunks) > 256:
@@ -791,7 +784,7 @@ class RenderMap:
         return (26, 50, 68)
 
 
-def draw_hud(game):
+def draw_hud(game, render_map=None, cam=None):
     pygame.draw.rect(screen, (13, 30, 46), (22, 20, 300, 156), border_radius=8)
     pygame.draw.rect(screen, (39, 75, 94), (22, 20, 300, 156), 1, border_radius=8)
 
@@ -818,7 +811,32 @@ def draw_hud(game):
         screen.blit(dev_text, (36, 132))
 
     wave_surf = big_font.render(f"WAVE {game.wave}", True, (213, 242, 248))
-    screen.blit(wave_surf, (SCREEN_WIDTH // 2 - wave_surf.get_width() // 2, 24))
+    banner_size = (wave_surf.get_width() + 28, wave_surf.get_height() + 10)
+    candidates = [
+        (SCREEN_WIDTH // 2 - banner_size[0] // 2, 18),
+        (SCREEN_WIDTH - banner_size[0] - 22, 18),
+        (SCREEN_WIDTH - banner_size[0] - 22, SCREEN_HEIGHT - banner_size[1] - 22),
+        (SCREEN_WIDTH // 2 - banner_size[0] // 2, SCREEN_HEIGHT - banner_size[1] - 22),
+    ]
+    doors = []
+    if render_map is not None and cam is not None:
+        for wx, wy in render_map.door_positions:
+            sx, sy = projected_world(wx, wy, cam)
+            doors.append(pygame.Rect(round(sx - cam.zoomed_half_width),
+                                     round(sy), round(cam.zoomed_half_width * 2),
+                                     round(cam.zoomed_tile_height)).inflate(8, 8))
+    banner = None
+    for pos in candidates:
+        rect = pygame.Rect(pos, banner_size)
+        if not any(rect.colliderect(door) for door in doors):
+            banner = rect
+            break
+    if banner is None:
+        # Keep the title inside the opaque status card when every slot is busy.
+        banner = pygame.Rect(30, 18, banner_size[0], banner_size[1])
+    pygame.draw.rect(screen, (13, 30, 46), banner, border_radius=6)
+    pygame.draw.rect(screen, (39, 75, 94), banner, 1, border_radius=6)
+    screen.blit(wave_surf, wave_surf.get_rect(center=banner.center))
 
     if game.wave_break > 0 and game.state == "playing":
         if game.next_wave_pending and game.next_wave_generator is None:
@@ -1044,7 +1062,7 @@ async def main():
         for effect in game.effects:
             draw_effect(effect, view)
 
-        draw_hud(game)
+        draw_hud(game, render_map, view)
         pygame.display.flip()
         # Yield to the event loop every frame so the loop stays
         # async-compatible (needed for web builds such as Pygbag).

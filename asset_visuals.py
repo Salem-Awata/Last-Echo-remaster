@@ -1,7 +1,6 @@
 """Cached terrain and critter artwork for the isometric renderer."""
 from functools import lru_cache
 from pathlib import Path
-import math
 import pygame
 
 ASSETS = Path(__file__).parent / "assets"
@@ -34,8 +33,11 @@ def terrain_tile(tile_id, width, shade=0):
     cell.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
     tile = pygame.transform.scale(cell.subsurface((0, 0, 32, 16)), (width, max(1, width // 2)))
     # Small brightness changes keep the same artwork from looking stamped.
+    # Cool the warm source art toward the schematic's slate palette.
+    tile.fill((175, 215, 255), special_flags=pygame.BLEND_RGB_MULT)
+    tile.fill((0, 0, 12), special_flags=pygame.BLEND_RGB_ADD)
     if shade:
-        amount = abs(shade) * 2
+        amount = abs(shade) * 3
         mode = pygame.BLEND_RGB_ADD if shade > 0 else pygame.BLEND_RGB_SUB
         tile.fill((amount, amount, amount), special_flags=mode)
     return tile
@@ -51,88 +53,33 @@ def draw_terrain(surface, x, y, cam, variant, shade=0):
 
 
 @lru_cache(maxsize=80)
-def wall_tile(variant, width):
+def wall_tile(variant, width, shade=0, cracked=False):
     sheet = new_sheet()
     if sheet is None:
         return None
     index = variant % 5
     cell = sheet.subsurface((5 * 32, 3 * 32, 32, 32))
-    return pygame.transform.scale(cell, (width, width))
+    tile = pygame.transform.scale(cell, (width, width))
+    if shade:
+        amount = abs(shade) * 3
+        mode = pygame.BLEND_RGB_ADD if shade > 0 else pygame.BLEND_RGB_SUB
+        tile.fill((amount, amount, amount), special_flags=mode)
+    if cracked:
+        points = [(0.48, 0.12), (0.53, 0.22), (0.48, 0.30), (0.57, 0.40)]
+        pygame.draw.lines(tile, (28, 43, 59), False,
+                          [(round(a * width), round(b * width)) for a, b in points],
+                          max(1, width // 45))
+    return tile
 
 
-def draw_wall_tile(surface, x, y, cam):
+def draw_wall_tile(surface, x, y, cam, shade=0, cracked=False):
     width = max(1, round(48 * cam.zoom))
-    tile = wall_tile(0, width)
+    tile = wall_tile(0, width, shade, cracked)
     if tile is None:
         return False
     surface.blit(tile, (round(x - width / 2), round(y - width / 2)))
     return True
 
-
-def critter_frame(kind, direction, frame):
-    root = ASSETS / "critters" / kind
-    if kind == "badger":
-        sheet = load_image(root / f"critter_badger_{direction}_walk.png")
-        w, h, count = 42, 32, 9
-    elif kind == "stag":
-        sheet = load_image(root / f"critter_stag_{direction}_walk.png")
-        w, h, count = 32, 41, 11
-    elif kind == "boar":
-        return load_image(root / f"boar_{direction}_run_{frame % 4}.png")
-    else:
-        sheet = load_image(root / "wolf-run.png")
-        w, h, count = 64, 64, 8
-    if sheet is None:
-        return None
-    row = {"SE": 0, "SW": 1, "NW": 2, "NE": 3}[direction] if kind == "wolf" else 0
-    return sheet.subsurface(((frame % count) * w, row * h, w, h))
-
-
-@lru_cache(maxsize=256)
-def scaled_critter(kind, direction, frame, size):
-    image = critter_frame(kind, direction, frame)
-    if image is None:
-        return None
-    w, h = image.get_size()
-    return pygame.transform.scale(image, (max(1, round(w * size / h)), size))
-
-
-def draw_critter(surface, enemy, x, y, zoom):
-    kind = ("badger", "boar", "stag", "wolf")[int(abs(enemy.start_x * 13 + enemy.start_y * 7)) % 4]
-    dx, dy = getattr(enemy, "visual_direction", (1, 0))
-    screen_x, screen_y = dx - dy, (dx + dy) * 0.5
-    direction = ("S" if screen_y >= 0 else "N") + ("E" if screen_x >= 0 else "W")
-    # Cache only the small repeating frame index.
-    count = {"badger": 9, "boar": 4, "stag": 11, "wolf": 8}[kind]
-    frame = int(pygame.time.get_ticks() / 100) % count
-    size = max(1, round({"badger": 28, "boar": 30, "stag": 37, "wolf": 34}[kind] * zoom))
-    image = scaled_critter(kind, direction, frame, size)
-    if image is None:
-        return False
-    surface.blit(image, (round(x - image.get_width() / 2), round(y - image.get_height() * 0.82)))
-    return True
-
-@lru_cache(maxsize=128)
-def nature_sprite(index, width):
-    sheet = new_sheet()
-    if sheet is None:
-        return None
-    if index < 5:
-        cell = sheet.subsurface((index * 32, 128, 32, 96))
-    else:
-        cell = sheet.subsurface(((index % 10) * 32, (index // 10) * 32, 32, 32))
-    bounds = cell.get_bounding_rect()
-    if not bounds:
-        return None
-    cell = cell.subsurface(bounds)
-    return pygame.transform.scale(cell, (width, max(1, round(width * cell.get_height() / cell.get_width()))))
-
-def draw_nature(surface, index, x, foot_y, zoom):
-    width = max(1, round((22 if index < 5 else 34) * zoom))
-    image = nature_sprite(index, width)
-    if image is None:
-        return
-    surface.blit(image, (round(x - width / 2), round(foot_y - image.get_height())))
 
 @lru_cache(maxsize=96)
 def prop_sprite(index, width):
@@ -155,3 +102,73 @@ def draw_moon_prop(surface, kind, x, foot_y, zoom):
         return False
     surface.blit(image, (round(x - width / 2), round(foot_y - image.get_height() * 0.9)))
     return True
+
+@lru_cache(maxsize=64)
+def floor_mark(width, style):
+    height = max(1, width // 2)
+    mark = pygame.Surface((width, height), pygame.SRCALPHA)
+    patterns = [
+        [(0.36, 0.43), (0.44, 0.47), (0.47, 0.59), (0.55, 0.65)],
+        [(0.42, 0.40), (0.48, 0.50), (0.57, 0.51)],
+        [(0.36, 0.54), (0.44, 0.56), (0.49, 0.61)],
+    ]
+    pts = [(round(x * width), round(y * height)) for x, y in patterns[style]]
+    pygame.draw.lines(mark, (25, 42, 58, 190), False, pts, max(1, width // 65))
+    pygame.draw.line(mark, (96, 123, 140, 110), pts[-2], pts[-1], 1)
+    return mark
+
+@lru_cache(maxsize=32)
+def player_glow(size):
+    glow = pygame.Surface((size * 2, size * 2), pygame.SRCALPHA)
+    for i in range(12, 0, -1):
+        radius = size * i / 12
+        alpha = round(65 * (1 - i / 13) ** 2)
+        pygame.draw.ellipse(glow, (71, 221, 242, alpha),
+                            (size - radius, size - radius * 0.4,
+                             max(1, radius * 2), max(1, radius * 0.8)))
+    return glow
+
+@lru_cache(maxsize=32)
+def player_rim(size):
+    glow = pygame.Surface((size * 2, size * 3), pygame.SRCALPHA)
+    for i in range(10, 0, -1):
+        inset = size * (10 - i) / 24
+        alpha = round(8 + (10 - i) * 2)
+        pygame.draw.ellipse(glow, (71, 221, 242, alpha),
+                            (inset, inset, size * 2 - inset * 2,
+                             size * 2.6 - inset * 2), max(1, size // 12))
+    return glow
+
+
+def draw_player_glow(surface, x, y, zoom):
+    size = max(2, round(18 * zoom))
+    surface.blit(player_glow(size), (x - size, y - size))
+    surface.blit(player_rim(size), (x - size, round(y - size * 2.6)))
+
+@lru_cache(maxsize=32)
+def hood_sprite(zoom_size, flash):
+    # Draw once at a small size and cache the scaled silhouette.
+    art = pygame.Surface((48, 64), pygame.SRCALPHA)
+    for i in range(12, 0, -1):
+        pygame.draw.ellipse(art, (190, 60, 60, 4 + (12 - i) * 2),
+                            (24 - i * 1.6, 51 - i * 0.5, i * 3.2, i))
+    edge = (255, 90, 90) if flash else (91, 47, 61)
+    body = (111, 49, 62) if flash else (26, 28, 43)
+    pygame.draw.polygon(art, edge, [(24, 4), (34, 12), (37, 26), (32, 32),
+                                   (41, 54), (29, 58), (9, 54), (16, 32),
+                                   (11, 25), (15, 12)])
+    pygame.draw.polygon(art, body, [(24, 6), (32, 13), (35, 25), (29, 31),
+                                   (38, 53), (28, 56), (12, 53), (18, 30),
+                                   (13, 24), (17, 13)])
+    pygame.draw.polygon(art, (13, 15, 26), [(24, 13), (31, 21), (28, 28),
+                                          (19, 28), (17, 21)])
+    pygame.draw.line(art, edge, (20, 23), (23, 24), 1)
+    pygame.draw.line(art, edge, (26, 24), (29, 23), 1)
+    pygame.draw.line(art, (65, 53, 69), (22, 33), (17, 51), 1)
+    pygame.draw.line(art, (65, 53, 69), (28, 34), (32, 52), 1)
+    return pygame.transform.scale(art, (zoom_size, max(1, round(zoom_size * 64 / 48))))
+
+def draw_hood(surface, x, y, zoom, flash):
+    image = hood_sprite(max(2, round(48 * zoom * 0.75)), flash)
+    surface.blit(image, (round(x - image.get_width() / 2),
+                         round(y - image.get_height() * 0.88)))

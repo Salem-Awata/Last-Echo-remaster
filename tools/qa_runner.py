@@ -9,9 +9,9 @@ import time
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
-from collision import can_stand
+from last_echo.collision import can_stand
 from last_echo_game import Game, make_generator_config, next_wave_seed
-from mapgen import MapGenerator, MapValidator, rooms_for_wave
+from last_echo.mapgen import MapGenerator, MapValidator, rooms_for_wave
 
 logging.basicConfig(filename="qa_log.txt", level=logging.WARNING,
                     format="%(asctime)s %(levelname)s %(message)s")

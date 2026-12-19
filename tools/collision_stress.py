@@ -2,9 +2,9 @@
 import argparse
 import random
 
-from collision import can_stand, slide_move
+from last_echo.collision import can_stand, slide_move
 from last_echo_game import make_generator_config
-from mapgen import MapGenerator
+from last_echo.mapgen import MapGenerator
 
 
 def main():

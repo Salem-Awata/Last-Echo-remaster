@@ -34,37 +34,39 @@ import sys
 
 import pygame
 
-from constants import (
+from last_echo.constants import (
     DASH_DURATION, DASH_COOLDOWN, DASH_SPEED_MULTIPLIER, PLAYER_SPEED,
     ENEMY_BASE_SPEED, ENEMY_SPEED_PER_WAVE, ENEMY_MAX_SPEED, ENEMY_SPEED_SCALE,
     ENEMY_COUNT_BASE, enemy_health_for_wave, architect_health_scale, architect_phase, FINAL_WAVE,
 )
-from enemy_navigation import navigation_goal
-from camera import Camera
-from collision import can_stand, cell_half_size, slide_move
-from gate_visuals import draw_gate
-from rewards import Rewards, UPGRADES, shop_choices
-from ui_panels import panel, button, text_image, TEXT, CYAN, GOLD
-from constants import SHOP_PRICES
-from enemy_visuals import enemy_kind, draw_enemy_sprite, draw_enemy_pose, EnemyAnimations
-from visual_background import SpaceBackground
-from sprite_colors import BIOMES, biome_for_wave
-from asset_visuals import (
+from last_echo.npc_states import (npc_goal, update_attack_state, clear_view, ATTACK_PROFILES,
+                        attack_contains, attack_outline)
+from last_echo.character_sprites import draw_hunter, draw_hunter_ghost
+from last_echo.camera import Camera
+from last_echo.collision import can_stand, cell_half_size, slide_move
+from last_echo.gate_visuals import draw_gate
+from last_echo.rewards import Rewards, UPGRADES, shop_choices
+from last_echo.ui_panels import panel, button, text_image, TEXT, CYAN, GOLD
+from last_echo.constants import SHOP_PRICES
+from last_echo.enemy_visuals import enemy_kind, draw_enemy_sprite, draw_enemy_pose, EnemyAnimations
+from last_echo.visual_background import SpaceBackground
+from last_echo.sprite_colors import BIOMES, biome_for_wave
+from last_echo.asset_visuals import (
     draw_terrain, draw_wall_tile, draw_moon_prop, floor_mark,
     draw_player_glow, draw_hood,
 )
-from knight_sprites import draw_knight
-from moon_visuals import draw_mage, draw_tower, castle_landmark
-from iso_projection import (
+from last_echo.knight_sprites import draw_knight, draw_knight_ghost
+from last_echo.moon_visuals import draw_mage, draw_tower, castle_landmark
+from last_echo.iso_projection import (
     HALF_HEIGHT, HALF_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH,
     render_projected_to_screen, render_world_to_screen,
 )
-from mapgen import (
+from last_echo.mapgen import (
     CORRIDOR, EMPTY, ROOM, SPECIAL, WALKABLE,
     GeneratorConfig, MapGenerator, astar_path, rooms_for_wave,
 )
-from render_queue import ACTOR_LAYER, PROP_LAYER, WALL_LAYER, RenderItem
-from templates import TEMPLATES
+from last_echo.render_queue import ACTOR_LAYER, PROP_LAYER, WALL_LAYER, RenderItem
+from last_echo.templates import TEMPLATES
 
 PLAYER_RADIUS = 0.18
 
@@ -264,6 +266,7 @@ class Game:
 
     def update_player(self, dt, move, shoot, aim, dash=False):
         player = self.player
+        player.visual_hurt = max(0.0, getattr(player, "visual_hurt", 0.0) - dt)
         old_x, old_y = player.x, player.y
         mc, mr = move
         # Screen-space directions have equal speed on the isometric view.
@@ -306,6 +309,12 @@ class Game:
         if length > 0.01:
             player.aim_x, player.aim_y = ax / length, ay / length
 
+        # Advance the action cooldown once per frame.
+        player.shoot_timer = max(0.0, player.shoot_timer - dt)
+        if shoot and player.shoot_timer <= 0:
+            player.shoot_timer = 0.35
+            self.projectiles.append(Projectile(player.x, player.y, player.aim_x,
+                                               player.aim_y, player.damage))
 
     def update_enemies(self, dt):
         player = self.player
@@ -316,19 +325,30 @@ class Game:
             enemy.repath_timer -= dt
             enemy.visual_direction = (0.0, 0.0)
             dist = math.hypot(player.x - enemy.x, player.y - enemy.y)
-            if dist < 0.55:
-                if enemy.attack_timer <= 0:
-                    enemy.attack_timer = 1.0
-                    if player.dash_time > 0:
-                        continue
-                    player.health -= enemy.damage
+            reach = ATTACK_PROFILES.get(enemy.kind, ATTACK_PROFILES["stalker"])[3]
+            visible = dist <= reach and clear_view(self.grid, enemy.x, enemy.y, player.x, player.y)
+            previous_phase = getattr(enemy, "attack_phase", "ready")
+            hit = update_attack_state(enemy, dist, dt, visible)
+            if enemy.attack_phase == "windup" and previous_phase == "ready":
+                enemy.attack_facing = (((player.x - enemy.x) / dist,
+                                        (player.y - enemy.y) / dist)
+                                       if dist > 0.001 else (1.0, 0.0))
+            if enemy.attack_phase != "ready":
+                # Keep the direction fixed during the warning so the player can move away.
+                vx, vy = getattr(enemy, "attack_facing", (1.0, 0.0))
+                sx, sy = vx - vy, (vx + vy) * 0.5
+                enemy.sprite_direction = (0 if sy >= 0 else 2) + (1 if sx < 0 else 0)
+                if (hit and player.dash_time <= 0
+                        and attack_contains(enemy.kind, player.x - enemy.x,
+                                            player.y - enemy.y, (vx, vy))):
+                    player.health = max(0, player.health - enemy.damage)
+                    player.visual_hurt = 0.15
                     self.effects.append(Effect(player.x, player.y, (255, 80, 80), 0.35, 0.3))
                     if player.health <= 0:
-                        player.health = 0
                         self.state = "gameover"
                 continue
 
-            goal = navigation_goal(self.grid, enemy, player)
+            goal = npc_goal(self.grid, enemy, player, dt)
             if goal is None:
                 continue
             start = (round(enemy.x), round(enemy.y))
@@ -649,16 +669,28 @@ def draw_player(player, cam):
     x, y = actor_foot_anchor(player, cam)
     for tx, ty, life in player.dash_trail:
         px, py = render_world_to_screen(tx, ty, cam)
-        radius = max(1, round(7 * s * life / 0.15))
-        pygame.draw.circle(screen, (65, 140, 160), (px, py + round(cam.zoomed_half_height)), radius, 2)
+        draw_knight_ghost(screen, px, py + round(cam.zoomed_half_height), s,
+                          player.dash_direction, life)
     draw_player_glow(screen, x, y, s)
-    if not draw_mage(screen, player, x, y, s) and not draw_knight(screen, player, x, y, s):
+    if not draw_knight(screen, player, x, y, s) and not draw_hunter(screen, player, x, y, s) and not draw_mage(screen, player, x, y, s):
         pygame.draw.circle(screen, cyan, (x, y), max(3, round(7 * s)))
 
 
 def draw_enemy(enemy, cam, pose=None):
     s = cam.zoom
     x, y = actor_foot_anchor(enemy, cam)
+    if getattr(enemy, "attack_phase", "ready") == "windup":
+        windup = ATTACK_PROFILES.get(enemy.kind, ATTACK_PROFILES["stalker"])[0]
+        progress = min(1.0, enemy.phase_time / windup)
+        facing = getattr(enemy, "attack_facing", (1.0, 0.0))
+        points = []
+        for dx, dy in attack_outline(enemy.kind, facing):
+            sx, sy = render_world_to_screen(enemy.x + dx, enemy.y + dy, cam)
+            points.append((sx, sy + round(cam.zoomed_half_height)))
+        if len(points) > 2:
+            pygame.draw.polygon(screen, (125, 48, 62), points, 2)
+            count = max(2, round(len(points) * progress))
+            pygame.draw.lines(screen, (245, 90, 90), False, points[:count], 2)
     draw_enemy_sprite(screen, enemy, x, y, s, pose)
     if enemy.health < enemy.max_health:
         w = max(2, round(24 * s))
@@ -1229,7 +1261,7 @@ async def main():
         game.player.visual_running = keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]
 
         if menu is None:
-            game.update(dt, (mc, mr), False, aim, dash_requested)
+            game.update(dt, (mc, mr), pygame.mouse.get_pressed()[0], aim, dash_requested)
             if game.state == "gameover":
                 menu = "gameover"
             elif game.state == "won":

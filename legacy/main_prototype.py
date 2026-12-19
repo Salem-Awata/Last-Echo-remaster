@@ -2,7 +2,7 @@ import math
 import random
 
 import pygame
-from worldgeneration import generate_world
+from legacy.worldgeneration import generate_world
 
 # --- Constants ---
 SCREEN_WIDTH, SCREEN_HEIGHT = 800, 600

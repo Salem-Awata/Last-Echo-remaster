@@ -542,29 +542,31 @@ def draw_player(player, cam):
     gy = y - round(17 * s) + round(player.aim_y * 13 * s)
     pygame.draw.line(screen, (200, 220, 230), (x, y - round(17 * s)), (gx, gy),
                      max(1, round(3 * s)))
+    # Screen-space suit details. The foot anchor stays at the world position.
+    step = math.sin(pygame.time.get_ticks() / 170) * 2
+    def point(dx, dy):
+        return (round(x + dx * s), round(y + dy * s))
+    def plate(points, color, edge=None):
+        pts = [point(dx, dy) for dx, dy in points]
+        pygame.draw.polygon(screen, color, pts)
+        if edge:
+            pygame.draw.polygon(screen, edge, pts, max(1, round(s)))
     pygame.draw.ellipse(screen, (12, 27, 39),
-                        (x - round(13 * s), y - round(5 * s), round(26 * s), round(10 * s)))
-    pygame.draw.ellipse(screen, gold,
-                        (x - round(12 * s), y - round(4 * s), round(24 * s), round(8 * s)), 3)
-    pygame.draw.line(screen, (85, 67, 55), (x - round(2 * s), y - round(13 * s)),
-                     (x - round(6 * s), y - round(4 * s)), max(1, round(4 * s)))
-    pygame.draw.line(screen, (160, 107, 53), (x + round(2 * s), y - round(13 * s)),
-                     (x + round(5 * s), y - round(3 * s)), max(1, round(4 * s)))
-    suit = [
-        (x - round(5 * s), y - round(22 * s)),
-        (x + round(4 * s), y - round(23 * s)),
-        (x + round(7 * s), y - round(15 * s)),
-        (x + round(2 * s), y - round(10 * s)),
-        (x - round(5 * s), y - round(13 * s)),
-    ]
-    pygame.draw.polygon(screen, (173, 108, 48), suit)
-    pygame.draw.polygon(screen, gold, suit, max(1, round(3 * s)))
-    pygame.draw.ellipse(screen, gold,
-                        (x - round(6 * s), y - round(33 * s), round(12 * s), round(12 * s)))
-    pygame.draw.ellipse(screen, (24, 75, 96),
-                        (x - round(4 * s), y - round(30 * s), round(10 * s), round(5 * s)))
-    pygame.draw.line(screen, cyan, (x - round(2 * s), y - round(29 * s)),
-                     (x + round(4 * s), y - round(29 * s)), max(1, round(2 * s)))
+                        (x-round(13*s), y-round(5*s), round(26*s), round(10*s)))
+    plate([(-5,-14),(-1,-13),(-4,-5),(-8,-3),(-8,-6-step)], (32,65,84), (73,145,164))
+    plate([(0,-13),(5,-13),(7,-4+step),(3,-2),(1,-5)], (45,87,105), (94,180,193))
+    plate([(-9,-5),(-4,-5),(-3,-2),(-9,-2)], (47,107,125))
+    plate([(3,-4),(8,-5),(9,-2),(3,-1)], (58,130,148))
+    plate([(-7,-23),(-3,-25),(5,-23),(8,-17),(4,-12),(-5,-13),(-8,-18)],
+          (38,113,139), (91,221,233))
+    plate([(-4,-22),(3,-23),(6,-18),(2,-15),(-4,-17)], (65,166,185))
+    plate([(-8,-22),(-5,-23),(-5,-17),(-9,-15),(-11,-17)], (49,105,126), (77,173,191))
+    plate([(5,-22),(9,-20),(11,-16),(8,-14),(5,-17)], (61,141,161), (106,214,220))
+    plate([(-6,-28),(-3,-33),(3,-33),(7,-29),(6,-24),(1,-22),(-5,-24)],
+          (56,125,149), (110,227,235))
+    plate([(-4,-29),(3,-30),(6,-28),(4,-26),(-4,-26)], (18,44,66), (79,219,239))
+    plate([(-2,-29),(3,-29),(4,-28),(-2,-28)], (154,245,249))
+    plate([(-1,-20),(1,-22),(3,-20),(1,-18)], (149,243,246))
 
 
 def draw_enemy(enemy, cam):
@@ -572,25 +574,33 @@ def draw_enemy(enemy, cam):
     sx, sy = cam.world_to_screen(enemy.x, enemy.y)
     x = round(sx)
     y = round(sy + cam.zoomed_half_height)
-    body = (255, 90, 90) if enemy.hit_flash > 0 else (190, 60, 60)
-    pygame.draw.ellipse(screen, (40, 15, 20),
-                        (x - round(11 * s), y - round(4 * s), round(22 * s), round(9 * s)))
-    pygame.draw.rect(screen, body,
-                     (x - round(7 * s), y - round(24 * s), round(14 * s), round(18 * s)),
-                     border_radius=max(1, round(3 * s)))
-    pygame.draw.circle(screen, (255, 210, 120), (x, y - round(18 * s)), max(1, round(3 * s)))
-    pygame.draw.line(screen, (120, 40, 40), (x - round(7 * s), y - round(20 * s)),
-                     (x - round(12 * s), y - round(12 * s)), max(1, round(3 * s)))
-    pygame.draw.line(screen, (120, 40, 40), (x + round(7 * s), y - round(20 * s)),
-                     (x + round(12 * s), y - round(12 * s)), max(1, round(3 * s)))
+    def point(dx, dy):
+        return (round(x + dx * s), round(y + dy * s))
+    def plate(points, color, edge=None):
+        pts = [point(dx, dy) for dx, dy in points]
+        pygame.draw.polygon(screen, color, pts)
+        if edge:
+            pygame.draw.polygon(screen, edge, pts, max(1, round(s)))
+    wobble = math.sin(pygame.time.get_ticks() / 190 + enemy.x) * 2
+    shell = (218, 112, 91) if enemy.hit_flash > 0 else (72, 81, 103)
+    edge = (248, 105, 78)
+    pygame.draw.ellipse(screen, (22, 23, 36),
+                        (x-round(13*s), y-round(5*s), round(26*s), round(10*s)))
+    plate([(-7,-13),(-12,-10),(-13,-3+wobble),(-10,-2),(-8,-8),(-4,-10)], (48,53,70), (96,82,91))
+    plate([(6,-13),(12,-9),(13,-3-wobble),(10,-2),(8,-8),(4,-10)], (54,57,76), (108,85,91))
+    plate([(-9,-18),(-5,-24),(4,-25),(10,-19),(8,-11),(0,-8),(-8,-12)], shell, (122,114,127))
+    plate([(-9,-18),(-3,-16),(0,-9),(-8,-12)], (45,48,66))
+    plate([(-5,-24),(4,-25),(8,-20),(0,-18),(-8,-20)], (94,97,116))
+    plate([(-6,-19),(1,-21),(7,-19),(4,-16),(-4,-16)], (33,31,45), (111,74,78))
+    plate([(-3,-18),(1,-20),(4,-18),(1,-16)], edge)
+    plate([(-11,-18),(-8,-20),(-7,-15),(-11,-12),(-13,-14)], (74,70,88), (127,91,92))
+    plate([(9,-19),(12,-17),(13,-13),(10,-12),(8,-15)], (74,70,88), (127,91,92))
     if enemy.health < enemy.max_health:
-        w = round(24 * s)
+        w = round(24*s)
+        h = max(2, round(3*s))
         ratio = max(0.0, enemy.health / enemy.max_health)
-        pygame.draw.rect(screen, (60, 20, 20),
-                         (x - w // 2, y - round(32 * s), w, max(2, round(3 * s))))
-        pygame.draw.rect(screen, (255, 80, 80),
-                         (x - w // 2, y - round(32 * s), round(w * ratio),
-                          max(2, round(3 * s))))
+        pygame.draw.rect(screen, (45,30,40), (x-w//2, y-round(30*s), w, h))
+        pygame.draw.rect(screen, edge, (x-w//2, y-round(30*s), round(w*ratio), h))
 
 
 def draw_projectile(proj, cam):

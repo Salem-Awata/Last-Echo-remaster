@@ -2,6 +2,7 @@
 from functools import lru_cache
 from pathlib import Path
 import pygame
+from sprite_colors import palette_sprite
 
 ASSETS = Path(__file__).parent / "assets"
 
@@ -19,23 +20,24 @@ def new_sheet():
     return load_image(ASSETS / "tileset.png")
 
 
-@lru_cache(maxsize=512)
-def terrain_tile(tile_id, width, shade=0):
+@lru_cache(maxsize=16)
+def terrain_source(tile_id):
     sheet = new_sheet()
     if sheet is None:
         return None
-    # The first seven cells are complete stone blocks. Keep their top faces
-    # for the floor so neighbouring tiles meet without overlapping sides.
-    index = tile_id % 7
-    cell = sheet.subsurface((index * 32, 0, 32, 32)).copy()
+    cell = sheet.subsurface(((tile_id % 7) * 32, 0, 32, 32)).copy()
     mask = pygame.Surface((32, 32), pygame.SRCALPHA)
     pygame.draw.polygon(mask, (255, 255, 255, 255), [(16, 0), (31, 8), (16, 16), (0, 8)])
     cell.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
-    tile = pygame.transform.scale(cell.subsurface((0, 0, 32, 16)), (width, max(1, width // 2)))
-    # Small brightness changes keep the same artwork from looking stamped.
-    # Cool the warm source art toward the schematic's slate palette.
-    tile.fill((175, 215, 255), special_flags=pygame.BLEND_RGB_MULT)
-    tile.fill((0, 0, 12), special_flags=pygame.BLEND_RGB_ADD)
+    return cell.subsurface((0, 0, 32, 16)).copy()
+
+
+@lru_cache(maxsize=768)
+def terrain_tile(tile_id, width, shade=0, palette="cold"):
+    source = terrain_source(tile_id)
+    if source is None:
+        return None
+    tile = pygame.transform.scale(palette_sprite(source, palette), (width, max(1, width // 2)))
     if shade:
         amount = abs(shade) * 3
         mode = pygame.BLEND_RGB_ADD if shade > 0 else pygame.BLEND_RGB_SUB
@@ -43,23 +45,27 @@ def terrain_tile(tile_id, width, shade=0):
     return tile
 
 
-def draw_terrain(surface, x, y, cam, variant, shade=0):
+def draw_terrain(surface, x, y, cam, variant, shade=0, palette="cold"):
     width = max(1, round(48 * cam.zoom))
-    tile = terrain_tile(variant, width, shade)
+    tile = terrain_tile(variant, width, shade, palette)
     if tile is None:
         return False
     surface.blit(tile, (round(x - width / 2), round(y)))
     return True
 
 
-@lru_cache(maxsize=80)
-def wall_tile(variant, width, shade=0, cracked=False):
+@lru_cache(maxsize=1)
+def wall_source():
     sheet = new_sheet()
-    if sheet is None:
+    return sheet.subsurface((5 * 32, 3 * 32, 32, 32)).copy() if sheet else None
+
+
+@lru_cache(maxsize=80)
+def wall_tile(variant, width, shade=0, cracked=False, palette="cold"):
+    cell = wall_source()
+    if cell is None:
         return None
-    index = variant % 5
-    cell = sheet.subsurface((5 * 32, 3 * 32, 32, 32))
-    tile = pygame.transform.scale(cell, (width, width))
+    tile = pygame.transform.scale(palette_sprite(cell, palette), (width, width))
     if shade:
         amount = abs(shade) * 3
         mode = pygame.BLEND_RGB_ADD if shade > 0 else pygame.BLEND_RGB_SUB
@@ -72,17 +78,17 @@ def wall_tile(variant, width, shade=0, cracked=False):
     return tile
 
 
-def draw_wall_tile(surface, x, y, cam, shade=0, cracked=False):
+def draw_wall_tile(surface, x, y, cam, shade=0, cracked=False, palette="cold"):
     width = max(1, round(48 * cam.zoom))
-    tile = wall_tile(0, width, shade, cracked)
+    tile = wall_tile(0, width, shade, cracked, palette)
     if tile is None:
         return False
     surface.blit(tile, (round(x - width / 2), round(y - width / 2)))
     return True
 
 
-@lru_cache(maxsize=96)
-def prop_sprite(index, width):
+@lru_cache(maxsize=16)
+def prop_source(index):
     sheet = new_sheet()
     if sheet is None:
         return None
@@ -90,14 +96,23 @@ def prop_sprite(index, width):
     bounds = cell.get_bounding_rect()
     if not bounds:
         return None
-    cell = cell.subsurface(bounds)
+    return cell.subsurface(bounds).copy()
+
+
+@lru_cache(maxsize=144)
+def prop_sprite(index, width, palette="cold"):
+    cell = prop_source(index)
+    if cell is None:
+        return None
+    cell = palette_sprite(cell, palette)
     return pygame.transform.scale(cell, (width, max(1, round(width * cell.get_height() / cell.get_width()))))
 
-def draw_moon_prop(surface, kind, x, foot_y, zoom):
+
+def draw_moon_prop(surface, kind, x, foot_y, zoom, palette="cold"):
     index = {"wall": 26, "cover": 34, "destructible_crate": 35,
              "destructible_barrel": 33}.get(kind, 35)
     width = max(1, round((20 if index == 33 else 40) * zoom))
-    image = prop_sprite(index, width)
+    image = prop_sprite(index, width, palette)
     if image is None:
         return False
     surface.blit(image, (round(x - width / 2), round(foot_y - image.get_height() * 0.9)))

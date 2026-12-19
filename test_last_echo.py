@@ -167,7 +167,8 @@ class TemplateTests(unittest.TestCase):
 
     def test_template_for_wave(self):
         self.assertEqual(template_for_wave(1, "arena"), "foundry")
-        self.assertEqual(template_for_wave(5, "boss"), "foundry")
+        self.assertEqual(template_for_wave(5, "boss"), "boss")
+        self.assertIsNone(template_for_wave(5, "arena"))
         self.assertEqual(template_for_wave(7, "arena"), "reactor")
         self.assertEqual(template_for_wave(13, "arena"), "depot")
         self.assertEqual(template_for_wave(17, "boss"), "killbox")

@@ -4,6 +4,7 @@ from pathlib import Path
 import math
 import pygame
 from asset_visuals import load_image, ASSETS
+from sprite_colors import palette_sprite
 
 @lru_cache(maxsize=256)
 def mage_frame(direction, walking, frame, size):
@@ -30,17 +31,26 @@ def draw_mage(surface, player, x, foot_y, zoom):
     surface.blit(image, (round(x - image.get_width() / 2), round(foot_y - 45 * scale)))
     return True
 
-@lru_cache(maxsize=64)
-def tower_frame(size, frame):
+@lru_cache(maxsize=23)
+def tower_source(frame):
     sheet = load_image(ASSETS / "tower" / "Tower-Sheet.png")
     if sheet is None or sheet.get_size() != (512, 384):
         return None
     cell = sheet.subsurface(((frame % 8) * 64, (frame // 8) * 96, 64, 96))
-    return pygame.transform.scale(cell, (size, round(size * 1.5)))
+    return cell.copy()
 
-def draw_tower(surface, x, foot_y, zoom):
+
+@lru_cache(maxsize=192)
+def tower_frame(size, frame, palette="cold"):
+    cell = tower_source(frame)
+    if cell is None:
+        return None
+    return pygame.transform.scale(palette_sprite(cell, palette), (size, round(size * 1.5)))
+
+
+def draw_tower(surface, x, foot_y, zoom, palette="cold"):
     frame = int(pygame.time.get_ticks() / 160) % 23
-    image = tower_frame(max(2, round(38 * zoom)), frame)
+    image = tower_frame(max(2, round(38 * zoom)), frame, palette)
     if image is None:
         return False
     surface.blit(image, (round(x - image.get_width() / 2), round(foot_y - image.get_height() * 0.96)))
@@ -58,14 +68,20 @@ def castle_crest():
     cell = cell.subsurface(bounds)
     return pygame.transform.scale(cell, (64, max(1, round(64 * cell.get_height() / cell.get_width()))))
 
-@lru_cache(maxsize=32)
-def castle_landmark(width):
+@lru_cache(maxsize=1)
+def castle_source():
     sheet = load_image(ASSETS / "castle" / "castle-Sheet.png")
     if sheet is None or sheet.get_size() != (2560, 416):
         return None
     cell = sheet.subsurface((2304, 0, 256, 416))
     bounds = cell.get_bounding_rect()
-    if not bounds:
+    return cell.subsurface(bounds).copy() if bounds else None
+
+
+@lru_cache(maxsize=32)
+def castle_landmark(width):
+    cell = castle_source()
+    if cell is None:
         return None
-    cell = cell.subsurface(bounds)
+    cell = palette_sprite(cell, "cold")
     return pygame.transform.scale(cell, (width, max(1, round(width * cell.get_height() / cell.get_width()))))

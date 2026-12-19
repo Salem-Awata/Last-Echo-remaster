@@ -22,7 +22,7 @@ Destructibles are labelled by authored width: <=24 px = barrel, else crate.
 
 TEMPLATE_ORDER = ["foundry", "reactor", "depot", "killbox"]
 
-BOSS_WAVES = {10, 20}  # Architect waves; boss room uses the "boss" template.
+BOSS_WAVE_INTERVAL = 5  # Architect waves use the boss template.
 
 TEMPLATES = {
     "foundry": {
@@ -133,13 +133,13 @@ TEMPLATES = {
 def template_for_wave(wave, room_type):
     """Pick the template key for a wave and room type, or None to skip stamping.
 
-    Waves 10/20 are boss waves: only the boss room is stamped (with the
+    Every fifth wave is a boss wave: only the boss room is stamped (with the
     boss template); normal arena rooms stay empty that wave. Other waves
     stamp arena AND boss rooms with the wave template (legacy index rule
     min(3, (wave-1)//5): 1-5 foundry, 6-9 reactor, 11-15 depot, 16+ killbox).
     """
     wave = max(1, int(wave))
-    if wave in BOSS_WAVES:
+    if wave % BOSS_WAVE_INTERVAL == 0:
         return "boss" if room_type == "boss" else None
     if room_type not in ("arena", "boss"):
         return None

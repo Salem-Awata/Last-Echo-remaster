@@ -506,7 +506,8 @@ class MapGenerator:
     def _native_room_size(self):
         """Return the native template footprint, or None for plain maps."""
         cfg = self.config
-        if not cfg.stamp_templates or not cfg.grow_combat_rooms:
+        # A single start room has no combat template to fit.
+        if cfg.room_count == 1 or not cfg.stamp_templates or not cfg.grow_combat_rooms:
             return None
         key = cfg.template_override or template_for_wave(cfg.wave, "boss")
         if key not in TEMPLATES:
@@ -622,8 +623,7 @@ class MapGenerator:
                 used_sides[room.id].add(OPPOSITE[side])
                 chain_end = room
 
-        tolerance = min(2, target // 3)
-        if len(rooms) < max(1, target - tolerance):
+        if len(rooms) < target:
             raise GenerationError(f"growth stalled at {len(rooms)}/{target} rooms")
 
         # Spawn room: the most peripheral connected module - a dead-end

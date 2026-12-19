@@ -36,6 +36,7 @@ import pygame
 
 from camera import Camera
 from visual_background import SpaceBackground
+from sprite_colors import room_palette
 from asset_visuals import (
     draw_terrain, draw_wall_tile, draw_moon_prop, floor_mark,
     draw_player_glow, draw_hood,
@@ -142,11 +143,12 @@ class Effect:
 
 
 def make_generator_config(wave=None, template_override=None):
-    if wave is not None:
-        config = GeneratorConfig(room_count=rooms_for_wave(wave), wave=wave)
-    else:
-        # Default game: random room count, wave-1 templates.
-        config = GeneratorConfig(wave=1)
+    wave = max(1, int(wave or 1))
+    config = GeneratorConfig(room_count=rooms_for_wave(wave), wave=wave)
+    if wave == 1:
+        # A compact start room still leaves space around the player.
+        config.room_width_min, config.room_width_max = 12, 14
+        config.room_height_min, config.room_height_max = 8, 10
     if template_override:
         config.template_override = template_override
     return config
@@ -203,14 +205,17 @@ class Game:
     def find_spawn_point(self):
         """Random room cell far from the player."""
         px, py = self.player.x, self.player.y
-        candidates = [r for r in self.rooms if r.room_type != "start"]
+        candidates = [r for r in self.rooms if r.required and r.room_type != "start"]
         if not candidates:
-            candidates = self.rooms
+            candidates = [r for r in self.rooms if r.required]
         for _ in range(200):
             room = self.rng.choice(candidates)
             x = self.rng.randint(room.x, room.x + room.w - 1)
             y = self.rng.randint(room.y, room.y + room.h - 1)
             if not self.grid.is_walkable(x, y):
+                continue
+            flag = self.grid.flag_at(x, y)
+            if flag is not None and flag.blocks_move:
                 continue
             if abs(x - px) + abs(y - py) < 8:
                 continue
@@ -492,11 +497,11 @@ def inset_points(points, center_x, center_y, amount):
              round(center_y + (y - center_y) * amount)) for x, y in points]
 
 
-def draw_floor(sx, sy, color, is_door, pulse, cam, tile_id=None, target=None, shade=0):
+def draw_floor(sx, sy, color, is_door, pulse, cam, tile_id=None, target=None, shade=0, palette="cold"):
     target = screen if target is None else target
     x, y = round(sx), round(sy)
     points = diamond_points(x, y, cam)
-    if tile_id is not None and not is_door and draw_terrain(target, x, y, cam, tile_id, shade):
+    if tile_id is not None and not is_door and draw_terrain(target, x, y, cam, tile_id, shade, palette):
         return
     pygame.draw.polygon(target, color, points)
     pygame.draw.polygon(target, line_color, points, 1)
@@ -603,7 +608,7 @@ def build_render_queue(render_map, game, cam, debug=False):
     for wx, wy, depth, kind in render_map.blocks:
         sx, sy = projected_world(wx, wy, cam)
         if on_screen(sx, sy, margin=240):
-            add(depth, PROP_LAYER, "prop", (wx, wy, kind),
+            add(depth, PROP_LAYER, "prop", (wx, wy, kind, render_map.room_palettes.get((wx, wy), "cold")),
                 (sx, sy + cam.zoomed_half_height))
 
     for enemy in game.enemies:
@@ -624,12 +629,13 @@ def draw_render_item(item, cam):
             draw_wall(sx, sy, cam, item.data[2] if len(item.data) > 2 else (0, False))
         return
     if item.kind == "prop":
-        wx, wy, kind = item.data
+        wx, wy, kind = item.data[:3]
+        palette = item.data[3] if len(item.data) > 3 else "cold"
         sx, sy = projected_world(wx, wy, cam)
         if on_screen(sx, sy, margin=240):
-            if kind == "pillar" and draw_tower(screen, round(sx), round(sy + cam.zoomed_half_height), cam.zoom):
+            if kind == "pillar" and draw_tower(screen, round(sx), round(sy + cam.zoomed_half_height), cam.zoom, palette):
                 return
-            if kind != "pillar" and draw_moon_prop(screen, kind, sx, sy + cam.zoomed_half_height, cam.zoom):
+            if kind != "pillar" and draw_moon_prop(screen, kind, sx, sy + cam.zoomed_half_height, cam.zoom, palette):
                 return
             draw_block(sx, sy, cam, DEBUG_BLOCK_COLORS[kind],
                        DEBUG_BLOCK_HEIGHT[kind])
@@ -659,6 +665,8 @@ class RenderMap:
         self.walls = []
         self.floor_marks = {}
         self.wall_styles = {}
+        self.wall_palettes = {}
+        self.room_palettes = {}
         self.door_positions = []
         self.blocks = []  # (wx, wy, depth, kind) for F1 debug obstacle blocks
         self.content_cells = []  # non-EMPTY cells used by content-aware overview
@@ -680,6 +688,7 @@ class RenderMap:
                         tile = visual_rng.choice((0, 5, 6))
                     self.floor_styles[(wx, wy)] = (tile, visual_rng.randint(-3, 3))
                     room = room_map.get((x, y))
+                    self.room_palettes[(wx, wy)] = room_palette(room)
                     flag = grid.flag_at(x, y)
                     kind = flag.kind if flag is not None else None
                     door = (x, y) in generator.doors
@@ -693,6 +702,13 @@ class RenderMap:
                         for dx in (-1, 0, 1) for dy in (-1, 0, 1)
                         if (dx, dy) != (0, 0)):
                     self.walls.append((wx, wy, x + y))
+                    nearby = [room_map.get((x + dx, y + dy))
+                              for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+                    palettes = [room_palette(room) for room in nearby]
+                    self.wall_palettes[(wx, wy)] = (
+                        "crimson" if "crimson" in palettes else
+                        "gold" if "gold" in palettes else "cold"
+                    )
         # Small marks occur mostly beside walls. Keep neighbouring marks apart.
         marked_cells = set()
         for y in range(grid.height):
@@ -709,7 +725,8 @@ class RenderMap:
                     self.floor_marks[((x - y) * HALF_WIDTH, (x + y) * HALF_HEIGHT)] = visual_rng.randrange(3)
         self.walls.sort(key=lambda w: w[2])
         for wx, wy, _ in self.walls:
-            self.wall_styles[(wx, wy)] = (visual_rng.randint(-2, 2), visual_rng.random() < 0.30)
+            self.wall_styles[(wx, wy)] = (visual_rng.randint(-2, 2), visual_rng.random() < 0.30,
+                                          self.wall_palettes.get((wx, wy), "cold"))
         self.landmark_anchor = min(self.floors, key=lambda floor: floor[1])[:2] if self.floors else None
         self.floor_cache = None
         self.floor_cache_key = None
@@ -753,7 +770,8 @@ class RenderMap:
                         if debug and kind == "hazard":
                             color = DEBUG_HAZARD_COLOR
                         tile, shade = self.floor_styles[(wx, wy)]
-                        draw_floor(x, y, color, door, 14, cam, None if debug else tile, chunk, shade)
+                        palette = self.room_palettes.get((wx, wy), "cold")
+                        draw_floor(x, y, color, door, 14, cam, None if debug else tile, chunk, shade, palette)
                         mark = self.floor_marks.get((wx, wy))
                         if mark is not None and not debug and not door:
                             width = max(1, round(48 * cam.zoom))

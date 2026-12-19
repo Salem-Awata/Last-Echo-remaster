@@ -1,5 +1,6 @@
 """Small cached pixel figures for enemy rendering."""
 from functools import lru_cache
+from dataclasses import dataclass
 import pygame
 
 ENEMY_COLORS = {
@@ -20,8 +21,8 @@ def enemy_kind(wave, index):
     return kinds[index % unlocked]
 
 
-@lru_cache(maxsize=256)
-def enemy_frame(kind, direction, step, hurt, size):
+@lru_cache(maxsize=1024)
+def enemy_frame(kind, direction, step, hurt, size, pose='walk'):
     """Draw at pixel resolution and scale once for each cached frame."""
     surf = pygame.Surface((24, 32), pygame.SRCALPHA)
     dark = (19, 23, 36)
@@ -30,7 +31,7 @@ def enemy_frame(kind, direction, step, hurt, size):
     glow = (255, 170, 170) if hurt else ENEMY_COLORS[kind]
     wide = kind in ("brute", "architect")
     left, right = (3, 21) if wide else (6, 18)
-    stride = (0, 1, 0, -1)[step % 4]
+    stride = (0, 2, 0, -2)[step % 4] if pose == 'walk' else 0
     if kind == "phantom":
         pygame.draw.polygon(surf, dark, [(7, 11), (17, 11), (21, 26),
                                         (15, 24), (12, 29), (5, 25), (3, 27)])
@@ -56,17 +57,92 @@ def enemy_frame(kind, direction, step, hurt, size):
     pygame.draw.line(surf, glow, (10, 16), (14, 18), 2)
     if kind == "architect":
         pygame.draw.polygon(surf, glow, [(8, 4), (7, 0), (11, 3), (15, 0), (17, 4)])
+    if pose == "attack":
+        # A brief change of posture when the existing contact event occurs.
+        shift = (0, 2, 1)[step % 3]
+        if shift:
+            tilted = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
+            tilted.blit(surf, (shift, -1))
+            surf = tilted
+    elif pose == "hurt":
+        surf = pygame.transform.rotate(surf, 7 if step % 2 else -7)
+    elif pose == "die":
+        height = max(4, round(32 * (1 - 0.22 * step)))
+        surf = pygame.transform.scale(surf, (24, height))
+        surf.set_alpha(max(40, 220 - 55 * step))
+    elif pose == "idle" and step % 2:
+        shifted = pygame.Surface(surf.get_size(), pygame.SRCALPHA)
+        shifted.blit(surf, (0, 1))
+        surf = shifted
     if direction in (1, 3):
         surf = pygame.transform.flip(surf, True, False)
-    return pygame.transform.scale(surf, (max(1, round(size * 24 / 32)), size))
+    height = max(1, round(size * surf.get_height() / 32)) if pose == "die" else size
+    return pygame.transform.scale(surf, (max(1, round(size * 24 / 32)), height))
 
 
-def draw_enemy_sprite(surface, enemy, x, foot_y, zoom):
-    dx, dy = getattr(enemy, "visual_direction", (0, 0))
-    direction = getattr(enemy, "sprite_direction", 0)
-    moving = abs(dx) + abs(dy) > 0.00001
-    step = int(pygame.time.get_ticks() / 120) % 4 if moving else 0
-    kind = enemy.kind
-    size = max(8, round((55 if kind == "architect" else 32) * zoom))
-    image = enemy_frame(kind, direction, step, enemy.hit_flash > 0, size)
-    surface.blit(image, (round(x - image.get_width() / 2), round(foot_y - size)))
+@dataclass
+class EnemyPose:
+    x: float
+    y: float
+    kind: str
+    direction: int
+    state: str
+    elapsed: float
+
+
+class EnemyAnimations:
+    """Visual-only clocks and short-lived snapshots of departed enemies."""
+    def __init__(self):
+        self.live = {}
+        self.departed = []
+
+    def update(self, enemies, dt):
+        current = {}
+        for enemy in enemies:
+            key = id(enemy)
+            dx, dy = getattr(enemy, "visual_direction", (0, 0))
+            if enemy.hit_flash > 0:
+                state = "hurt"
+            elif enemy.attack_timer > 0.82:
+                state = "attack"
+            elif abs(dx) + abs(dy) > 0.00001:
+                state = "walk"
+            else:
+                state = "idle"
+            previous = self.live.get(key)
+            elapsed = previous.elapsed + dt if previous and previous.state == state else 0
+            current[key] = EnemyPose(enemy.x, enemy.y, enemy.kind,
+                                     getattr(enemy, "sprite_direction", 0), state, elapsed)
+        self.departed = [
+            EnemyPose(p.x, p.y, p.kind, p.direction, "die", p.elapsed + dt)
+            for p in self.departed if p.elapsed + dt < 0.4
+        ]
+        for key, previous in self.live.items():
+            if key not in current:
+                self.departed.append(EnemyPose(previous.x, previous.y, previous.kind,
+                                               previous.direction, "die", 0))
+        self.live = current
+
+    def pose_for(self, enemy):
+        return self.live.get(id(enemy))
+
+
+def draw_enemy_pose(surface, pose, x, foot_y, zoom):
+    rates = {"idle": 3, "walk": 9, "attack": 16, "hurt": 16, "die": 10}
+    counts = {"idle": 2, "walk": 4, "attack": 3, "hurt": 2, "die": 4}
+    step = int(pose.elapsed * rates[pose.state])
+    if pose.state == "die":
+        step = min(3, step)
+    else:
+        step %= counts[pose.state]
+    size = max(8, round((55 if pose.kind == "architect" else 32) * zoom))
+    image = enemy_frame(pose.kind, pose.direction, step, pose.state == "hurt",
+                        size, pose.state)
+    surface.blit(image, (round(x - image.get_width() / 2), round(foot_y - image.get_height())))
+
+
+def draw_enemy_sprite(surface, enemy, x, foot_y, zoom, pose=None):
+    if pose is None:
+        pose = EnemyPose(enemy.x, enemy.y, enemy.kind,
+                         getattr(enemy, "sprite_direction", 0), "idle", 0)
+    draw_enemy_pose(surface, pose, x, foot_y, zoom)

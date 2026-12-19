@@ -119,3 +119,11 @@ Added movement goal selection for direct pursuit, spacing and flanking.
 Speed values are in constants.py. Existing contact behavior is unchanged.
 The specialized attack patterns and low-cover traversal remain incomplete.
 32 targeted tests passed; the short movement QA passed 90 cases.
+
+# Current continuation — enemy animation
+
+Added cached idle, walk, contact-event, hurt and departure poses in four
+directions. Departed enemies briefly fade and flatten in the render queue.
+Animation clocks are visual-only and reset with each map. Tests cover pose
+selection, cache reuse and expiry. The contact pose follows the existing event;
+a warning before an attack is still missing.

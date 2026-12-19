@@ -45,7 +45,7 @@ from gate_visuals import draw_gate
 from rewards import Rewards, UPGRADES, shop_choices
 from ui_panels import panel, button, text_image, TEXT, CYAN, GOLD
 from constants import SHOP_PRICES
-from enemy_visuals import enemy_kind, draw_enemy_sprite
+from enemy_visuals import enemy_kind, draw_enemy_sprite, draw_enemy_pose, EnemyAnimations
 from visual_background import SpaceBackground
 from sprite_colors import BIOMES, biome_for_wave
 from asset_visuals import (
@@ -642,10 +642,10 @@ def draw_player(player, cam):
         pygame.draw.circle(screen, cyan, (x, y), max(3, round(7 * s)))
 
 
-def draw_enemy(enemy, cam):
+def draw_enemy(enemy, cam, pose=None):
     s = cam.zoom
     x, y = actor_foot_anchor(enemy, cam)
-    draw_enemy_sprite(screen, enemy, x, y, s)
+    draw_enemy_sprite(screen, enemy, x, y, s, pose)
     if enemy.health < enemy.max_health:
         w = max(2, round(24 * s))
         h = max(2, round(3 * s))
@@ -705,13 +705,17 @@ def build_render_queue(render_map, game, cam, debug=False):
         add(enemy.x + enemy.y, ACTOR_LAYER, "enemy", enemy,
             actor_foot_anchor(enemy, cam))
 
+    for pose in render_map.enemy_animations.departed:
+        add(pose.x + pose.y, ACTOR_LAYER, "enemy_ghost", pose,
+            actor_foot_anchor(pose, cam))
+
     player = game.player
     add(player.x + player.y, ACTOR_LAYER, "player", player,
         actor_foot_anchor(player, cam))
     return sorted(items, key=lambda item: item.sort_key())
 
 
-def draw_render_item(item, cam):
+def draw_render_item(item, cam, animations=None):
     if item.kind == "gate":
         wx, wy, opened = item.data
         sx, sy = projected_world(wx, wy, cam)
@@ -740,7 +744,10 @@ def draw_render_item(item, cam):
     if item.kind == "player":
         draw_player(item.data, cam)
     elif item.kind == "enemy":
-        draw_enemy(item.data, cam)
+        pose = animations.pose_for(item.data) if animations else None
+        draw_enemy(item.data, cam, pose)
+    elif item.kind == "enemy_ghost":
+        draw_enemy_pose(screen, item.data, *item.foot_anchor, cam.zoom)
 
 
 class RenderMap:
@@ -748,6 +755,7 @@ class RenderMap:
 
     def __init__(self, generator, visual_seed=0):
         self.generator = generator
+        self.enemy_animations = EnemyAnimations()
         self.biome = biome_for_wave(generator.config.wave)
         # This RNG is independent of generation and gameplay randomness.
         visual_rng = random.Random(visual_seed + 1001)
@@ -1231,11 +1239,12 @@ async def main():
         # Round the camera once, after the player and camera have moved.
         view = copy.copy(cam)
         view.x, view.y = round(cam.x), round(cam.y)
+        render_map.enemy_animations.update(game.enemies, dt if menu is None else 0)
         background.draw(screen, view, pygame.time.get_ticks() / 1000)
         render_map.draw_cached_floor(view, debug)
 
         for item in build_render_queue(render_map, game, view, debug):
-            draw_render_item(item, view)
+            draw_render_item(item, view, render_map.enemy_animations)
 
         for proj in game.projectiles:
             draw_projectile(proj, view)

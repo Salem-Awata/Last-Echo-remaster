@@ -918,96 +918,56 @@ def draw_hitboxes(render_map, cam):
 
 
 def draw_hud(game, render_map=None, cam=None):
-    pygame.draw.rect(screen, (13, 30, 46), (22, 20, 300, 156), border_radius=8)
-    pygame.draw.rect(screen, (39, 75, 94), (22, 20, 300, 156), 1, border_radius=8)
+    """Fixed screen-space panels keep the play area readable."""
+    panel(screen, pygame.Rect(18, 18, 280, 100))
+    hp = max(0, min(1, game.player.health / game.player.max_health))
+    pygame.draw.rect(screen, (37, 48, 62), (30, 30, 256, 20), border_radius=4)
+    pygame.draw.rect(screen, (80, 200, 120), (30, 30, round(256 * hp), 20), border_radius=4)
+    label = text_image(small_font, f"HP {game.player.health}/{game.player.max_health}", TEXT)
+    screen.blit(label, label.get_rect(center=(158, 40)))
+    dash = 1 - min(1.0, game.player.dash_cooldown / DASH_COOLDOWN)
+    label = text_image(small_font, "DASH", TEXT)
+    screen.blit(label, (30, 57))
+    pygame.draw.rect(screen, (37, 48, 62), (85, 62, 201, 8), border_radius=3)
+    pygame.draw.rect(screen, CYAN, (85, 62, round(201 * dash), 8), border_radius=3)
+    coins = text_image(small_font, f"COINS {game.rewards.coins}", GOLD)
+    screen.blit(coins, (30, 85))
 
-    hp_ratio = max(0.0, game.player.health / game.player.max_health)
-    hp_color = (80, 200, 120) if hp_ratio > 0.5 else (220, 170, 60) if hp_ratio > 0.25 else (220, 70, 70)
-    pygame.draw.rect(screen, (40, 20, 25), (36, 30, 268, 18), border_radius=4)
-    pygame.draw.rect(screen, hp_color, (36, 30, round(268 * hp_ratio), 18), border_radius=4)
-    hp_text = small_font.render(f"HP {game.player.health}/{game.player.max_health}",
-                                True, (230, 240, 245))
-    screen.blit(hp_text, (40, 32))
-
-    info = small_font.render(f"WAVE {game.wave}   SCORE {game.score}   "
-                             f"ENEMIES {len(game.enemies)}", True, cyan)
-    screen.blit(info, (36, 60))
-    ready = 1 - min(1.0, game.player.dash_cooldown / DASH_COOLDOWN)
-    pygame.draw.rect(screen, (30, 50, 64), (36, 110, 268, 7))
-    pygame.draw.rect(screen, (71, 221, 242), (36, 110, round(268 * ready), 7))
-    coin_label = text_image(small_font, f"COINS {game.rewards.coins}", GOLD)
-    screen.blit(coin_label, (210, 88))
-    dash_label = small_font.render("DASH  SPACE / RMB", True, (150, 180, 195))
-    screen.blit(dash_label, (36, 88))
-
-    if game.generator.config.template_override:
-        dev_text = small_font.render(
-            f"DEV TEMPLATE {game.generator.config.template_override}  "
-            "F9 RELOAD  T NEXT", True, gold)
-        screen.blit(dev_text, (36, 132))
-
+    panel(screen, pygame.Rect(500, 18, 280, 75))
+    wave = text_image(font, f"WAVE {game.wave}  |  {len(game.enemies)} LEFT", TEXT)
+    screen.blit(wave, wave.get_rect(center=(640, 38)))
     if render_map is not None:
-        biome_name = BIOMES[render_map.biome]["name"]
-        biome_label = small_font.render(biome_name.upper(), True, (150, 180, 195))
-        screen.blit(biome_label, biome_label.get_rect(midtop=(SCREEN_WIDTH // 2, 82)))
+        name = text_image(small_font, BIOMES[render_map.biome]["name"].upper(), CYAN)
+        screen.blit(name, name.get_rect(center=(640, 68)))
 
-    wave_surf = big_font.render(f"WAVE {game.wave}", True, (213, 242, 248))
-    banner_size = (wave_surf.get_width() + 28, wave_surf.get_height() + 10)
-    candidates = [
-        (SCREEN_WIDTH // 2 - banner_size[0] // 2, 18),
-        (SCREEN_WIDTH - banner_size[0] - 22, 18),
-        (SCREEN_WIDTH - banner_size[0] - 22, SCREEN_HEIGHT - banner_size[1] - 22),
-        (SCREEN_WIDTH // 2 - banner_size[0] // 2, SCREEN_HEIGHT - banner_size[1] - 22),
-    ]
-    doors = []
-    if render_map is not None and cam is not None:
-        for wx, wy in render_map.door_positions:
-            sx, sy = projected_world(wx, wy, cam)
-            doors.append(pygame.Rect(round(sx - cam.zoomed_half_width),
-                                     round(sy), round(cam.zoomed_half_width * 2),
-                                     round(cam.zoomed_tile_height)).inflate(8, 8))
-    banner = None
-    for pos in candidates:
-        rect = pygame.Rect(pos, banner_size)
-        if not any(rect.colliderect(door) for door in doors):
-            banner = rect
-            break
-    if banner is None:
-        # Keep the title inside the opaque status card when every slot is busy.
-        banner = pygame.Rect(30, 18, banner_size[0], banner_size[1])
-    pygame.draw.rect(screen, (13, 30, 46), banner, border_radius=6)
-    pygame.draw.rect(screen, (39, 75, 94), banner, 1, border_radius=6)
-    screen.blit(wave_surf, wave_surf.get_rect(center=banner.center))
+    hint = "WASD MOVE   SPACE / RMB DASH   M MAP   F1 HITBOXES   ESC PAUSE"
+    if game.wave <= 1:
+        panel(screen, pygame.Rect(18, SCREEN_HEIGHT - 54, 620, 36))
+        screen.blit(text_image(small_font, hint, TEXT), (30, SCREEN_HEIGHT - 47))
 
     if game.wave_break > 0 and game.state == "playing":
-        if game.next_wave_pending and game.next_wave_generator is None:
-            message = "PREPARING NEXT WAVE..."
-        else:
-            message = f"WAVE CLEARED!  +250   Next wave in {game.wave_break:.1f}s"
-        text = small_font.render(message, True, gold)
-        screen.blit(text, (SCREEN_WIDTH // 2 - text.get_width() // 2, 100))
+        banner = text_image(font, "WAVE CLEARED", GOLD)
+        screen.blit(banner, banner.get_rect(center=(640, 120)))
 
-    pygame.draw.rect(screen, (13, 30, 46), (22, SCREEN_HEIGHT - 58, 640, 36),
-                     border_radius=6)
-    controls = small_font.render(
-        "WASD MOVE   MOUSE AIM   CLICK/SPACE SHOOT   M MAP   F1 DEBUG   ESC QUIT",
-        True, (193, 218, 228))
-    screen.blit(controls, (34, SCREEN_HEIGHT - 52))
 
-    if game.state == "gameover":
-        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
-        overlay.fill((10, 5, 10, 180))
-        screen.blit(overlay, (0, 0))
-        over = big_font.render("GAME OVER", True, (255, 90, 90))
-        screen.blit(over, (SCREEN_WIDTH // 2 - over.get_width() // 2,
-                           SCREEN_HEIGHT // 2 - 120))
-        stats = font.render(f"WAVE REACHED: {game.wave}    SCORE: {game.score}",
-                            True, (230, 230, 235))
-        screen.blit(stats, (SCREEN_WIDTH // 2 - stats.get_width() // 2,
-                            SCREEN_HEIGHT // 2 - 40))
-        hint = font.render("R: RETRY    ESC: QUIT", True, cyan)
-        screen.blit(hint, (SCREEN_WIDTH // 2 - hint.get_width() // 2,
-                           SCREEN_HEIGHT // 2 + 10))
+def menu_buttons(kind):
+    labels = {"title": ("PLAY", "QUIT"), "pause": ("RESUME", "MAIN MENU"),
+              "gameover": ("RETRY", "MAIN MENU")}[kind]
+    return [(pygame.Rect(510, 355 + i * 58, 260, 46), label)
+            for i, label in enumerate(labels)]
+
+
+def draw_menu(kind, game):
+    panel(screen, pygame.Rect(390, 205, 500, 320))
+    title = {"title": "LAST ECHO", "pause": "PAUSED", "gameover": "GAME OVER"}[kind]
+    image = text_image(big_font, title, TEXT)
+    screen.blit(image, image.get_rect(center=(640, 245)))
+    detail = {"title": "Survive. Replay. Prevail.", "pause": f"SEED {game.seed}",
+              "gameover": f"WAVE {game.wave}   SCORE {game.score}   SEED {game.seed}"}[kind]
+    image = text_image(small_font, detail, CYAN)
+    screen.blit(image, image.get_rect(center=(640, 298)))
+    for rect, label in menu_buttons(kind):
+        button(screen, rect, label, font)
 
 
 # ===========================================================================
@@ -1065,6 +1025,7 @@ async def main():
     player = game.player
     cam.center_on(player.x, player.y)
     overview = False
+    menu = "title" if wave is None else None
     debug = False
     pending_load = None
     generation_job = None
@@ -1088,6 +1049,33 @@ async def main():
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
+            elif menu is not None and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                for rect, label in menu_buttons(menu):
+                    if rect.collidepoint(event.pos):
+                        if label == "QUIT":
+                            running = False
+                        elif label == "MAIN MENU":
+                            menu = "title"
+                        elif label == "RETRY":
+                            pending_load = (seed, wave, template_override)
+                            menu = None
+                        elif label == "PLAY":
+                            pending_load = (random.randrange(0, 2**31), None, None)
+                            menu = None
+                        else:
+                            menu = None
+            elif menu is not None and event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_RETURN:
+                    if menu == "title":
+                        pending_load = (random.randrange(0, 2**31), None, None)
+                    elif menu == "gameover":
+                        pending_load = (seed, wave, template_override)
+                    menu = None
+                elif event.key == pygame.K_ESCAPE and menu == "pause":
+                    menu = None
+                elif event.key == pygame.K_r and menu == "gameover":
+                    pending_load = (seed, wave, template_override)
+                    menu = None
             elif game.state == "shop" and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 for i, card in enumerate(shop_buttons()):
                     if card.collidepoint(event.pos):
@@ -1103,6 +1091,8 @@ async def main():
                     game.leave_shop()
                 elif event.key == pygame.K_r:
                     game.reroll_shop()
+                elif event.key == pygame.K_ESCAPE:
+                    game.leave_shop()
             elif event.type == pygame.MOUSEWHEEL:
                 if event.y > 0:
                     cam.set_zoom(round(cam.zoom * 2) / 2 + 0.5)
@@ -1114,7 +1104,7 @@ async def main():
                 if event.key == pygame.K_SPACE:
                     dash_requested = True
                 elif event.key == pygame.K_ESCAPE:
-                    running = False
+                    menu = "pause"
                 elif event.key == pygame.K_F1:
                     debug = not debug
                 elif event.key == pygame.K_F2:
@@ -1166,7 +1156,10 @@ async def main():
         aim = cam.screen_to_map(mouse_x, mouse_y)
         game.player.visual_running = keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]
 
-        game.update(dt, (mc, mr), False, aim, dash_requested)
+        if menu is None:
+            game.update(dt, (mc, mr), False, aim, dash_requested)
+            if game.state == "gameover":
+                menu = "gameover"
 
         if (game.state == "playing" and game.wave_break > 0
                 and not game.next_wave_pending and not game.next_wave_error
@@ -1225,8 +1218,10 @@ async def main():
             draw_hitboxes(render_map, view)
 
         draw_hud(game, render_map, view)
-        if game.state == "shop":
+        if game.state == "shop" and menu is None:
             draw_shop(game)
+        if menu is not None:
+            draw_menu(menu, game)
         if camera_debug:
             text = (f"CAM {cam.x:.2f}, {cam.y:.2f}  "
                     f"VIEW {view.x:.0f}, {view.y:.0f}  "

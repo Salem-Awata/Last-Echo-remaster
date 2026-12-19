@@ -68,3 +68,11 @@ speed or dash recovery. One purchase is allowed per visit; reroll costs 5.
 Uncollected coins are cleared when the next map is adopted.
 26 targeted tests passed. The shop was captured and inspected in phase6.png.
 Weapon purchases and the wider balance pass remain outstanding.
+
+## Phase 7 — interface
+
+Rebuilt the HUD with health, dash, coins, wave, enemy count and biome panels.
+Added title, pause and game-over menu panels with keyboard and mouse controls.
+The shop uses shared panel and button helpers. The seed appears in pause and
+game-over details. Weapon slots and damage feedback are still outstanding.
+26 targeted tests passed. The offscreen HUD frame is in phase7.png.

@@ -29,6 +29,7 @@ except ImportError:
     sys.modules["pygame"] = unittest.mock.MagicMock()
 
 import last_echo_game as lg
+from render_queue import ACTOR_LAYER, PROP_LAYER, WALL_LAYER, RenderItem
 from camera import Camera, DEFAULT_ZOOM
 from iso_projection import (
     HALF_HEIGHT, HALF_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH, TILE_HEIGHT,
@@ -357,6 +358,56 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual(lg.next_template_preset("boss")[0], "foundry")
 
 
+class RenderQueueTests(unittest.TestCase):
+    def test_sort_key_uses_depth_layer_and_stable_sequence(self):
+        items = [
+            RenderItem(2, WALL_LAYER, "wall", None, (0, 0), 0),
+            RenderItem(1, ACTOR_LAYER, "player", None, (0, 0), 2),
+            RenderItem(1, ACTOR_LAYER, "enemy", None, (0, 0), 1),
+            RenderItem(1, PROP_LAYER, "prop", None, (0, 0), 3),
+            RenderItem(0, WALL_LAYER, "wall", None, (0, 0), 4),
+        ]
+        ordered = sorted(items, key=lambda item: item.sort_key())
+        self.assertEqual([item.sequence for item in ordered], [4, 1, 2, 3, 0])
+
+    def test_wall_and_actors_use_one_depth_order(self):
+        game = lg.Game(42, wave=3)
+        game.player.x, game.player.y = 40, 60  # depth 100
+        enemy = lg.Enemy(40, 50, 1)  # depth 90
+        game.enemies = [enemy]
+        render_map = lg.RenderMap(game.generator)
+        render_map.walls = [(0, 0, 95)]
+        render_map.blocks = []
+        items = lg.build_render_queue(render_map, game, Camera(), debug=False)
+        self.assertEqual([item.kind for item in items],
+                         ["enemy", "wall", "player"])
+
+    def test_game_queue_combines_objects_and_foot_anchors(self):
+        game = lg.Game(42, wave=3)
+        render_map = lg.RenderMap(game.generator)
+        cam = Camera()
+        items = lg.build_render_queue(render_map, game, cam, debug=True)
+        keys = [item.sort_key() for item in items]
+        self.assertEqual(keys, sorted(keys))
+        self.assertTrue({"wall", "prop", "player", "enemy"} <=
+                        {item.kind for item in items})
+
+        player_item = next(item for item in items if item.kind == "player")
+        sx, sy = cam.world_to_screen(game.player.x, game.player.y)
+        self.assertEqual(player_item.foot_anchor,
+                         (sx, sy + cam.zoomed_half_height))
+
+        wall_item = next(item for item in items if item.kind == "wall")
+        wx, wy = wall_item.data
+        expected = (wx * cam.zoom - cam.x + SCREEN_WIDTH * 0.5,
+                    wy * cam.zoom - cam.y + SCREEN_HEIGHT * 0.5 +
+                    cam.zoomed_half_height)
+        self.assertEqual(wall_item.foot_anchor, expected)
+
+        without_debug = lg.build_render_queue(render_map, game, cam, debug=False)
+        self.assertNotIn("prop", {item.kind for item in without_debug})
+
+
 class ProjectionTests(unittest.TestCase):
     """Regression tests for Phase 1A: projection must stay identical."""
 
@@ -571,17 +622,8 @@ class RenderSmokeTest(unittest.TestCase):
                 sy = wy * cam.zoom - cam.y + SCREEN_HEIGHT * 0.5
                 lg.draw_floor(sx, sy, render_map.floor_color(cell, room, False),
                               is_door, 0, cam)
-            for (wx, wy, depth) in render_map.walls[:10]:
-                lg.draw_wall(wx * cam.zoom - cam.x + SCREEN_WIDTH * 0.5,
-                             wy * cam.zoom - cam.y + SCREEN_HEIGHT * 0.5, cam)
-            for (wx, wy, depth, kind) in render_map.blocks[:5]:
-                lg.draw_block(wx * cam.zoom - cam.x + SCREEN_WIDTH * 0.5,
-                              wy * cam.zoom - cam.y + SCREEN_HEIGHT * 0.5, cam,
-                              lg.DEBUG_BLOCK_COLORS[kind],
-                              lg.DEBUG_BLOCK_HEIGHT[kind])
-            lg.draw_player(game.player, cam)
-            for enemy in game.enemies[:2]:
-                lg.draw_enemy(enemy, cam)
+            for item in lg.build_render_queue(render_map, game, cam, debug=True):
+                lg.draw_render_item(item, cam)
             for proj in game.projectiles[:2]:
                 lg.draw_projectile(proj, cam)
             for effect in game.effects[:2]:

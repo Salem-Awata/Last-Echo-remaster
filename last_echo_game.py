@@ -35,6 +35,7 @@ import sys
 import pygame
 
 from camera import Camera
+from collision import can_stand, cell_half_size, slide_move
 from visual_background import SpaceBackground
 from sprite_colors import room_palette
 from asset_visuals import (
@@ -225,11 +226,7 @@ class Game:
     # -------------------------------------------------------------- updating
 
     def walkable_at(self, x, y, radius=PLAYER_RADIUS):
-        for dc in (-radius, radius):
-            for dr in (-radius, radius):
-                if not self.grid.is_walkable(round(x + dc), round(y + dr)):
-                    return False
-        return True
+        return can_stand(self.grid, x, y, radius)
 
     def update(self, dt, move, shoot, aim):
         if self.state != "playing":
@@ -246,12 +243,9 @@ class Game:
         mc, mr = move
         # Movement is already normalized in screen space by the input handler.
         speed = player.speed * (1.5 if getattr(player, "visual_running", False) else 1.0)
-        nx = player.x + mc * speed * dt
-        if self.walkable_at(nx, player.y):
-            player.x = nx
-        ny = player.y + mr * speed * dt
-        if self.walkable_at(player.x, ny):
-            player.y = ny
+        player.x, player.y = slide_move(
+            self.grid, player.x, player.y, mc * speed * dt, mr * speed * dt,
+            player.radius)
 
         player.visual_motion = (player.x - old_x, player.y - old_y)
 
@@ -306,10 +300,8 @@ class Game:
             step = min(distance, enemy.speed * dt)
             dx, dy = dx / distance * step, dy / distance * step
             old_x, old_y = enemy.x, enemy.y
-            if self.walkable_at(enemy.x + dx, enemy.y, 0.18):
-                enemy.x += dx
-            if self.walkable_at(enemy.x, enemy.y + dy, 0.18):
-                enemy.y += dy
+            enemy.x, enemy.y = slide_move(
+                self.grid, enemy.x, enemy.y, dx, dy, enemy.radius)
             enemy.visual_direction = (enemy.x - old_x, enemy.y - old_y)
             if math.hypot(*enemy.visual_direction) < 0.00001:
                 enemy.repath_timer = min(enemy.repath_timer, 0.15)
@@ -800,6 +792,24 @@ class RenderMap:
         return (26, 50, 68)
 
 
+def draw_hitboxes(render_map, cam):
+    """F1 shows the same boxes used by movement, projected onto the floor."""
+    grid = render_map.generator.grid
+    for wx, wy, _depth in render_map.walls + [b[:3] for b in render_map.blocks]:
+        x = round((wx / HALF_WIDTH + wy / HALF_HEIGHT) / 2)
+        y = round((wy / HALF_HEIGHT - wx / HALF_WIDTH) / 2)
+        half = cell_half_size(grid, x, y)
+        sx, sy = projected_world(wx, wy, cam)
+        if not half or not on_screen(sx, sy, margin=120):
+            continue
+        points = []
+        for dx, dy in ((-half, -half), (half, -half),
+                       (half, half), (-half, half)):
+            px, py = render_world_to_screen(x + dx, y + dy, cam)
+            points.append((px, py + round(cam.zoomed_half_height)))
+        pygame.draw.polygon(screen, (80, 255, 160), points, 2)
+
+
 def draw_hud(game, render_map=None, cam=None):
     pygame.draw.rect(screen, (13, 30, 46), (22, 20, 300, 156), border_radius=8)
     pygame.draw.rect(screen, (39, 75, 94), (22, 20, 300, 156), 1, border_radius=8)
@@ -1077,6 +1087,9 @@ async def main():
             draw_projectile(proj, view)
         for effect in game.effects:
             draw_effect(effect, view)
+
+        if debug:
+            draw_hitboxes(render_map, view)
 
         draw_hud(game, render_map, view)
         if camera_debug:

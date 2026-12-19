@@ -1,0 +1,25 @@
+# LAST ECHO worklog
+
+## Starting point
+
+Branch vibe/big-overhaul was created from vibe/visual-overhaul. The previous
+uncommitted visual and map changes were preserved in commit 05268a6. Main was
+left untouched.
+
+## Phase 1 — collision investigation
+
+On seed 12345, wave 5, floor cells were walkable and void cells were not.
+Cover at (6,47), a pillar at (4,48), a barrel at (5,53) and a crate at
+(13,53) all reported is_walkable=True and is_traversable=False.
+The movement check only called is_walkable, so it ignored obstacle flags.
+The renderer projects the same grid coordinates for props and floors.
+The prop sprite is anchored at the projected cell foot, with a visual height
+offset; it is not a different logical cell. Wall cells outside the floor
+are not walkable. Navigation also used is_walkable and ignored flags.
+
+Movement now checks a circle against nearby boxes. Props use the half sizes
+in constants.py; walls fill their cells. Player and enemies slide one axis
+at a time. A* now considers blocked cells. F1 draws the collision outlines.
+Tests: 21 passed, including obstacle checks across 20 seeds. Offscreen
+startup captured in docs/progress/phase1.png. Projectile collision and
+destructible behavior remain unverified and unchanged.

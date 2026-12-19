@@ -315,7 +315,7 @@ def astar_path(grid, start, goal):
     Used for enemy navigation; explores far fewer cells than BFS when the
     goal is far away. Returns list of cells or None.
     """
-    if not grid.is_walkable(*start) or not grid.is_walkable(*goal):
+    if not grid.is_traversable(*start) or not grid.is_traversable(*goal):
         return None
 
     def heuristic(cell):
@@ -337,7 +337,7 @@ def astar_path(grid, start, goal):
         x, y = current
         for dx, dy in DIRECTIONS.values():
             neighbor = (x + dx, y + dy)
-            if not grid.is_walkable(*neighbor):
+            if not grid.is_traversable(*neighbor):
                 continue
             tentative = g + 1
             if tentative < g_score.get(neighbor, math.inf):

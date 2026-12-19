@@ -10,3 +10,13 @@ PX_PER_TILE = 48
 # Extra tiles added to the "2 * radius" lane rule during map validation.
 # A lane must fit 2*radius + margin for an enemy class to pass through it.
 CLEARANCE_MARGIN = 0.2
+
+# Half sizes in grid tiles. Wall cells fill the whole tile.
+PROP_HALF_SIZE = {
+    "wall": 0.5,
+    "pillar": 0.30,
+    "cover": 0.40,
+    "destructible_crate": 0.35,
+    "destructible_barrel": 0.35,
+    "rock": 0.20,
+}

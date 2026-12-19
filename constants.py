@@ -62,3 +62,6 @@ def architect_phase(health, max_health):
     if max_health <= 0:
         return 3
     return min(3, 1 + int((1 - max(0, health) / max_health) * 3))
+
+# A complete run ends on this wave.
+FINAL_WAVE = 15

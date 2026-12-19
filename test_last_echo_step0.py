@@ -22,7 +22,7 @@ class StepZeroTests(unittest.TestCase):
                 self.assertGreaterEqual(distance, 8)
 
     def test_counts_and_connectivity(self):
-        for wave in (1, 2, 5, 10, 20, 40):
+        for wave in (1, 2, 5, 10, 14, 15):
             for seed in (0, 7, 42):
                 with self.subTest(wave=wave, seed=seed):
                     generated = MapGenerator(make_generator_config(wave)).generate(seed)

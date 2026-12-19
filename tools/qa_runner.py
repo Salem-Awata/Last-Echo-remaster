@@ -74,6 +74,9 @@ def check_progression(seed, frames):
             assert game.state == "playing"
             assert can_stand(game.grid, game.player.x, game.player.y, game.player.radius)
         if wave == 15:
+            game.enemies.clear()
+            game.check_wave(1 / 60)
+            assert game.state == "won" and game.wave == 15
             break
         # The test clears the wave directly. It does not simulate combat.
         game.enemies.clear()

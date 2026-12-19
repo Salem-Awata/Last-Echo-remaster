@@ -13,11 +13,11 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--seed", type=int, default=12345)
 parser.add_argument("--wave", type=int, default=5)
 parser.add_argument("--output", required=True)
-parser.add_argument("--scene", choices=("game", "shop", "title", "pause"), default="game")
+parser.add_argument("--scene", choices=("game", "shop", "title", "pause", "win"), default="game")
 args = parser.parse_args()
 sys.argv = ["last_echo_game.py", "--seed", str(args.seed)]
 if args.scene != "title":
-    sys.argv.extend(["--wave", str(args.wave)])
+    sys.argv.extend(["--wave", str(15 if args.scene == "win" else args.wave)])
 original_flip = pygame.display.flip
 frames = 0
 
@@ -46,6 +46,17 @@ if args.scene == "shop":
         return game
 
     last_echo_game.load_game_with_intro = load_shop
+
+if args.scene == "win":
+    original_load = last_echo_game.load_game_with_intro
+
+    async def load_win(*args, **kwargs):
+        game = await original_load(*args, **kwargs)
+        game.enemies.clear()
+        game.check_wave(1 / 60)
+        return game
+
+    last_echo_game.load_game_with_intro = load_win
 
 pygame.display.flip = capture_frame
 asyncio.run(last_echo_game.main())

@@ -1,5 +1,17 @@
 # LAST ECHO worklog
 
+## Current status — victory and restart
+
+Wave 15 now ends the run with a victory screen showing score and coins.
+Restart or R starts wave 1 again with the same seed. Main Menu is also available.
+Wave requests above 15 are capped. This pass only covered the victory flow.
+
+55 targeted tests passed. The headless progression check reached victory for
+25 seeds using forced clears. The offscreen victory screen was captured in
+docs/progress/victory.png. A full live playthrough remains unverified.
+
+
+
 ## Current status
 
 Added enemy spacing and flank goals, cached visual poses, Architect health

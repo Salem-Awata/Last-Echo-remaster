@@ -37,7 +37,7 @@ import pygame
 from constants import (
     DASH_DURATION, DASH_COOLDOWN, DASH_SPEED_MULTIPLIER, PLAYER_SPEED,
     ENEMY_BASE_SPEED, ENEMY_SPEED_PER_WAVE, ENEMY_MAX_SPEED, ENEMY_SPEED_SCALE,
-    ENEMY_COUNT_BASE, enemy_health_for_wave, architect_health_scale, architect_phase,
+    ENEMY_COUNT_BASE, enemy_health_for_wave, architect_health_scale, architect_phase, FINAL_WAVE,
 )
 from enemy_navigation import navigation_goal
 from camera import Camera
@@ -151,7 +151,7 @@ class Effect:
 
 
 def make_generator_config(wave=None, template_override=None):
-    wave = max(1, int(wave or 1))
+    wave = min(FINAL_WAVE, max(1, int(wave or 1)))
     config = GeneratorConfig(room_count=rooms_for_wave(wave), wave=wave)
     if wave == 1:
         # A compact start room still leaves space around the player.
@@ -191,7 +191,7 @@ class Game:
         self.wave = 0
         self.wave_break = 0.0
         self.state = "playing"
-        self.spawn_wave(max(1, wave or self.generator.config.wave or 1))
+        self.spawn_wave(min(FINAL_WAVE, max(1, wave or self.generator.config.wave or 1)))
 
     def adopt_generator(self, generator):
         """Use a prepared map for the next wave, preserving player progress."""
@@ -207,7 +207,11 @@ class Game:
     # ------------------------------------------------------------- spawning
 
     def spawn_wave(self, number):
-        self.wave = number
+        if number > FINAL_WAVE:
+            self.state = "won"
+            return
+        self.wave = max(1, number)
+        number = self.wave
         self.wave_break = 0.0
         self.next_wave_error = ""
         self.shop_completed = False
@@ -423,8 +427,14 @@ class Game:
         if self.enemies:
             return
         if self.wave_break <= 0:
-            self.wave_break = 3.0
             self.score += 250
+            if self.wave >= FINAL_WAVE:
+                self.wave_break = 0.0
+                self.state = "won"
+                self.next_wave_pending = False
+                self.next_wave_generator = None
+                return
+            self.wave_break = 3.0
             return
         if self.next_wave_pending and self.next_wave_generator is None:
             # Keep the intro screen up until the prepared map is ready.
@@ -1007,18 +1017,20 @@ def draw_hud(game, render_map=None, cam=None):
 
 def menu_buttons(kind):
     labels = {"title": ("PLAY", "QUIT"), "pause": ("RESUME", "MAIN MENU"),
-              "gameover": ("RETRY", "MAIN MENU")}[kind]
+              "gameover": ("RETRY", "MAIN MENU"), "win": ("RESTART", "MAIN MENU")}[kind]
     return [(pygame.Rect(510, 355 + i * 58, 260, 46), label)
             for i, label in enumerate(labels)]
 
 
 def draw_menu(kind, game):
     panel(screen, pygame.Rect(390, 205, 500, 320))
-    title = {"title": "LAST ECHO", "pause": "PAUSED", "gameover": "GAME OVER"}[kind]
+    title = {"title": "LAST ECHO", "pause": "PAUSED", "gameover": "GAME OVER",
+             "win": "VICTORY"}[kind]
     image = text_image(big_font, title, TEXT)
     screen.blit(image, image.get_rect(center=(640, 245)))
     detail = {"title": "Survive. Replay. Prevail.", "pause": f"SEED {game.seed}",
-              "gameover": f"WAVE {game.wave}   SCORE {game.score}   SEED {game.seed}"}[kind]
+              "gameover": f"WAVE {game.wave}   SCORE {game.score}   SEED {game.seed}",
+              "win": f"WAVE {game.wave} COMPLETE   SCORE {game.score}   COINS {game.rewards.coins}"}[kind]
     image = text_image(small_font, detail, CYAN)
     screen.blit(image, image.get_rect(center=(640, 298)))
     for rect, label in menu_buttons(kind):
@@ -1111,6 +1123,9 @@ async def main():
                             running = False
                         elif label == "MAIN MENU":
                             menu = "title"
+                        elif label == "RESTART":
+                            pending_load = (seed, 1, None)
+                            menu = None
                         elif label == "RETRY":
                             pending_load = (seed, wave, template_override)
                             menu = None
@@ -1125,11 +1140,13 @@ async def main():
                         pending_load = (random.randrange(0, 2**31), None, None)
                     elif menu == "gameover":
                         pending_load = (seed, wave, template_override)
+                    elif menu == "win":
+                        pending_load = (seed, 1, None)
                     menu = None
                 elif event.key == pygame.K_ESCAPE and menu == "pause":
                     menu = None
-                elif event.key == pygame.K_r and menu == "gameover":
-                    pending_load = (seed, wave, template_override)
+                elif event.key == pygame.K_r and menu in ("gameover", "win"):
+                    pending_load = (seed, 1, None) if menu == "win" else (seed, wave, template_override)
                     menu = None
             elif game.state == "shop" and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 for i, card in enumerate(shop_buttons()):
@@ -1215,8 +1232,10 @@ async def main():
             game.update(dt, (mc, mr), False, aim, dash_requested)
             if game.state == "gameover":
                 menu = "gameover"
+            elif game.state == "won":
+                menu = "win"
 
-        if (game.state == "playing" and game.wave_break > 0
+        if (game.state == "playing" and game.wave < FINAL_WAVE and game.wave_break > 0
                 and not game.next_wave_pending and not game.next_wave_error
                 and generation_job is None):
             next_wave = game.wave + 1

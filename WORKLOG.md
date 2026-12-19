@@ -34,3 +34,11 @@ and an open appearance during the clear banner. Door traversal is not locked,
 since enemies currently spawn across rooms during active waves.
 21 tests passed. Offscreen startup and phase2.png were checked. Full visual
 checks around doors and at maximum zoom remain for manual playtesting.
+
+## Phase 3 — movement portion
+
+Added a timed dash, cooldown, short movement trail, contact-damage protection
+while dashing, and a HUD cooldown bar. Space and right mouse request a dash.
+Movement uses short collision steps to avoid jumping through obstacles.
+22 tests passed and the startup frame was captured. The requested weapon
+changes were not implemented. Dash appearance still needs a hands-on check.

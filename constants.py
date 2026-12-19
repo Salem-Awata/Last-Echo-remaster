@@ -20,3 +20,8 @@ PROP_HALF_SIZE = {
     "destructible_barrel": 0.35,
     "rock": 0.20,
 }
+
+# Movement timings in seconds and speed in player-speed multiples.
+DASH_DURATION = 0.15
+DASH_COOLDOWN = 1.0
+DASH_SPEED_MULTIPLIER = 3.0

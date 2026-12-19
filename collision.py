@@ -34,8 +34,12 @@ def can_stand(grid, x, y, radius):
 
 def slide_move(grid, x, y, dx, dy, radius):
     """Move each axis separately so a blocked axis can slide along a wall."""
-    if can_stand(grid, x + dx, y, radius):
-        x += dx
-    if can_stand(grid, x, y + dy, radius):
-        y += dy
+    # Small steps prevent a fast dash from jumping across a thin obstacle.
+    steps = max(1, math.ceil(max(abs(dx), abs(dy)) / 0.1))
+    dx, dy = dx / steps, dy / steps
+    for _ in range(steps):
+        if can_stand(grid, x + dx, y, radius):
+            x += dx
+        if can_stand(grid, x, y + dy, radius):
+            y += dy
     return x, y

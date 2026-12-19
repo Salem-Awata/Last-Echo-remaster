@@ -34,6 +34,7 @@ import sys
 
 import pygame
 
+from constants import DASH_DURATION, DASH_COOLDOWN, DASH_SPEED_MULTIPLIER
 from camera import Camera
 from collision import can_stand, cell_half_size, slide_move
 from gate_visuals import draw_gate
@@ -107,6 +108,10 @@ class Player:
         self.shoot_timer = 0.0
         self.damage = 12
         self.aim_x, self.aim_y = 1.0, 0.0
+        self.dash_time = 0.0
+        self.dash_cooldown = 0.0
+        self.dash_direction = (0.0, 0.0)
+        self.dash_trail = []
 
 
 class Enemy:
@@ -229,24 +234,50 @@ class Game:
     def walkable_at(self, x, y, radius=PLAYER_RADIUS):
         return can_stand(self.grid, x, y, radius)
 
-    def update(self, dt, move, shoot, aim):
+    def update(self, dt, move, shoot, aim, dash=False):
         if self.state != "playing":
             return
-        self.update_player(dt, move, shoot, aim)
+        self.update_player(dt, move, shoot, aim, dash)
         self.update_enemies(dt)
         self.update_projectiles(dt)
         self.update_effects(dt)
         self.check_wave(dt)
 
-    def update_player(self, dt, move, shoot, aim):
+    def update_player(self, dt, move, shoot, aim, dash=False):
         player = self.player
         old_x, old_y = player.x, player.y
         mc, mr = move
-        # Movement is already normalized in screen space by the input handler.
+        # Screen-space directions have equal speed on the isometric view.
+        player.dash_cooldown = max(0.0, player.dash_cooldown - dt)
+        player.dash_trail = [(x, y, life - dt) for x, y, life in player.dash_trail
+                             if life > dt]
+        if dash and player.dash_cooldown <= 0:
+            dc, dr = mc, mr
+            if math.hypot(dc, dr) < 0.001:
+                dc, dr = aim[0] - player.x, aim[1] - player.y
+                if math.hypot(dc, dr) < 0.001:
+                    dc, dr = player.aim_x, player.aim_y
+            sx, sy = dc - dr, (dc + dr) * 0.5
+            length = math.hypot(sx, sy)
+            if length:
+                sx, sy = sx / length, sy / length
+                player.dash_direction = ((sx + 2 * sy) / 2, (2 * sy - sx) / 2)
+                player.dash_time = DASH_DURATION
+                player.dash_cooldown = DASH_COOLDOWN
+
         speed = player.speed * (1.5 if getattr(player, "visual_running", False) else 1.0)
-        player.x, player.y = slide_move(
-            self.grid, player.x, player.y, mc * speed * dt, mr * speed * dt,
-            player.radius)
+        if player.dash_time > 0:
+            dash_dt = min(dt, player.dash_time)
+            dc, dr = player.dash_direction
+            player.dash_trail.append((player.x, player.y, 0.15))
+            player.x, player.y = slide_move(
+                self.grid, player.x, player.y, dc * player.speed * DASH_SPEED_MULTIPLIER * dash_dt,
+                dr * player.speed * DASH_SPEED_MULTIPLIER * dash_dt, player.radius)
+            player.dash_time = max(0.0, player.dash_time - dt)
+        else:
+            player.x, player.y = slide_move(
+                self.grid, player.x, player.y, mc * speed * dt, mr * speed * dt,
+                player.radius)
 
         player.visual_motion = (player.x - old_x, player.y - old_y)
 
@@ -270,6 +301,8 @@ class Game:
             if dist < 0.55:
                 if enemy.attack_timer <= 0:
                     enemy.attack_timer = 1.0
+                    if player.dash_time > 0:
+                        continue
                     player.health -= enemy.damage
                     self.effects.append(Effect(player.x, player.y, (255, 80, 80), 0.35, 0.3))
                     if player.health <= 0:
@@ -547,6 +580,10 @@ def draw_block(sx, sy, cam, color, height_factor=1.0):
 def draw_player(player, cam):
     s = cam.zoom
     x, y = actor_foot_anchor(player, cam)
+    for tx, ty, life in player.dash_trail:
+        px, py = render_world_to_screen(tx, ty, cam)
+        radius = max(1, round(7 * s * life / 0.15))
+        pygame.draw.circle(screen, (65, 140, 160), (px, py + round(cam.zoomed_half_height)), radius, 2)
     draw_player_glow(screen, x, y, s)
     if not draw_mage(screen, player, x, y, s) and not draw_knight(screen, player, x, y, s):
         pygame.draw.circle(screen, cyan, (x, y), max(3, round(7 * s)))
@@ -838,10 +875,11 @@ def draw_hud(game, render_map=None, cam=None):
     info = small_font.render(f"WAVE {game.wave}   SCORE {game.score}   "
                              f"ENEMIES {len(game.enemies)}", True, cyan)
     screen.blit(info, (36, 60))
-    seed_text = small_font.render(f"SEED {game.generator.seed}", True, (150, 180, 195))
-    screen.blit(seed_text, (36, 84))
-    wave_text = small_font.render("SURVIVE. REPLAY. PREVAIL.", True, (150, 180, 195))
-    screen.blit(wave_text, (36, 108))
+    ready = 1 - min(1.0, game.player.dash_cooldown / DASH_COOLDOWN)
+    pygame.draw.rect(screen, (30, 50, 64), (36, 110, 268, 7))
+    pygame.draw.rect(screen, (71, 221, 242), (36, 110, round(268 * ready), 7))
+    dash_label = small_font.render("DASH  SPACE / RMB", True, (150, 180, 195))
+    screen.blit(dash_label, (36, 88))
 
     if game.generator.config.template_override:
         dev_text = small_font.render(
@@ -978,6 +1016,7 @@ async def main():
     smoothed_dt = 1 / 60
     camera_debug = False
     while running:
+        dash_requested = False
         raw_dt = clock.tick(60) / 1000
         smoothed_dt = smoothed_dt * 0.8 + raw_dt * 0.2
         dt = min(0.05, smoothed_dt)
@@ -990,8 +1029,12 @@ async def main():
                     cam.set_zoom(round(cam.zoom * 2) / 2 + 0.5)
                 elif event.y < 0 and cam.zoom > 0.5:
                     cam.set_zoom(max(0.5, round(cam.zoom * 2) / 2 - 0.5))
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 3:
+                dash_requested = True
             elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
+                if event.key == pygame.K_SPACE:
+                    dash_requested = True
+                elif event.key == pygame.K_ESCAPE:
                     running = False
                 elif event.key == pygame.K_F1:
                     debug = not debug
@@ -1044,7 +1087,7 @@ async def main():
         aim = cam.screen_to_map(mouse_x, mouse_y)
         game.player.visual_running = keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]
 
-        game.update(dt, (mc, mr), False, aim)
+        game.update(dt, (mc, mr), False, aim, dash_requested)
 
         if (game.state == "playing" and game.wave_break > 0
                 and not game.next_wave_pending and not game.next_wave_error

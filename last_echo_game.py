@@ -37,6 +37,7 @@ import pygame
 from constants import (
     DASH_DURATION, DASH_COOLDOWN, DASH_SPEED_MULTIPLIER, PLAYER_SPEED,
     ENEMY_BASE_SPEED, ENEMY_SPEED_PER_WAVE, ENEMY_MAX_SPEED, ENEMY_SPEED_SCALE,
+    architect_health_scale, architect_phase,
 )
 from enemy_navigation import navigation_goal
 from camera import Camera
@@ -217,6 +218,9 @@ class Game:
                 enemy = Enemy(pos[0], pos[1], number)
                 enemy.kind = enemy_kind(number, index)
                 enemy.speed *= ENEMY_SPEED_SCALE[enemy.kind]
+                if enemy.kind == "architect":
+                    enemy.max_health = round(enemy.max_health * architect_health_scale(number))
+                    enemy.health = enemy.max_health
                 self.enemies.append(enemy)
 
     def find_spawn_point(self):
@@ -980,6 +984,16 @@ def draw_hud(game, render_map=None, cam=None):
     if render_map is not None:
         name = text_image(small_font, BIOMES[render_map.biome]["name"].upper(), CYAN)
         screen.blit(name, name.get_rect(center=(640, 68)))
+
+    boss = next((e for e in game.enemies if e.kind == "architect"), None)
+    if boss is not None:
+        panel(screen, pygame.Rect(430, SCREEN_HEIGHT - 84, 420, 62))
+        phase = architect_phase(boss.health, boss.max_health)
+        label = text_image(small_font, f"ARCHITECT  |  PHASE {phase}", TEXT)
+        screen.blit(label, label.get_rect(center=(640, SCREEN_HEIGHT - 65)))
+        pygame.draw.rect(screen, (37, 48, 62), (450, SCREEN_HEIGHT - 48, 380, 10))
+        width = round(380 * max(0, boss.health / boss.max_health))
+        pygame.draw.rect(screen, (190, 60, 60), (450, SCREEN_HEIGHT - 48, width, 10))
 
     hint = "WASD MOVE   SPACE / RMB DASH   M MAP   F1 HITBOXES   ESC PAUSE"
     if game.wave <= 1:

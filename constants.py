@@ -39,3 +39,16 @@ ENEMY_SPEED_SCALE = {
     "stalker": 1.0, "brute": 0.72, "ranger": 0.92,
     "phantom": 1.05, "ravager": 1.0, "architect": 0.75,
 }
+
+
+ARCHITECT_HEALTH_SCALE = {5: 2.0, 10: 2.5, 15: 3.2}
+
+
+def architect_health_scale(wave):
+    return ARCHITECT_HEALTH_SCALE.get(wave, 3.2)
+
+
+def architect_phase(health, max_health):
+    if max_health <= 0:
+        return 3
+    return min(3, 1 + int((1 - max(0, health) / max_health) * 3))

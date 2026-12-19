@@ -127,3 +127,9 @@ directions. Departed enemies briefly fade and flatten in the render queue.
 Animation clocks are visual-only and reset with each map. Tests cover pose
 selection, cache reuse and expiry. The contact pose follows the existing event;
 a warning before an attack is still missing.
+
+# Current continuation — Architect presentation
+
+Architects now have a larger health pool and a three-band health display.
+The phase number follows remaining health. Different attack patterns are
+not implemented. Boss appearance and wave placement were already present.

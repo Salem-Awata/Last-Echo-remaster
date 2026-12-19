@@ -76,3 +76,11 @@ Added title, pause and game-over menu panels with keyboard and mouse controls.
 The shop uses shared panel and button helpers. The seed appears in pause and
 game-over details. Weapon slots and damage feedback are still outstanding.
 26 targeted tests passed. The offscreen HUD frame is in phase7.png.
+
+## Web build check
+
+Fixed the old main.py entry point and preserved the old prototype in legacy/.
+A direct pack included .venv, so the build was stopped. The staging script
+builds from a selected runtime file list. The staged Pygbag build completed.
+Desktop entry point ran for 150 offscreen frames. Browser execution remains
+unverified.

@@ -51,3 +51,11 @@ gradually, with an Architect appearance on every fifth wave. The existing
 movement and contact behavior remain shared. Specialized attacks, phase
 behavior and full animation states are still outstanding.
 23 tests passed. Offscreen startup captured in phase4.png.
+
+## Phase 5 — biomes
+
+One palette now applies to the whole map, including floor, walls and props.
+Waves 1–5 use Steel Archive, 6–10 Ash Citadel, and 11 onward Violet Vault.
+The biome name appears near the wave label. The existing room-count and boss
+template rules remain in place. 24 tests passed and phase5.png shows wave 10.
+The transition banner is not yet a separate timed scene.

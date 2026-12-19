@@ -40,7 +40,7 @@ from collision import can_stand, cell_half_size, slide_move
 from gate_visuals import draw_gate
 from enemy_visuals import enemy_kind, draw_enemy_sprite
 from visual_background import SpaceBackground
-from sprite_colors import room_palette
+from sprite_colors import BIOMES, biome_for_wave
 from asset_visuals import (
     draw_terrain, draw_wall_tile, draw_moon_prop, floor_mark,
     draw_player_glow, draw_hood,
@@ -63,15 +63,6 @@ PLAYER_RADIUS = 0.18
 PROJECTILE_SPEED = 14.0
 PROJECTILE_LIFE = 1.2
 
-ROOM_TYPE_COLORS = {
-    "start": (56, 88, 44),
-    "boss": (92, 36, 36),
-    "treasure": (84, 68, 32),
-    "arena": (26, 50, 68),
-    "hub": (30, 58, 74),
-    "lab": (44, 42, 66),
-}
-CORRIDOR_COLOR = (52, 78, 100)
 DEBUG_CORRIDOR_COLOR = (40, 90, 140)
 DEBUG_ROOM_PALETTE = [
     (50, 90, 60), (70, 70, 100), (90, 70, 50), (50, 80, 90),
@@ -703,6 +694,7 @@ class RenderMap:
 
     def __init__(self, generator, visual_seed=0):
         self.generator = generator
+        self.biome = biome_for_wave(generator.config.wave)
         # This RNG is independent of generation and gameplay randomness.
         visual_rng = random.Random(visual_seed + 1001)
         self.floor_styles = {}
@@ -738,7 +730,7 @@ class RenderMap:
                         tile = visual_rng.choice((0, 5, 6))
                     self.floor_styles[(wx, wy)] = (tile, visual_rng.randint(-3, 3))
                     room = room_map.get((x, y))
-                    self.room_palettes[(wx, wy)] = room_palette(room)
+                    self.room_palettes[(wx, wy)] = self.biome
                     flag = grid.flag_at(x, y)
                     kind = flag.kind if flag is not None else None
                     door = (x, y) in generator.doors
@@ -752,13 +744,7 @@ class RenderMap:
                         for dx in (-1, 0, 1) for dy in (-1, 0, 1)
                         if (dx, dy) != (0, 0)):
                     self.walls.append((wx, wy, x + y))
-                    nearby = [room_map.get((x + dx, y + dy))
-                              for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
-                    palettes = [room_palette(room) for room in nearby]
-                    self.wall_palettes[(wx, wy)] = (
-                        "crimson" if "crimson" in palettes else
-                        "gold" if "gold" in palettes else "cold"
-                    )
+                    self.wall_palettes[(wx, wy)] = self.biome
         # Small marks occur mostly beside walls. Keep neighbouring marks apart.
         marked_cells = set()
         for y in range(grid.height):
@@ -844,10 +830,9 @@ class RenderMap:
             if cell == SPECIAL:
                 return (120, 110, 40)
         if cell == CORRIDOR:
-            return CORRIDOR_COLOR
-        if cell == ROOM and room is not None:
-            return ROOM_TYPE_COLORS.get(room.room_type, (26, 50, 68))
-        return (26, 50, 68)
+            return BIOMES[self.biome]["corridor"]
+        return BIOMES[self.biome]["floor"]
+
 
 
 def draw_hitboxes(render_map, cam):
@@ -894,6 +879,11 @@ def draw_hud(game, render_map=None, cam=None):
             f"DEV TEMPLATE {game.generator.config.template_override}  "
             "F9 RELOAD  T NEXT", True, gold)
         screen.blit(dev_text, (36, 132))
+
+    if render_map is not None:
+        biome_name = BIOMES[render_map.biome]["name"]
+        biome_label = small_font.render(biome_name.upper(), True, (150, 180, 195))
+        screen.blit(biome_label, biome_label.get_rect(midtop=(SCREEN_WIDTH // 2, 82)))
 
     wave_surf = big_font.render(f"WAVE {game.wave}", True, (213, 242, 248))
     banner_size = (wave_surf.get_width() + 28, wave_surf.get_height() + 10)

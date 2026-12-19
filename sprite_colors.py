@@ -8,7 +8,25 @@ PALETTES = {
     "cold": (205, 32, 0.85),
     "crimson": (350, 58, 0.90),
     "gold": (42, 52, 0.96),
+    "ash": (350, 48, 0.77),
+    "dusk": (270, 38, 0.92),
 }
+
+
+# One environment palette for the whole map.
+BIOMES = {
+    "cold": {"name": "Steel Archive", "floor": (26, 50, 68), "corridor": (42, 67, 87)},
+    "ash": {"name": "Ash Citadel", "floor": (59, 39, 49), "corridor": (72, 48, 57)},
+    "dusk": {"name": "Violet Vault", "floor": (48, 37, 76), "corridor": (61, 48, 92)},
+}
+
+
+def biome_for_wave(wave):
+    if wave <= 5:
+        return "cold"
+    if wave <= 10:
+        return "ash"
+    return "dusk"
 
 
 def room_palette(room):

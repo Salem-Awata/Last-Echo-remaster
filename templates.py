@@ -26,6 +26,8 @@ BOSS_WAVES = {10, 20}  # Architect waves; boss room uses the "boss" template.
 
 TEMPLATES = {
     "foundry": {
+        "min_room_width": 18,
+        "min_room_height": 10,
         "name": "Foundry Approach",
         "obstacles": [
             {"kind": "wall", "fx": 0.383721, "fy": 0.280488, "fw": 0.030233, "fh": 0.223577, "defining": True},
@@ -46,6 +48,8 @@ TEMPLATES = {
         ],
     },
     "reactor": {
+        "min_room_width": 18,
+        "min_room_height": 10,
         "name": "Reactor Ring",
         "obstacles": [
             {"kind": "wall", "fx": 0.267442, "fy": 0.280488, "fw": 0.025581, "fh": 0.121951, "defining": True},
@@ -65,6 +69,8 @@ TEMPLATES = {
         ],
     },
     "depot": {
+        "min_room_width": 18,
+        "min_room_height": 10,
         "name": "Depot Rows",
         "obstacles": [
             {"kind": "wall", "fx": 0.22093, "fy": 0.382114, "fw": 0.139535, "fh": 0.044715, "defining": True},
@@ -83,6 +89,8 @@ TEMPLATES = {
         ],
     },
     "killbox": {
+        "min_room_width": 18,
+        "min_room_height": 10,
         "name": "Kill Box",
         "obstacles": [
             {"kind": "wall", "fx": 0.348837, "fy": 0.280488, "fw": 0.025581, "fh": 0.142276, "defining": True},
@@ -103,6 +111,8 @@ TEMPLATES = {
         ],
     },
     "boss": {
+        "min_room_width": 18,
+        "min_room_height": 10,
         "name": "Architect's Gate",
         "obstacles": [
             {"kind": "cover", "fx": 0.290698, "fy": 0.300813, "fw": 0.104651, "fh": 0.03252, "defining": True},

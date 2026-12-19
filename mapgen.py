@@ -377,6 +377,16 @@ class MapGenerator:
           visual_rng  - template choice/stamping, seed + 1001
         So visual changes can never alter the logical layout.
         """
+        for _step in self.iter_generation(seed):
+            pass
+        return self
+
+    def iter_generation(self, seed):
+        """Yield between bounded generation steps for async callers.
+
+        The synchronous ``generate`` API exhausts this iterator. Async loading
+        can instead yield to the event loop after each step, without threads.
+        """
         self.seed = seed
         last_errors = []
         for attempt in range(self.config.max_generation_attempts):
@@ -384,8 +394,11 @@ class MapGenerator:
             rng = random.Random(attempt_seed)
             visual_rng = random.Random(attempt_seed + 1001)
             try:
-                self._generate_once(rng, visual_rng)
+                for step in self._generate_once(rng, visual_rng):
+                    yield step
+                yield "map-validator"
                 errors = MapValidator(self.grid, self.rooms, self.spawn).validate()
+                yield "map-validated"
                 if not errors:
                     return self
                 last_errors = errors
@@ -399,39 +412,53 @@ class MapGenerator:
     # ------------------------------------------------------------ generation
 
     def _generate_once(self, rng, visual_rng):
+        yield "start"
         self._resolve_personality(rng)
         cfg = self.config
         self.drop_log = []
         self.accepted_stamps = set()
         self.spawn_gates = set()
         self.grid = MapGrid(cfg.grid_width, cfg.grid_height)
-        self.rooms, self.graph = self.generate_network(rng)
+        self.rooms, self.graph = yield from self.iter_generate_network(rng)
+        yield "network"
         if cfg.grow_combat_rooms:
             self._grow_combat_rooms()
+        yield "room-growth"
         self._rasterize_rooms()
+        yield "rooms"
         self.corridors = self.route_corridors(rng)
+        yield "routes"
         self._rasterize_corridors()
         self._compute_doors()
+        yield "corridors"
         self.spawn = self.start_room.center
         if not self.grid.is_walkable(*self.spawn):
             raise GenerationError("spawn is not walkable")
         self._compute_spawn_gates()
+        yield "spawn-gates"
         self.stamped = []
         if cfg.stamp_templates:
-            self._stamp_templates(visual_rng)
+            yield from self._stamp_templates(visual_rng)
+        yield "stamped"
         # Gates are selected from the final walkable rim, like the legacy
         # compute_gates(): candidates that are not large-class reachable are
         # not presented as valid spawn gates.
         self.spawn_gates = self._valid_spawn_gates()
+        yield "valid-spawn-gates"
         # Final proof: all large-class standable cells must be one connected
         # region containing doors/mouths, required room centers, spawn and
         # the validated enemy spawn gates.
         required = self.required_large_cells()
+        yield "required-cells"
         errors = validate_clearance(self.grid, self.spawn)
+        yield "clearance"
         errors += self._spawn_gate_errors()
+        yield "spawn-gate-validation"
         errors += validate_large_region(self.grid, self.spawn, required)
+        yield "large-region"
         if errors:
             raise GenerationError(f"clearance/region validation failed: {errors[:2]}")
+        yield "validated"
 
     def _resolve_personality(self, rng):
         choice = self.base_config.personality
@@ -476,9 +503,40 @@ class MapGenerator:
             return None
         return (x, y)
 
-    def generate_network(self, rng):
-        """Grow the module network from one start room via connection points."""
+    def _native_room_size(self):
+        """Return the native template footprint, or None for plain maps."""
         cfg = self.config
+        if not cfg.stamp_templates or not cfg.grow_combat_rooms:
+            return None
+        key = cfg.template_override or template_for_wave(cfg.wave, "boss")
+        if key not in TEMPLATES:
+            raise GenerationError(f"unknown template override: {key}")
+        template = TEMPLATES[key]
+        return template["min_room_width"], template["min_room_height"]
+
+    def generate_network(self, rng):
+        """Synchronous compatibility wrapper for network generation."""
+        iterator = self.iter_generate_network(rng)
+        while True:
+            try:
+                next(iterator)
+            except StopIteration as stop:
+                return stop.value
+
+    def iter_generate_network(self, rng):
+        """Generate modules, yielding every 16 placement attempts."""
+        cfg = self.config
+        native_size = self._native_room_size()
+        width_min, width_max = cfg.room_width_min, cfg.room_width_max
+        height_min, height_max = cfg.room_height_min, cfg.room_height_max
+        if native_size:
+            # Room types are assigned after the network is built. Use the
+            # native footprint for every module so whichever module becomes
+            # the spawn/arena/boss room can satisfy the template minimum.
+            width_min = max(width_min, native_size[0])
+            width_max = max(width_max, width_min)
+            height_min = max(height_min, native_size[1])
+            height_max = max(height_max, height_min)
         if cfg.room_count > 0:
             target = min(cfg.room_count, MAX_ROOMS)
         else:
@@ -491,8 +549,8 @@ class MapGenerator:
         sealed = set()   # ids of optional modules with no connections
 
         # First module near a random corner: the spawn is never mid-map.
-        w = rng.randint(cfg.room_width_min, cfg.room_width_max)
-        h = rng.randint(cfg.room_height_min, cfg.room_height_max)
+        w = rng.randint(width_min, width_max)
+        h = rng.randint(height_min, height_max)
         corner = rng.choice(["NW", "NE", "SW", "SE"])
         margin = rng.randint(1, 3)
         if corner in ("NW", "SW"):
@@ -517,6 +575,8 @@ class MapGenerator:
         attempts = 0
         while len(rooms) < target and attempts < max_attempts:
             attempts += 1
+            if attempts % 16 == 0:
+                yield f"network-attempt-{attempts}"
             if cfg.chain:
                 if graph.degree(chain_end) >= 4:
                     break
@@ -537,10 +597,10 @@ class MapGenerator:
             gap = rng.randint(gap_lo, gap_hi)
 
             if attempts > target * 100:
-                w, h = cfg.room_width_min, cfg.room_height_min
+                w, h = width_min, height_min
             else:
-                w = rng.randint(cfg.room_width_min, cfg.room_width_max)
-                h = rng.randint(cfg.room_height_min, cfg.room_height_max)
+                w = rng.randint(width_min, width_max)
+                h = rng.randint(height_min, height_max)
 
             pos = self._candidate_position(rng, parent, side, gap, w, h)
             if pos is None or not self._fits(pos[0], pos[1], w, h, rooms):
@@ -822,28 +882,38 @@ class MapGenerator:
         return {cell for cell in required if self.grid.in_bounds(*cell)}
 
     def _grow_combat_rooms(self):
-        """Grow arena/boss rooms toward 18x10 so templates fit natively.
+        """Grow arena/boss rooms to the template's native minimum.
 
-        Runs AFTER the network graph is built but BEFORE rooms are
-        rasterized and corridors are routed, so corridors use the new edges.
-        Growth is deterministic (no randomness): +2 width / +1 height per
-        step while the room fits with padding and stays in bounds. The start
-        room is never grown, so the player spawn never moves.
+        Native sizing normally happens while the network is built. This pass
+        also covers custom configurations and verifies the guarantee before
+        corridors are routed. If a layout cannot provide the minimum, its
+        generation attempt is rejected instead of silently stamping a small
+        room. Plain maps keep the previous opportunistic growth behavior.
         """
         cfg = self.config
+        native_size = self._native_room_size()
         for room in self.rooms:
             if room.room_type not in ("arena", "boss"):
                 continue
             others = [r for r in self.rooms if r is not room]
-            for _ in range(8):
+            if native_size:
+                target_w = max(room.w, native_size[0])
+                target_h = max(room.h, native_size[1])
+                width_step = 1
+            else:
+                target_w = cfg.combat_room_width_max
+                target_h = cfg.combat_room_height_max
+                width_step = 2
+            growth_steps = target_w + target_h + 1 if native_size else 8
+            for _ in range(growth_steps):
                 grew = False
-                if room.w + 2 <= cfg.combat_room_width_max:
-                    new_w = room.w + 2
+                if room.w < target_w and room.w + width_step <= target_w:
+                    new_w = room.w + width_step
                     if (room.x + new_w <= cfg.grid_width - 1
                             and self._fits(room.x, room.y, new_w, room.h, others)):
                         room.w = new_w
                         grew = True
-                if room.h + 1 <= cfg.combat_room_height_max:
+                if room.h < target_h:
                     new_h = room.h + 1
                     if (room.y + new_h <= cfg.grid_height - 1
                             and self._fits(room.x, room.y, room.w, new_h, others)):
@@ -851,6 +921,9 @@ class MapGenerator:
                         grew = True
                 if not grew:
                     break
+            if native_size and (room.w < target_w or room.h < target_h):
+                raise GenerationError(
+                    f"cannot grow room {room.id} to {target_w}x{target_h}")
 
     def _keepout_cells(self, room, expanded=False):
         """Cells that must stay clear: room centre, spawn, doors/mouths.
@@ -875,7 +948,17 @@ class MapGenerator:
         return keep
 
     def _prune_non_defining(self, room, baseline, required, placed_records):
-        """Try to repair small validation errors without touching defining art.
+        """Synchronous compatibility wrapper for pruning repair."""
+        iterator = self.iter_prune_non_defining(
+            room, baseline, required, placed_records)
+        while True:
+            try:
+                next(iterator)
+            except StopIteration as stop:
+                return stop.value
+
+    def iter_prune_non_defining(self, room, baseline, required, placed_records):
+        """Try repairs, yielding after each bounded validation trial.
 
         Only non-defining obstacles are candidates. A removal is kept only
         when it reduces the numeric clearance/gate error score; otherwise it
@@ -890,6 +973,7 @@ class MapGenerator:
 
         errors = self._validate_for_stamp(baseline, required)
         score = score_now()
+        yield "prune-check"
         if score == 0 or score > 6:
             return list(placed_records), errors
         remaining = list(placed_records)
@@ -901,6 +985,7 @@ class MapGenerator:
             self.grid.clear_flags_in(item["cells"])
             trials += 1
             new_score = score_now()
+            yield f"prune-trial-{trials}"
             if new_score < score:
                 dropped = dict(item)
                 dropped["reason"] = "validation_pruned"
@@ -932,6 +1017,7 @@ class MapGenerator:
         if any(baseline.values()):
             logger.warning("seed %s: baseline map already has unreachable "
                            "cells before stamping", self.seed)
+        yield "stamp-baseline"
         for room in self.rooms:
             if room.room_type not in ("arena", "boss"):
                 continue
@@ -950,9 +1036,10 @@ class MapGenerator:
                 # landings are a fallback for validation, never a reason to
                 # accept a stamp that lost a defining obstacle.
                 for expanded in (False, True):
+                    keepout_mode = "expanded" if expanded else "exact"
+                    yield f"stamp-attempt-{room.id}-{orientation}-{keepout_mode}"
                     self.grid.clear_flags_in(room_cells)
                     keepouts = self._keepout_cells(room, expanded=expanded)
-                    keepout_mode = "expanded" if expanded else "exact"
                     drop_start = len(self.drop_log)
                     placed_records = []
                     placed = stamp_template(
@@ -973,7 +1060,7 @@ class MapGenerator:
                     errors = self._validate_for_stamp(baseline, required)
                     remaining = placed_records
                     if errors:
-                        remaining, errors = self._prune_non_defining(
+                        remaining, errors = yield from self.iter_prune_non_defining(
                             room, baseline, required, placed_records)
                     if errors:
                         # Every obstacle still present is a validation drop.
@@ -1015,6 +1102,8 @@ class MapGenerator:
                     "seed %s room %s: template %s failed validation in all "
                     "orientations; fell back to an EMPTY room",
                     self.seed, room.id, key)
+            yield f"stamp-room-{room.id}"
+        yield "stamp-done"
 
 
 # ---------------------------------------------------------------- validation

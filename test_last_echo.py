@@ -231,6 +231,46 @@ class TemplateTests(unittest.TestCase):
         self.assertEqual(flags_signature(first.grid), flags_signature(second.grid))
 
 
+    def test_native_room_minimum_and_iterable_generation(self):
+        for wave in (3, 7, 13, 17, 10):
+            gen = MapGenerator(GeneratorConfig(
+                room_count=rooms_for_wave(wave), wave=wave))
+            gen.generate(42)
+            for room in gen.rooms:
+                if room.room_type in ("arena", "boss"):
+                    self.assertGreaterEqual(room.w, 18)
+                    self.assertGreaterEqual(room.h, 10)
+
+        synchronous = MapGenerator(GeneratorConfig(
+            room_count=rooms_for_wave(17), wave=17))
+        synchronous.generate(42)
+        stepped = MapGenerator(GeneratorConfig(
+            room_count=rooms_for_wave(17), wave=17))
+        list(stepped.iter_generation(42))
+        self.assertEqual(synchronous.grid.cells, stepped.grid.cells)
+        self.assertEqual(flags_signature(synchronous.grid),
+                         flags_signature(stepped.grid))
+
+    def test_next_wave_adoption_preserves_progress(self):
+        game = lg.Game(42, wave=1)
+        prepared = MapGenerator(GeneratorConfig(
+            room_count=rooms_for_wave(2), wave=2))
+        prepared.generate(lg.next_wave_seed(42, 2))
+        game.player.health = 73
+        game.score = 500
+        game.enemies = []
+        game.wave_break = 0.01
+        game.next_wave_pending = True
+        game.next_wave_generator = prepared
+        game.check_wave(0.1)
+        self.assertEqual(game.wave, 2)
+        self.assertEqual(game.player.health, 73)
+        self.assertEqual(game.score, 500)
+        self.assertIs(game.grid, prepared.grid)
+        self.assertEqual((game.player.x, game.player.y), prepared.spawn)
+        self.assertTrue(game.enemies)
+
+
     def test_large_region_is_one_and_contains_required_cells(self):
         for wave in (1, 3, 7, 10, 13, 17):
             for seed in range(3):
@@ -275,7 +315,10 @@ class TemplateTests(unittest.TestCase):
                                      f"accepted gutted template: {item}")
 
     def test_drop_log_contains_specific_reasons(self):
-        gen = MapGenerator(GeneratorConfig(room_count=rooms_for_wave(7), wave=7))
+        # Exercise the legacy small-room path deliberately: native sizing
+        # now prevents these validation failures in normal wave-7 maps.
+        gen = MapGenerator(GeneratorConfig(
+            room_count=rooms_for_wave(7), wave=7, grow_combat_rooms=False))
         gen.generate(0)
         self.assertTrue(gen.drop_log)
         self.assertTrue(all(item["reason"] for item in gen.drop_log))

@@ -21,7 +21,7 @@ Pass a seed directly to the game module for a repeatable map:
 ## Controls
 
 - WASD moves. Shift runs.
-- Mouse aims. Left click activates the player action.
+- Mouse aims. Left click swings the sword.
 - Space or right click dashes.
 - M toggles the map. The mouse wheel changes zoom.
 - Escape pauses. F1 toggles the obstacle overlay.

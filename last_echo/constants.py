@@ -32,6 +32,14 @@ SHOP_PRICES = {"health": 25, "heal": 15, "speed": 30, "dash": 25}
 
 # Movement speeds are measured in grid tiles per second.
 PLAYER_SPEED = 4.0
+
+# Sword combat. A swing plays for SWING_DURATION, then cools down for
+# SWING_COOLDOWN. MELEE_REACH is in tiles; MELEE_ARC is the half-angle of
+# the swing in radians (~60 degrees).
+SWING_COOLDOWN = 0.45
+SWING_DURATION = 0.25
+MELEE_REACH = 0.95
+MELEE_ARC = 1.05
 ENEMY_BASE_SPEED = 1.5
 ENEMY_SPEED_PER_WAVE = 0.08
 ENEMY_MAX_SPEED = 3.0

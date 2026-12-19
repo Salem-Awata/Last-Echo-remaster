@@ -10,7 +10,7 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 from collision import can_stand
-from last_echo_game import Game, make_generator_config
+from last_echo_game import Game, make_generator_config, next_wave_seed
 from mapgen import MapGenerator, MapValidator, rooms_for_wave
 
 logging.basicConfig(filename="qa_log.txt", level=logging.WARNING,
@@ -61,11 +61,49 @@ def run_case(generator, seed, wave, mode, frames):
     return timings
 
 
+def check_progression(seed, frames):
+    """Exercise real map adoption and shops with a forced clear for each wave."""
+    game = Game(seed)
+    for wave in range(1, 16):
+        assert game.wave == wave
+        assert len(game.rooms) == rooms_for_wave(wave)
+        assert any(e.kind == "architect" for e in game.enemies) == (wave % 5 == 0)
+        for _ in range(frames):
+            game.update(1 / 60, (0.25, -0.25), False,
+                        (game.player.x + 1, game.player.y))
+            assert game.state == "playing"
+            assert can_stand(game.grid, game.player.x, game.player.y, game.player.radius)
+        if wave == 15:
+            break
+        # The test clears the wave directly. It does not simulate combat.
+        game.enemies.clear()
+        game.check_wave(1 / 60)
+        game.check_wave(4)
+        assert game.state == "shop"
+        next_wave = wave + 1
+        game.next_wave_generator = MapGenerator(make_generator_config(next_wave)).generate(
+            next_wave_seed(seed, next_wave))
+        game.leave_shop()
+        game.check_wave(0.1)
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--seeds", type=int, default=25)
     parser.add_argument("--frames", type=int, default=12)
+    parser.add_argument("--progression", action="store_true")
     args = parser.parse_args()
+    if args.progression:
+        for seed in range(args.seeds):
+            try:
+                check_progression(seed, args.frames)
+            except Exception:
+                logging.exception("Progression seed=%s", seed)
+                raise
+        print(f"Progression passed for {args.seeds} seeds, waves 1–15.")
+        print("Wave clears were forced for transition testing.")
+        return
     times = []
     failures = 0
     cases = 0

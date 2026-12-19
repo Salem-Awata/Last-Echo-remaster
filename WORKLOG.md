@@ -10,7 +10,9 @@ unfinished. The phase display currently reflects health only.
 
 52 targeted tests passed. The headless movement/shop QA ran 1,125 cases across
 25 seeds and waves 1–15 with zero failures. Each case used 120 fixed steps and
-a forced shop check. This is not a full combat playthrough. The staged Pygbag
+a forced shop check. A sequential progression run also passed waves 1–15
+for 25 seeds, using forced clears and real map adoption. This is not a full
+combat playthrough. The staged Pygbag
 build succeeded; browser play and difficulty balance remain unverified.
 
 

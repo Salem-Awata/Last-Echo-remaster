@@ -56,7 +56,7 @@ def scaled_frame(animation, direction, frame, scale_percent):
     image = sheet.subsurface(cell)
     scale = scale_percent / 100
     size = max(1, round(FRAME_SIZE * scale))
-    return pygame.transform.smoothscale(image, (size, size)), round(foot_anchor(animation, direction) * scale)
+    return pygame.transform.scale(image, (size, size)), round(foot_anchor(animation, direction) * scale)
 
 
 def draw_knight(surface, player, x, foot_y, zoom):

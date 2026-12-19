@@ -42,7 +42,10 @@ from asset_visuals import (
 )
 from knight_sprites import draw_knight
 from moon_visuals import draw_mage, draw_tower, castle_landmark
-from iso_projection import HALF_HEIGHT, HALF_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH
+from iso_projection import (
+    HALF_HEIGHT, HALF_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH,
+    render_projected_to_screen, render_world_to_screen,
+)
 from mapgen import (
     CORRIDOR, EMPTY, ROOM, SPECIAL, WALKABLE,
     GeneratorConfig, MapGenerator, astar_path, rooms_for_wave,
@@ -469,13 +472,12 @@ def on_screen(sx, sy, margin=180):
 
 
 def projected_world(wx, wy, cam):
-    return (wx * cam.zoom - cam.x + SCREEN_WIDTH * 0.5,
-            wy * cam.zoom - cam.y + SCREEN_HEIGHT * 0.5)
+    return render_projected_to_screen(wx, wy, cam)
 
 
 def actor_foot_anchor(entity, cam):
-    sx, sy = cam.world_to_screen(entity.x, entity.y)
-    return sx, sy + cam.zoomed_half_height
+    sx, sy = render_world_to_screen(entity.x, entity.y, cam)
+    return sx, sy + round(cam.zoomed_half_height)
 
 
 def diamond_points(x, y, cam):
@@ -546,9 +548,7 @@ def draw_block(sx, sy, cam, color, height_factor=1.0):
 
 def draw_player(player, cam):
     s = cam.zoom
-    sx, sy = cam.world_to_screen(player.x, player.y)
-    x = round(sx)
-    y = round(sy + cam.zoomed_half_height)
+    x, y = actor_foot_anchor(player, cam)
     draw_player_glow(screen, x, y, s)
     if not draw_mage(screen, player, x, y, s) and not draw_knight(screen, player, x, y, s):
         pygame.draw.circle(screen, cyan, (x, y), max(3, round(7 * s)))
@@ -556,9 +556,7 @@ def draw_player(player, cam):
 
 def draw_enemy(enemy, cam):
     s = cam.zoom
-    sx, sy = cam.world_to_screen(enemy.x, enemy.y)
-    x = round(sx)
-    y = round(sy + cam.zoomed_half_height)
+    x, y = actor_foot_anchor(enemy, cam)
     draw_hood(screen, x, y, s, enemy.hit_flash > 0)
     if enemy.health < enemy.max_health:
         w = max(2, round(24 * s))
@@ -571,7 +569,7 @@ def draw_enemy(enemy, cam):
 
 
 def draw_projectile(proj, cam):
-    sx, sy = cam.world_to_screen(proj.x, proj.y)
+    sx, sy = render_world_to_screen(proj.x, proj.y, cam)
     x, y = round(sx), round(sy)
     r = max(2, round(4 * cam.zoom))
     pygame.draw.circle(screen, (120, 230, 255), (x, y), r)
@@ -579,7 +577,7 @@ def draw_projectile(proj, cam):
 
 
 def draw_effect(effect, cam):
-    sx, sy = cam.world_to_screen(effect.x, effect.y)
+    sx, sy = render_world_to_screen(effect.x, effect.y, cam)
     ratio = max(0.0, effect.life / effect.max_life)
     color = tuple(round(c * ratio) for c in effect.color)
     r = max(1, round(effect.radius * cam.zoomed_half_width))
@@ -937,6 +935,7 @@ async def main():
 
     running = True
     smoothed_dt = 1 / 60
+    camera_debug = False
     while running:
         raw_dt = clock.tick(60) / 1000
         smoothed_dt = smoothed_dt * 0.8 + raw_dt * 0.2
@@ -947,14 +946,16 @@ async def main():
                 running = False
             elif event.type == pygame.MOUSEWHEEL:
                 if event.y > 0:
-                    cam.set_zoom(cam.zoom * 1.12)
-                elif event.y < 0:
-                    cam.set_zoom(cam.zoom / 1.12)
+                    cam.set_zoom(round(cam.zoom * 2) / 2 + 0.5)
+                elif event.y < 0 and cam.zoom > 0.5:
+                    cam.set_zoom(max(0.5, round(cam.zoom * 2) / 2 - 0.5))
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     running = False
                 elif event.key == pygame.K_F1:
                     debug = not debug
+                elif event.key == pygame.K_F2:
+                    camera_debug = not camera_debug
                 elif event.key == pygame.K_m:
                     overview = not overview
                     if overview:
@@ -1038,13 +1039,10 @@ async def main():
             player = game.player
             cam.center_on(player.x, player.y)
 
-        background.draw(screen, cam, pygame.time.get_ticks() / 1000)
-        pulse = round((math.sin(pygame.time.get_ticks() / 550) + 1) * 14)
-        half_w, half_h = SCREEN_WIDTH * 0.5, SCREEN_HEIGHT * 0.5
-
-        # Keep the simulation camera smooth and use one pixel-aligned copy for drawing.
+        # Round the camera once, after the player and camera have moved.
         view = copy.copy(cam)
         view.x, view.y = round(cam.x), round(cam.y)
+        background.draw(screen, view, pygame.time.get_ticks() / 1000)
         if render_map.landmark_anchor and not debug:
             wx, wy = render_map.landmark_anchor
             sx, sy = projected_world(wx, wy, view)
@@ -1063,6 +1061,12 @@ async def main():
             draw_effect(effect, view)
 
         draw_hud(game, render_map, view)
+        if camera_debug:
+            text = (f"CAM {cam.x:.2f}, {cam.y:.2f}  "
+                    f"VIEW {view.x:.0f}, {view.y:.0f}  "
+                    f"DT {dt * 1000:.1f} ms  RAW {raw_dt * 1000:.1f} ms")
+            label = small_font.render(text, True, (213, 242, 248), (13, 30, 46))
+            screen.blit(label, (22, SCREEN_HEIGHT - 82))
         pygame.display.flip()
         # Yield to the event loop every frame so the loop stays
         # async-compatible (needed for web builds such as Pygbag).

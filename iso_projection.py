@@ -35,3 +35,17 @@ def screen_to_map(sx, sy, cam):
     a = (sx - SCREEN_WIDTH * 0.5 + cam.x) / (HALF_WIDTH * cam.zoom)
     b = (sy - SCREEN_HEIGHT * 0.5 + cam.y) / (HALF_HEIGHT * cam.zoom)
     return (a + b) / 2, (b - a) / 2
+
+
+def render_projected_to_screen(wx, wy, cam):
+    """Snap world pixels and camera offsets separately, like the floor cache."""
+    ox = round(SCREEN_WIDTH * 0.5 - cam.x)
+    oy = round(SCREEN_HEIGHT * 0.5 - cam.y)
+    return round(wx * cam.zoom) + ox, round(wy * cam.zoom) + oy
+
+
+def render_world_to_screen(column, row, cam):
+    """Pixel-aligned projection for drawing. Keep physics projection continuous."""
+    wx = (column - row) * HALF_WIDTH
+    wy = (column + row) * HALF_HEIGHT
+    return render_projected_to_screen(wx, wy, cam)

@@ -14,7 +14,7 @@ from iso_projection import (
     screen_to_map, world_to_screen,
 )
 
-DEFAULT_ZOOM = 2.6
+DEFAULT_ZOOM = 2.5
 MIN_ZOOM = 0.15
 MAX_ZOOM = 5.0
 CAMERA_FOLLOW_SPEED = 8.0

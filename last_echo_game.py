@@ -41,6 +41,11 @@ from mapgen import (
 from templates import TEMPLATES
 
 PLAYER_RADIUS = 0.18
+PLAYER_SPRITE_PATH = "assets/player/blind_huntress_idle.png"
+PLAYER_SPRITE_SIZE = (15, 39)
+PLAYER_SPRITE_ZOOM_BUCKETS = (
+    0.15, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 2.6, 3.0, 4.0, 5.0,
+)
 
 PROJECTILE_SPEED = 14.0
 PROJECTILE_LIFE = 1.2
@@ -403,6 +408,8 @@ font = None
 small_font = None
 big_font = None
 background = None
+player_sprite = None
+player_sprite_cache = {}
 
 cyan = (71, 221, 242)
 gold = (255, 204, 91)
@@ -438,6 +445,29 @@ def make_background():
     return surface
 
 
+def load_player_sprite():
+    global player_sprite, player_sprite_cache
+    player_sprite = None
+    player_sprite_cache = {}
+    try:
+        sprite = pygame.image.load(PLAYER_SPRITE_PATH).convert_alpha()
+    except (OSError, pygame.error):
+        return
+    player_sprite = sprite
+    for zoom in PLAYER_SPRITE_ZOOM_BUCKETS:
+        width = max(1, round(PLAYER_SPRITE_SIZE[0] * zoom))
+        height = max(1, round(PLAYER_SPRITE_SIZE[1] * zoom))
+        scaled = pygame.transform.scale(sprite, (width, height))
+        player_sprite_cache[zoom] = (scaled, width, height)
+
+
+def get_player_sprite(zoom):
+    if not player_sprite_cache:
+        return None
+    bucket = min(player_sprite_cache, key=lambda value: abs(value - zoom))
+    return player_sprite_cache[bucket]
+
+
 def init_display():
     """Create the window, clock, fonts and background exactly once.
 
@@ -454,6 +484,7 @@ def init_display():
     small_font = pygame.font.Font(None, 20)
     big_font = pygame.font.Font(None, 64)
     background = make_background()
+    load_player_sprite()
 
 
 def on_screen(sx, sy, margin=180):
@@ -535,6 +566,11 @@ def draw_player(player, cam):
                         (x - round(13 * s), y - round(5 * s), round(26 * s), round(10 * s)))
     pygame.draw.ellipse(screen, gold,
                         (x - round(12 * s), y - round(4 * s), round(24 * s), round(8 * s)), 3)
+    sprite = get_player_sprite(s)
+    if sprite is not None:
+        image, width, height = sprite
+        screen.blit(image, (x - width // 2, y - height))
+        return
     pygame.draw.line(screen, (85, 67, 55), (x - round(2 * s), y - round(13 * s)),
                      (x - round(6 * s), y - round(4 * s)), max(1, round(4 * s)))
     pygame.draw.line(screen, (160, 107, 53), (x + round(2 * s), y - round(13 * s)),

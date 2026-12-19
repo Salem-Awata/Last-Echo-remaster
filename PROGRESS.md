@@ -663,3 +663,15 @@ failures.
   exercise legacy small-room failures; normal native-size maps no longer
   produce that fallback. New tests cover native minimums, iterator equality
   and next-wave adoption.
+
+## Hunter player sprite
+
+- Added the cropped idle frame from the user-supplied `SHADOW Series - The
+  Blind Huntress.png` as `assets/player/blind_huntress_idle.png`.
+- `init_display()` loads the image once and caches scaled versions for camera
+  zoom buckets. `draw_player()` blits the hunter frame at the player's foot
+  position and retains the geometric renderer as a fallback.
+- This is a static player sprite only. The complete SHADOW Series asset pack,
+  animation frames, and enemy FSM were not included.
+- Verification: 38 unit tests and all 395 mapgen checks pass. Desktop and
+  Pygbag execution were not run because those packages are unavailable here.

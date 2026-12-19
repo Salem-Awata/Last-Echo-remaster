@@ -538,6 +538,26 @@ class NoSideEffectsTest(unittest.TestCase):
             importlib.reload(lg)  # restore module globals to import state
 
 
+class PlayerSpriteTests(unittest.TestCase):
+    def test_draw_player_uses_cached_hunter_sprite(self):
+        from unittest.mock import MagicMock
+        old_screen = lg.screen
+        old_cache = lg.player_sprite_cache
+        old_pygame = lg.pygame
+        try:
+            lg.screen = MagicMock()
+            lg.pygame = MagicMock()
+            sprite = MagicMock()
+            lg.player_sprite_cache = {2.6: (sprite, 39, 101)}
+            lg.draw_player(lg.Player(1, 1), Camera(zoom=2.6))
+            lg.screen.blit.assert_called_once()
+            self.assertIs(lg.screen.blit.call_args[0][0], sprite)
+        finally:
+            lg.screen = old_screen
+            lg.player_sprite_cache = old_cache
+            lg.pygame = old_pygame
+
+
 class RenderSmokeTest(unittest.TestCase):
     """Gameplay + render smoke test, saved as a real test.
 

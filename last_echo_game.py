@@ -35,6 +35,7 @@ import sys
 import pygame
 
 from camera import Camera
+from visual_background import SpaceBackground
 from asset_visuals import draw_terrain, draw_critter, draw_wall_tile, draw_nature, draw_moon_prop
 from knight_sprites import draw_knight
 from moon_visuals import draw_mage, draw_tower, castle_landmark
@@ -232,10 +233,7 @@ class Game:
         player = self.player
         old_x, old_y = player.x, player.y
         mc, mr = move
-        length = math.hypot(mc, mr)
-        if length:
-            mc /= length
-            mr /= length
+        # Movement is already normalized in screen space by the input handler.
         speed = player.speed * (1.5 if getattr(player, "visual_running", False) else 1.0)
         nx = player.x + mc * speed * dt
         if self.walkable_at(nx, player.y):
@@ -436,25 +434,16 @@ def add_soft_light(surface, center, color, radius):
     surface.blit(glow, (center[0] - radius, center[1] - radius))
 
 
-def make_background():
-    surface = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
-    for y in range(SCREEN_HEIGHT):
-        shade = y * 12 // SCREEN_HEIGHT
-        pygame.draw.line(surface, (8 + shade // 2, 15 + shade, 29 + shade),
-                         (0, y), (SCREEN_WIDTH, y))
-    add_soft_light(surface, (240, 280), (99, 73, 158), 260)
-    add_soft_light(surface, (1040, 330), (33, 143, 166), 290)
-    stars = random.Random(7)
-    for _ in range(150):
-        x = stars.randrange(SCREEN_WIDTH)
-        y = stars.randrange(110, 690)
-        brightness = stars.randrange(55, 125)
-        pygame.draw.circle(surface, (brightness // 2, brightness, brightness + 20),
-                           (x, y), 1)
-    return surface
+def make_background(seed=0):
+    return SpaceBackground(seed)
 
 
-def init_display():
+def set_background(seed):
+    global background
+    background = make_background(seed)
+
+
+def init_display(seed=0):
     """Create the window, clock, fonts and background exactly once.
 
     Called from main() (and from tests). Keeping this out of module level
@@ -469,7 +458,7 @@ def init_display():
     font = pygame.font.Font(None, 28)
     small_font = pygame.font.Font(None, 20)
     big_font = pygame.font.Font(None, 64)
-    background = make_background()
+    background = make_background(seed)
 
 
 def on_screen(sx, sy, margin=180):
@@ -498,11 +487,11 @@ def inset_points(points, center_x, center_y, amount):
              round(center_y + (y - center_y) * amount)) for x, y in points]
 
 
-def draw_floor(sx, sy, color, is_door, pulse, cam, tile_id=None, target=None):
+def draw_floor(sx, sy, color, is_door, pulse, cam, tile_id=None, target=None, shade=0):
     target = screen if target is None else target
     x, y = round(sx), round(sy)
     points = diamond_points(x, y, cam)
-    if tile_id is not None and not is_door and draw_terrain(target, x, y, cam, tile_id):
+    if tile_id is not None and not is_door and draw_terrain(target, x, y, cam, tile_id, shade):
         return
     pygame.draw.polygon(target, color, points)
     pygame.draw.polygon(target, line_color, points, 1)
@@ -683,8 +672,11 @@ def draw_render_item(item, cam):
 class RenderMap:
     """Precomputed unscaled world-space render data for the generated map."""
 
-    def __init__(self, generator):
+    def __init__(self, generator, visual_seed=0):
         self.generator = generator
+        # This RNG is independent of generation and gameplay randomness.
+        visual_rng = random.Random(visual_seed + 1001)
+        self.floor_styles = {}
         grid = generator.grid
         room_map = {}
         for room in generator.rooms:
@@ -710,6 +702,15 @@ class RenderMap:
                 if cell != EMPTY:
                     self.content_cells.append((x, y))
                 if cell in WALKABLE:
+                    # Most tiles stay clean. Rare variants add a little wear.
+                    wear = visual_rng.random()
+                    if wear < 0.70:
+                        tile = visual_rng.choice((1, 2))
+                    elif wear < 0.95:
+                        tile = visual_rng.choice((3, 4))
+                    else:
+                        tile = visual_rng.choice((0, 5, 6))
+                    self.floor_styles[(wx, wy)] = (tile, visual_rng.randint(-3, 3))
                     room = room_map.get((x, y))
                     flag = grid.flag_at(x, y)
                     kind = flag.kind if flag is not None else None
@@ -765,9 +766,8 @@ class RenderMap:
                         color = self.floor_color(cell, room, debug)
                         if debug and kind == "hazard":
                             color = DEBUG_HAZARD_COLOR
-                        tile = (int(abs(wx + wy) // 24) % 2 if cell == CORRIDOR else
-                                (1, 2, 1, 3, 2, 4, 1, 2, 1, 2, 2, 1)[int(abs(wx * 3 + wy * 5) // 12) % 12])
-                        draw_floor(x, y, color, door, 14, cam, None if debug else tile, chunk)
+                        tile, shade = self.floor_styles[(wx, wy)]
+                        draw_floor(x, y, color, door, 14, cam, None if debug else tile, chunk, shade)
                     chunk.set_colorkey((1, 2, 3), pygame.RLEACCEL)
                     self.chunks[pos] = chunk
                     if len(self.chunks) > 256:
@@ -882,7 +882,7 @@ class MapGenerationJob:
 
 async def load_game_with_intro(seed, wave, template_override=None):
     """Paint a loading screen and generate cooperatively between steps."""
-    screen.blit(background, (0, 0))
+    background.draw(screen)
     loading = big_font.render("LOADING LAST ECHO", True, cyan)
     screen.blit(loading, (SCREEN_WIDTH // 2 - 220, SCREEN_HEIGHT // 2 - 30))
     pygame.display.flip()
@@ -896,11 +896,11 @@ async def load_game_with_intro(seed, wave, template_override=None):
 
 
 async def main():
-    init_display()  # create window/clock/fonts/background exactly once
     seed, wave = parse_args(sys.argv[1:])
+    init_display(seed)
     template_override = parse_template_override(sys.argv[1:])
     game = await load_game_with_intro(seed, wave, template_override)
-    render_map = RenderMap(game.generator)
+    render_map = RenderMap(game.generator, seed)
 
     cam = Camera()
     player = game.player
@@ -918,8 +918,11 @@ async def main():
     update_caption()
 
     running = True
+    smoothed_dt = 1 / 60
     while running:
-        dt = min(0.05, clock.tick(60) / 1000)
+        raw_dt = clock.tick(60) / 1000
+        smoothed_dt = smoothed_dt * 0.8 + raw_dt * 0.2
+        dt = min(0.05, smoothed_dt)
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -959,8 +962,9 @@ async def main():
             seed, wave, template_override = pending_load
             pending_load = None
             generation_job = None
+            set_background(seed)
             game = await load_game_with_intro(seed, wave, template_override)
-            render_map = RenderMap(game.generator)
+            render_map = RenderMap(game.generator, seed)
             player = game.player
             overview = False
             cam.center_on(player.x, player.y)
@@ -970,6 +974,10 @@ async def main():
         # WASD describes screen directions. Convert them to the isometric grid.
         screen_dx = int(keys[pygame.K_d]) - int(keys[pygame.K_a])
         screen_dy = int(keys[pygame.K_s]) - int(keys[pygame.K_w])
+        length = math.hypot(screen_dx, screen_dy)
+        if length:
+            screen_dx /= length
+            screen_dy /= length
         mc = (screen_dx + 2 * screen_dy) / 2
         mr = (2 * screen_dy - screen_dx) / 2
         mouse_x, mouse_y = pygame.mouse.get_pos()
@@ -1000,7 +1008,7 @@ async def main():
             await asyncio.sleep(0)
 
         if render_map.generator is not game.generator:
-            render_map = RenderMap(game.generator)
+            render_map = RenderMap(game.generator, next_wave_seed(seed, game.wave))
             player = game.player
             if overview:
                 cam.enter_overview(game.grid.width, game.grid.height,
@@ -1010,9 +1018,9 @@ async def main():
 
         if not overview and game.state == "playing":
             player = game.player
-            cam.follow(player.x, player.y, dt)
+            cam.center_on(player.x, player.y)
 
-        screen.blit(background, (0, 0))
+        background.draw(screen, cam, pygame.time.get_ticks() / 1000)
         pulse = round((math.sin(pygame.time.get_ticks() / 550) + 1) * 14)
         half_w, half_h = SCREEN_WIDTH * 0.5, SCREEN_HEIGHT * 0.5
 

@@ -20,8 +20,8 @@ def new_sheet():
     return load_image(ASSETS / "tileset.png")
 
 
-@lru_cache(maxsize=160)
-def terrain_tile(tile_id, width):
+@lru_cache(maxsize=512)
+def terrain_tile(tile_id, width, shade=0):
     sheet = new_sheet()
     if sheet is None:
         return None
@@ -32,12 +32,18 @@ def terrain_tile(tile_id, width):
     mask = pygame.Surface((32, 32), pygame.SRCALPHA)
     pygame.draw.polygon(mask, (255, 255, 255, 255), [(16, 0), (31, 8), (16, 16), (0, 8)])
     cell.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
-    return pygame.transform.scale(cell.subsurface((0, 0, 32, 16)), (width, max(1, width // 2)))
+    tile = pygame.transform.scale(cell.subsurface((0, 0, 32, 16)), (width, max(1, width // 2)))
+    # Small brightness changes keep the same artwork from looking stamped.
+    if shade:
+        amount = abs(shade) * 2
+        mode = pygame.BLEND_RGB_ADD if shade > 0 else pygame.BLEND_RGB_SUB
+        tile.fill((amount, amount, amount), special_flags=mode)
+    return tile
 
 
-def draw_terrain(surface, x, y, cam, variant):
+def draw_terrain(surface, x, y, cam, variant, shade=0):
     width = max(1, round(48 * cam.zoom))
-    tile = terrain_tile(variant, width)
+    tile = terrain_tile(variant, width, shade)
     if tile is None:
         return False
     surface.blit(tile, (round(x - width / 2), round(y)))

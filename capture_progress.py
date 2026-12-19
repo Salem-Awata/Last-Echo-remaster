@@ -13,6 +13,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--seed", type=int, default=12345)
 parser.add_argument("--wave", type=int, default=5)
 parser.add_argument("--output", required=True)
+parser.add_argument("--scene", choices=("game", "shop"), default="game")
 args = parser.parse_args()
 sys.argv = ["last_echo_game.py", "--seed", str(args.seed), "--wave", str(args.wave)]
 original_flip = pygame.display.flip
@@ -29,6 +30,18 @@ def capture_frame():
         pygame.image.save(pygame.display.get_surface(), args.output)
         pygame.event.post(pygame.event.Event(pygame.QUIT))
 
+
+if args.scene == "shop":
+    original_load = last_echo_game.load_game_with_intro
+
+    async def load_shop(*args, **kwargs):
+        game = await original_load(*args, **kwargs)
+        game.enemies.clear()
+        game.check_wave(1 / 60)
+        game.check_wave(4)
+        return game
+
+    last_echo_game.load_game_with_intro = load_shop
 
 pygame.display.flip = capture_frame
 asyncio.run(last_echo_game.main())

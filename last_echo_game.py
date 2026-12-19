@@ -38,6 +38,9 @@ from constants import DASH_DURATION, DASH_COOLDOWN, DASH_SPEED_MULTIPLIER
 from camera import Camera
 from collision import can_stand, cell_half_size, slide_move
 from gate_visuals import draw_gate
+from rewards import Rewards, UPGRADES, shop_choices
+from ui_panels import panel, button, text_image, TEXT, CYAN, GOLD
+from constants import SHOP_PRICES
 from enemy_visuals import enemy_kind, draw_enemy_sprite
 from visual_background import SpaceBackground
 from sprite_colors import BIOMES, biome_for_wave
@@ -175,6 +178,11 @@ class Game:
         self.projectiles = []
         self.effects = []
         self.score = 0
+        self.rewards = Rewards()
+        self.shop_options = []
+        self.shop_bought = False
+        self.shop_completed = False
+        self.shop_round = 0
         self.wave = 0
         self.wave_break = 0.0
         self.state = "playing"
@@ -189,6 +197,7 @@ class Game:
         self.enemies = []
         self.projectiles = []
         self.effects = []
+        self.rewards.drops.clear()
 
     # ------------------------------------------------------------- spawning
 
@@ -196,6 +205,7 @@ class Game:
         self.wave = number
         self.wave_break = 0.0
         self.next_wave_error = ""
+        self.shop_completed = False
         count = 2 + number
         for index in range(count):
             pos = self.find_spawn_point()
@@ -236,6 +246,7 @@ class Game:
         self.update_enemies(dt)
         self.update_projectiles(dt)
         self.update_effects(dt)
+        self.rewards.collect(self.player)
         self.check_wave(dt)
 
     def update_player(self, dt, move, shoot, aim, dash=False):
@@ -258,7 +269,7 @@ class Game:
                 sx, sy = sx / length, sy / length
                 player.dash_direction = ((sx + 2 * sy) / 2, (2 * sy - sx) / 2)
                 player.dash_time = DASH_DURATION
-                player.dash_cooldown = DASH_COOLDOWN
+                player.dash_cooldown = DASH_COOLDOWN * self.rewards.dash_multiplier
 
         speed = player.speed * (1.5 if getattr(player, "visual_running", False) else 1.0)
         if player.dash_time > 0:
@@ -360,6 +371,7 @@ class Game:
                 if hit.health <= 0:
                     self.enemies.remove(hit)
                     self.score += 100
+                    self.rewards.drop(hit.x, hit.y)
                     self.effects.append(Effect(hit.x, hit.y, (255, 120, 60), 0.5, 0.4, 2.5))
                 continue
             remaining.append(proj)
@@ -370,6 +382,28 @@ class Game:
             effect.life -= dt
             effect.radius += effect.growth * dt
         self.effects = [e for e in self.effects if e.life > 0]
+
+    def buy_shop_option(self, index):
+        if self.state != "shop" or self.shop_bought or not 0 <= index < len(self.shop_options):
+            return False
+        if self.rewards.buy(self.shop_options[index], self.player):
+            self.shop_bought = True
+            return True
+        return False
+
+    def reroll_shop(self):
+        if self.state != "shop" or self.rewards.coins < 5 or self.shop_bought:
+            return False
+        self.rewards.coins -= 5
+        self.shop_round += 1
+        self.shop_options = shop_choices(self.seed, self.wave + self.shop_round * 100)
+        return True
+
+    def leave_shop(self):
+        if self.state == "shop":
+            self.state = "playing"
+            self.shop_completed = True
+            self.wave_break = 0.05
 
     def check_wave(self, dt):
         if self.enemies:
@@ -384,6 +418,13 @@ class Game:
             return
         self.wave_break -= dt
         if self.wave_break <= 0:
+            if not self.shop_completed:
+                self.wave_break = 0.05
+                self.state = "shop"
+                self.shop_round = 0
+                self.shop_options = shop_choices(self.seed, self.wave)
+                self.shop_bought = False
+                return
             if self.next_wave_generator is not None:
                 self.adopt_generator(self.next_wave_generator)
                 self.next_wave_generator = None
@@ -835,6 +876,29 @@ class RenderMap:
 
 
 
+def shop_buttons():
+    return [pygame.Rect(300 + i * 230, 265, 210, 140) for i in range(3)]
+
+
+def draw_shop(game):
+    rect = pygame.Rect(245, 160, 790, 440)
+    panel(screen, rect)
+    title = text_image(big_font, "WAVE SHOP", TEXT)
+    screen.blit(title, title.get_rect(center=(SCREEN_WIDTH // 2, 205)))
+    for i, card in enumerate(shop_buttons()):
+        key = game.shop_options[i]
+        name, effect = UPGRADES[key]
+        button(screen, card, "", small_font)
+        for text, y, color in ((name, 285, TEXT), (effect, 320, TEXT),
+                               (str(SHOP_PRICES[key]) + " COINS", 365, GOLD)):
+            label = text_image(small_font, text, color)
+            screen.blit(label, label.get_rect(center=(card.centerx, y)))
+    button(screen, pygame.Rect(420, 470, 190, 48), "REROLL 5", small_font)
+    button(screen, pygame.Rect(670, 470, 190, 48), "CONTINUE", small_font)
+    label = text_image(small_font, f"COINS {game.rewards.coins}   |   1-3 BUY", GOLD)
+    screen.blit(label, label.get_rect(center=(SCREEN_WIDTH // 2, 550)))
+
+
 def draw_hitboxes(render_map, cam):
     """F1 shows the same boxes used by movement, projected onto the floor."""
     grid = render_map.generator.grid
@@ -871,6 +935,8 @@ def draw_hud(game, render_map=None, cam=None):
     ready = 1 - min(1.0, game.player.dash_cooldown / DASH_COOLDOWN)
     pygame.draw.rect(screen, (30, 50, 64), (36, 110, 268, 7))
     pygame.draw.rect(screen, (71, 221, 242), (36, 110, round(268 * ready), 7))
+    coin_label = text_image(small_font, f"COINS {game.rewards.coins}", GOLD)
+    screen.blit(coin_label, (210, 88))
     dash_label = small_font.render("DASH  SPACE / RMB", True, (150, 180, 195))
     screen.blit(dash_label, (36, 88))
 
@@ -1022,6 +1088,21 @@ async def main():
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
+            elif game.state == "shop" and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                for i, card in enumerate(shop_buttons()):
+                    if card.collidepoint(event.pos):
+                        game.buy_shop_option(i)
+                if pygame.Rect(420, 470, 190, 48).collidepoint(event.pos):
+                    game.reroll_shop()
+                if pygame.Rect(670, 470, 190, 48).collidepoint(event.pos):
+                    game.leave_shop()
+            elif game.state == "shop" and event.type == pygame.KEYDOWN:
+                if event.key in (pygame.K_1, pygame.K_2, pygame.K_3):
+                    game.buy_shop_option(event.key - pygame.K_1)
+                elif event.key == pygame.K_RETURN:
+                    game.leave_shop()
+                elif event.key == pygame.K_r:
+                    game.reroll_shop()
             elif event.type == pygame.MOUSEWHEEL:
                 if event.y > 0:
                     cam.set_zoom(round(cam.zoom * 2) / 2 + 0.5)
@@ -1135,10 +1216,17 @@ async def main():
         for effect in game.effects:
             draw_effect(effect, view)
 
+        for cx, cy in game.rewards.drops:
+            sx, sy = render_world_to_screen(cx, cy, view)
+            pygame.draw.circle(screen, GOLD, (sx, sy + round(view.zoomed_half_height)),
+                               max(2, round(3 * view.zoom)))
+
         if debug:
             draw_hitboxes(render_map, view)
 
         draw_hud(game, render_map, view)
+        if game.state == "shop":
+            draw_shop(game)
         if camera_debug:
             text = (f"CAM {cam.x:.2f}, {cam.y:.2f}  "
                     f"VIEW {view.x:.0f}, {view.y:.0f}  "

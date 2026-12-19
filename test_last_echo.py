@@ -265,6 +265,8 @@ class TemplateTests(unittest.TestCase):
         game.next_wave_pending = True
         game.next_wave_generator = prepared
         game.check_wave(0.1)
+        game.leave_shop()
+        game.check_wave(0.1)
         self.assertEqual(game.wave, 2)
         self.assertEqual(game.player.health, 73)
         self.assertEqual(game.score, 500)

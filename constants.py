@@ -25,3 +25,7 @@ PROP_HALF_SIZE = {
 DASH_DURATION = 0.15
 DASH_COOLDOWN = 1.0
 DASH_SPEED_MULTIPLIER = 3.0
+# Reward and upgrade balance.
+COIN_VALUE = 10
+COIN_PICKUP_RADIUS = 0.65
+SHOP_PRICES = {"health": 25, "heal": 15, "speed": 30, "dash": 25}

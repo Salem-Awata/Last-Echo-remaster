@@ -59,3 +59,12 @@ Waves 1–5 use Steel Archive, 6–10 Ash Citadel, and 11 onward Violet Vault.
 The biome name appears near the wave label. The existing room-count and boss
 template rules remain in place. 24 tests passed and phase5.png shows wave 10.
 The transition banner is not yet a separate timed scene.
+
+## Phase 6 — rewards and shop
+
+Defeated enemies leave collectible coins. The clear period allows pickup
+before the paused shop opens. Three seeded choices offer health, healing,
+speed or dash recovery. One purchase is allowed per visit; reroll costs 5.
+Uncollected coins are cleared when the next map is adopted.
+26 targeted tests passed. The shop was captured and inspected in phase6.png.
+Weapon purchases and the wider balance pass remain outstanding.

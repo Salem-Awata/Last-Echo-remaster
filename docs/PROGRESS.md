@@ -681,3 +681,27 @@ failures.
   regression proves an enemy/wall/player sequence follows depth rather than
   being split around the player. The suite has 40 passing tests, and
   `python3 mapgen.py` still passes all 395 maps.
+
+## Sword melee combat
+
+- Left click no longer fires an energy projectile. `Game.melee_attack()`
+  swings the sword: every enemy inside MELEE_REACH, inside the MELEE_ARC
+  cone around the aim direction, and with a clear line of sight takes the
+  player's damage once per swing. Killed enemies keep the existing score,
+  reward drop and explosion handling.
+- Swing rhythm lives in `last_echo/constants.py` (SWING_COOLDOWN 0.45 s,
+  SWING_DURATION 0.25 s, MELEE_REACH 0.95, MELEE_ARC 1.05 rad) so balance
+  can be retuned without editing any system.
+- The Huntress now plays her native attack sheets. `character_sprites.py`
+  registers "10 - attack 1.png" and "11 - attack 3.png"; a swing
+  alternates between the two, faces the aim direction and reuses the same
+  action-frame alignment as the other action poses.
+- Projectile code (Projectile, update_projectiles, draw_projectile) is
+  removed. `game.projectiles` no longer exists and the tests were updated.
+- New `tests/test_sword.py` covers front-arc damage, enemies behind the
+  swing being ignored, the swing cooldown, the animation state and the
+  registered sheets. `CombatTests.test_shooting_damages_enemy` became
+  `test_sword_damages_enemy`.
+- How to test: run the game and click near an enemy. The swing animation
+  plays, enemies in front of the player take damage, enemies behind stay
+  untouched. `python -m unittest discover` must stay green.

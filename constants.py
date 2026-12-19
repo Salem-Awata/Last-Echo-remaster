@@ -40,8 +40,18 @@ ENEMY_SPEED_SCALE = {
     "phantom": 1.05, "ravager": 1.0, "architect": 0.75,
 }
 
-
+# Provisional health and population tuning for waves 1–15.
+ENEMY_HEALTH_BY_WAVE = {
+    1: 32, 2: 40, 3: 48, 4: 57, 5: 66,
+    6: 75, 7: 84, 8: 93, 9: 102, 10: 111,
+    11: 120, 12: 129, 13: 138, 14: 147, 15: 156,
+}
 ARCHITECT_HEALTH_SCALE = {5: 2.0, 10: 2.5, 15: 3.2}
+ENEMY_COUNT_BASE = 2
+
+
+def enemy_health_for_wave(wave):
+    return ENEMY_HEALTH_BY_WAVE[max(1, min(15, wave))]
 
 
 def architect_health_scale(wave):

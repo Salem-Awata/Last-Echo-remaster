@@ -37,7 +37,7 @@ import pygame
 from constants import (
     DASH_DURATION, DASH_COOLDOWN, DASH_SPEED_MULTIPLIER, PLAYER_SPEED,
     ENEMY_BASE_SPEED, ENEMY_SPEED_PER_WAVE, ENEMY_MAX_SPEED, ENEMY_SPEED_SCALE,
-    architect_health_scale, architect_phase,
+    ENEMY_COUNT_BASE, enemy_health_for_wave, architect_health_scale, architect_phase,
 )
 from enemy_navigation import navigation_goal
 from camera import Camera
@@ -119,7 +119,7 @@ class Enemy:
         self.x, self.y = float(x), float(y)
         self.start_x, self.start_y = self.x, self.y
         self.kind = 'stalker'
-        self.max_health = 30 + wave * 15
+        self.max_health = enemy_health_for_wave(wave)
         self.health = self.max_health
         self.speed = min(ENEMY_MAX_SPEED, ENEMY_BASE_SPEED + wave * ENEMY_SPEED_PER_WAVE)
         self.damage = 8
@@ -211,7 +211,7 @@ class Game:
         self.wave_break = 0.0
         self.next_wave_error = ""
         self.shop_completed = False
-        count = 2 + number
+        count = ENEMY_COUNT_BASE + number
         for index in range(count):
             pos = self.find_spawn_point()
             if pos is not None:

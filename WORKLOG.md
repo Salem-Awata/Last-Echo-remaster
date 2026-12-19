@@ -1,5 +1,20 @@
 # LAST ECHO worklog
 
+## Current status
+
+Added enemy spacing and flank goals, cached visual poses, Architect health
+scaling and a three-band phase display. Wave health and movement tuning live
+in constants.py. Shooting and weapon changes were not performed. Specialized
+attack behavior, low-cover traversal and distinct boss attack patterns remain
+unfinished. The phase display currently reflects health only.
+
+52 targeted tests passed. The headless movement/shop QA ran 1,125 cases across
+25 seeds and waves 1–15 with zero failures. Each case used 120 fixed steps and
+a forced shop check. This is not a full combat playthrough. The staged Pygbag
+build succeeded; browser play and difficulty balance remain unverified.
+
+
+
 ## Starting point
 
 Branch vibe/big-overhaul was created from vibe/visual-overhaul. The previous

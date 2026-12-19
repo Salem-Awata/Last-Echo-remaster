@@ -3,12 +3,13 @@ LAST ECHO - Isometric Wave Combat Prototype
 =============================================
 
 Playable prototype built on the procedural map generator (mapgen.py).
-Concept reference: isometric wave shooter - mouse-aimed energy shots,
+Concept reference: isometric wave combat - mouse-aimed sword swings,
 enemies that path toward the player, HP bars, wave counter, score.
 
 Controls:
     WASD        - move
     Mouse       - aim
+    Left click  - sword swing
     Shift       - run
     M           - toggle map overview
     Mouse wheel - zoom
@@ -38,6 +39,7 @@ from last_echo.constants import (
     DASH_DURATION, DASH_COOLDOWN, DASH_SPEED_MULTIPLIER, PLAYER_SPEED,
     ENEMY_BASE_SPEED, ENEMY_SPEED_PER_WAVE, ENEMY_MAX_SPEED, ENEMY_SPEED_SCALE,
     ENEMY_COUNT_BASE, enemy_health_for_wave, architect_health_scale, architect_phase, FINAL_WAVE,
+    SWING_COOLDOWN, SWING_DURATION, MELEE_REACH, MELEE_ARC,
 )
 from last_echo.npc_states import (npc_goal, update_attack_state, clear_view, ATTACK_PROFILES,
                         attack_contains, attack_outline)
@@ -69,9 +71,6 @@ from last_echo.render_queue import ACTOR_LAYER, PROP_LAYER, WALL_LAYER, RenderIt
 from last_echo.templates import TEMPLATES
 
 PLAYER_RADIUS = 0.18
-
-PROJECTILE_SPEED = 14.0
-PROJECTILE_LIFE = 1.2
 
 DEBUG_CORRIDOR_COLOR = (40, 90, 140)
 DEBUG_ROOM_PALETTE = [
@@ -106,8 +105,9 @@ class Player:
         self.health = 100
         self.speed = PLAYER_SPEED
         self.radius = PLAYER_RADIUS
-        self.fire_rate = 0.22
-        self.shoot_timer = 0.0
+        self.swing_cd = 0.0
+        self.attack_timer = 0.0
+        self.attack_variant = 1
         self.damage = 12
         self.aim_x, self.aim_y = 1.0, 0.0
         self.dash_time = 0.0
@@ -130,14 +130,6 @@ class Enemy:
         self.path = []
         self.repath_timer = 0.0
         self.hit_flash = 0.0
-
-
-class Projectile:
-    def __init__(self, x, y, dx, dy, damage):
-        self.x, self.y = x, y
-        self.dx, self.dy = dx, dy
-        self.damage = damage
-        self.life = PROJECTILE_LIFE
 
 
 class Effect:
@@ -182,7 +174,6 @@ class Game:
         spawn_x, spawn_y = self.generator.spawn
         self.player = Player(spawn_x, spawn_y)
         self.enemies = []
-        self.projectiles = []
         self.effects = []
         self.score = 0
         self.rewards = Rewards()
@@ -202,7 +193,6 @@ class Game:
         self.rooms = generator.rooms
         self.player.x, self.player.y = map(float, generator.spawn)
         self.enemies = []
-        self.projectiles = []
         self.effects = []
         self.rewards.drops.clear()
 
@@ -259,7 +249,6 @@ class Game:
             return
         self.update_player(dt, move, shoot, aim, dash)
         self.update_enemies(dt)
-        self.update_projectiles(dt)
         self.update_effects(dt)
         self.rewards.collect(self.player)
         self.check_wave(dt)
@@ -309,12 +298,42 @@ class Game:
         if length > 0.01:
             player.aim_x, player.aim_y = ax / length, ay / length
 
-        # Advance the action cooldown once per frame.
-        player.shoot_timer = max(0.0, player.shoot_timer - dt)
-        if shoot and player.shoot_timer <= 0:
-            player.shoot_timer = 0.35
-            self.projectiles.append(Projectile(player.x, player.y, player.aim_x,
-                                               player.aim_y, player.damage))
+        # Advance the swing cooldown and swing animation once per frame.
+        player.swing_cd = max(0.0, player.swing_cd - dt)
+        player.attack_timer = max(0.0, player.attack_timer - dt)
+        if shoot and player.swing_cd <= 0:
+            player.swing_cd = SWING_COOLDOWN
+            player.attack_timer = SWING_DURATION
+            player.attack_variant = (player.attack_variant + 1) % 2
+            self.melee_attack()
+
+    def melee_attack(self):
+        """Swing the sword once: every enemy inside the aim arc takes damage."""
+        player = self.player
+        hit_any = False
+        for enemy in list(self.enemies):
+            dx, dy = enemy.x - player.x, enemy.y - player.y
+            dist = math.hypot(dx, dy)
+            if dist > MELEE_REACH + enemy.radius:
+                continue
+            if not clear_view(self.grid, player.x, player.y, enemy.x, enemy.y):
+                continue
+            forward = (dx * player.aim_x + dy * player.aim_y) / max(dist, 0.0001)
+            if dist > 0.35 and forward < math.cos(MELEE_ARC):
+                continue
+            hit_any = True
+            enemy.health -= player.damage
+            enemy.hit_flash = 0.15
+            self.effects.append(Effect(enemy.x, enemy.y, (255, 200, 90), 0.2, 0.2))
+            if enemy.health <= 0:
+                self.enemies.remove(enemy)
+                self.score += 100
+                self.rewards.drop(enemy.x, enemy.y)
+                self.effects.append(Effect(enemy.x, enemy.y, (255, 120, 60), 0.5, 0.4, 2.5))
+        # A short light arc in front of the player shows where the swing landed.
+        color = (255, 200, 90) if hit_any else (190, 220, 255)
+        self.effects.append(Effect(player.x + player.aim_x * 0.6,
+                                   player.y + player.aim_y * 0.6, color, 0.4, 0.12, 2.2))
 
     def update_enemies(self, dt):
         player = self.player
@@ -387,33 +406,6 @@ class Game:
                 enemy.sprite_direction = (0 if sy >= 0 else 2) + (1 if sx < 0 else 0)
             if math.hypot(*enemy.visual_direction) < 0.00001:
                 enemy.repath_timer = min(enemy.repath_timer, 0.15)
-
-    def update_projectiles(self, dt):
-        remaining = []
-        for proj in self.projectiles:
-            proj.x += proj.dx * PROJECTILE_SPEED * dt
-            proj.y += proj.dy * PROJECTILE_SPEED * dt
-            proj.life -= dt
-            if proj.life <= 0 or not self.grid.is_walkable(round(proj.x), round(proj.y)):
-                self.effects.append(Effect(proj.x, proj.y, (90, 160, 200), 0.15, 0.15))
-                continue
-            hit = None
-            for enemy in self.enemies:
-                if math.hypot(proj.x - enemy.x, proj.y - enemy.y) < enemy.radius + 0.15:
-                    hit = enemy
-                    break
-            if hit is not None:
-                hit.health -= proj.damage
-                hit.hit_flash = 0.15
-                self.effects.append(Effect(proj.x, proj.y, (255, 200, 90), 0.2, 0.2))
-                if hit.health <= 0:
-                    self.enemies.remove(hit)
-                    self.score += 100
-                    self.rewards.drop(hit.x, hit.y)
-                    self.effects.append(Effect(hit.x, hit.y, (255, 120, 60), 0.5, 0.4, 2.5))
-                continue
-            remaining.append(proj)
-        self.projectiles = remaining
 
     def update_effects(self, dt):
         for effect in self.effects:
@@ -700,14 +692,6 @@ def draw_enemy(enemy, cam, pose=None):
         pygame.draw.rect(screen, (40, 20, 25), bar)
         pygame.draw.rect(screen, (255, 90, 90),
                          (bar.x, bar.y, round(w * ratio), h))
-
-
-def draw_projectile(proj, cam):
-    sx, sy = render_world_to_screen(proj.x, proj.y, cam)
-    x, y = round(sx), round(sy)
-    r = max(2, round(4 * cam.zoom))
-    pygame.draw.circle(screen, (120, 230, 255), (x, y), r)
-    pygame.draw.circle(screen, (230, 250, 255), (x, y), max(1, r // 2))
 
 
 def draw_effect(effect, cam):
@@ -1311,8 +1295,6 @@ async def main():
         for item in build_render_queue(render_map, game, view, debug):
             draw_render_item(item, view, render_map.enemy_animations)
 
-        for proj in game.projectiles:
-            draw_projectile(proj, view)
         for effect in game.effects:
             draw_effect(effect, view)
 

@@ -17,3 +17,9 @@ class Rework(unittest.TestCase):
         self.assertEqual([baseline[i][0] for i in (0,24,60)], ["Attack1","Attack3","DashAttack"])
         for _ in range(100):
             self.assertEqual(replay(), baseline)
+
+    def test_buffer(self):
+        game = g.Game(4)
+        for i in range(24):
+            game.update_player(1/60,(0,0),i in (0,12),(1,1))
+        self.assertEqual(game.player.swing,"Attack3")

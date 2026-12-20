@@ -40,7 +40,7 @@ ENEMY_SPEED_SCALE = {
     "phantom": 1.05, "ravager": 1.0, "architect": 0.75,
 }
 
-# Provisional health and population tuning for waves 1–15.
+# Provisional health and population tuning for waves 1â€“15.
 ENEMY_HEALTH_BY_WAVE = {
     1: 32, 2: 40, 3: 48, 4: 57, 5: 66,
     6: 75, 7: 84, 8: 93, 9: 102, 10: 111,
@@ -65,3 +65,13 @@ def architect_phase(health, max_health):
 
 # A complete run ends on this wave.
 FINAL_WAVE = 15
+
+PLAYER_DAMAGE = 18
+SLASH_RANGE = 0.95
+SLASH_ARC_HALF_DEGREES = 42.0
+SLASH_DURATION = 0.30
+SLASH_DAMAGE_START = 0.34
+SLASH_DAMAGE_END = 0.62
+PLAYER_ATTACK_COOLDOWN = 0.35
+COMBO_WINDOW = 0.52
+

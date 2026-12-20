@@ -68,13 +68,8 @@ from last_echo.render_queue import ACTOR_LAYER, PROP_LAYER, WALL_LAYER, RenderIt
 from last_echo.templates import TEMPLATES
 
 PLAYER_RADIUS = 0.20
-SLASH_RANGE = 0.95
-SLASH_ARC_HALF_DEGREES = 42.0
-SLASH_DURATION = 0.30
-SLASH_DAMAGE_START = 0.34
-SLASH_DAMAGE_END = 0.62
-PLAYER_ATTACK_COOLDOWN = 0.35
-COMBO_WINDOW = 0.52
+from last_echo.constants import (PLAYER_DAMAGE, SLASH_RANGE, SLASH_DURATION, SLASH_ARC_HALF_DEGREES,
+    SLASH_DAMAGE_START, SLASH_DAMAGE_END, PLAYER_ATTACK_COOLDOWN, COMBO_WINDOW)
 
 DEBUG_CORRIDOR_COLOR = (40, 90, 140)
 DEBUG_ROOM_PALETTE = [
@@ -109,7 +104,8 @@ class Player:
         self.health = 100
         self.speed = PLAYER_SPEED
         self.radius = PLAYER_RADIUS
-        self.damage = 12
+        self.damage = PLAYER_DAMAGE
+        self.buffer = 0
         self.aim_x, self.aim_y = 1.0, 0.0
         self.dash_time = 0.0
         self.dash_duration = DASH_DURATION
@@ -167,9 +163,11 @@ def slash_contains(origin_x, origin_y, direction_x, direction_y, target_x, targe
     forward = dx * direction_x + dy * direction_y
     lateral = abs(dx * direction_y - dy * direction_x)
     half_angle = math.radians(SLASH_ARC_HALF_DEGREES)
-    half_width = max(0.0, forward) * math.tan(half_angle)
-    return (-target_radius <= forward <= SLASH_RANGE + target_radius
-            and lateral <= half_width + target_radius)
+    if math.atan2(lateral, forward) <= half_angle:
+        return math.hypot(dx, dy) <= SLASH_RANGE + target_radius
+    along = min(SLASH_RANGE, max(0, forward*math.cos(half_angle)+lateral*math.sin(half_angle)))
+    return math.hypot(forward-along*math.cos(half_angle),
+                      lateral-along*math.sin(half_angle)) <= target_radius
 
 
 def slash_outline(player):
@@ -217,6 +215,8 @@ class Game:
         self.enemies = []
         self.effects = []
         self.score = 0
+        self.freeze = self.shake = 0
+        self.numbers = []
         self.rewards = Rewards()
         self.shop_options = []
         self.shop_bought = False
@@ -285,16 +285,24 @@ class Game:
     def walkable_at(self, x, y, radius=PLAYER_RADIUS):
         return can_stand(self.grid, x, y, radius)
 
-    def update(self, dt, move, shoot, aim, dash=False):
+    def update(self, dt, move, attack, aim, dash=False):
         if self.state != "playing":
             return
-        self.update_player(dt, move, shoot, aim, dash)
+        if attack and not self.player.attack_button_down:
+            self.player.buffer = .22
+        if self.freeze > 0 and not dash:
+            self.freeze -= dt
+            self.player.attack_button_down = bool(attack)
+            return
+        self.shake = max(0, self.shake-dt)
+        self.numbers = [(x,y,n,t-dt) for x,y,n,t in self.numbers if t>dt]
+        self.update_player(dt, move, attack, aim, dash)
         self.update_enemies(dt)
         self.update_effects(dt)
         self.rewards.collect(self.player)
         self.check_wave(dt)
 
-    def update_player(self, dt, move, shoot, aim, dash=False):
+    def update_player(self, dt, move, attack, aim, dash=False):
         player = self.player
         player.visual_hurt = max(0.0, getattr(player, "visual_hurt", 0.0) - dt)
         player.attack_time = max(0.0, player.attack_time - dt)
@@ -344,10 +352,13 @@ class Game:
         if length > 0.01:
             player.aim_x, player.aim_y = ax / length, ay / length
 
-        pressed = bool(shoot)
+        pressed = bool(attack)
         new_press = pressed and not player.attack_button_down
         player.attack_button_down = pressed
-        if new_press and player.attack_cooldown <= 0 and not player.visual_hurt:
+        player.buffer = .22 if new_press else max(0, player.buffer-dt)
+        if player.buffer and player.attack_cooldown <= 1e-8 and not player.visual_hurt:
+            player.buffer = 0
+            player.special = bool(player.combo_timer and player.dash_time)
             player.swing = ("DashAttack" if player.dash_time > 0 else
                             "Attack3" if player.combo_timer > 0 else "Attack1")
             player.attack_pose = CLIPS[player.swing][0]
@@ -379,7 +390,13 @@ class Game:
             if not clear_view(self.grid, player.x, player.y, enemy.x, enemy.y):
                 continue
             player.slash_hits.add(enemy)
-            enemy.health -= player.damage
+            damage = round(player.damage * (2 if player.special else
+                            1.5 if player.swing == "DashAttack" else
+                            1.3 if player.swing == "Attack3" else 1))
+            enemy.health -= damage
+            self.freeze, self.shake = .035, .09
+            self.numbers.append((enemy.x,enemy.y,damage,.45))
+            enemy.x, enemy.y = slide_move(self.grid, enemy.x, enemy.y, dx*.16, dy*.16, enemy.radius)
             enemy.hit_flash = 0.15
             self.effects.append(Effect(enemy.x, enemy.y, (255, 190, 90), 0.2, 0.2))
             if enemy.health <= 0:
@@ -431,7 +448,7 @@ class Game:
                 enemy.repath_timer = 0.45 + self.rng.random() * 0.3
                 path_budget -= 1
 
-            # Advance past reached waypoints and never overshoot the next one.
+            # Advance past reached waypoints and never overattack the next one.
             while enemy.path and math.hypot(enemy.path[0][0] - enemy.x,
                                              enemy.path[0][1] - enemy.y) < 0.08:
                 enemy.path.pop(0)
@@ -717,6 +734,9 @@ def draw_player(player, cam):
         px, py = render_world_to_screen(tx, ty, cam)
         draw_hunter_ghost(screen, px, py + round(cam.zoomed_half_height), s,
                           player.dash_direction, life)
+    if player.attack_time and .25 < player.attack_elapsed/player.attack_duration < .85:
+        arc = [render_world_to_screen(a,b,cam) for a,b in slash_outline(player)[1:]]
+        pygame.draw.lines(screen, GOLD if player.special else (187,245,230), False, arc, max(1,round(s)))
     draw_hunter(screen, player, x, y, s)
 
 
@@ -1200,6 +1220,7 @@ async def main():
     camera_debug = False
     while running:
         dash_requested = False
+        clicked = False
         raw_dt = clock.tick(60) / 1000
         smoothed_dt = smoothed_dt * 0.8 + raw_dt * 0.2
         dt = min(0.05, smoothed_dt)
@@ -1256,6 +1277,8 @@ async def main():
                     game.reroll_shop()
                 elif event.key == pygame.K_ESCAPE:
                     game.leave_shop()
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                clicked = True
             elif event.type == pygame.MOUSEWHEEL:
                 if event.y > 0:
                     cam.set_zoom(round(cam.zoom * 2) / 2 + 0.5)
@@ -1320,7 +1343,7 @@ async def main():
         game.player.visual_running = keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]
 
         if menu is None:
-            game.update(dt, (mc, mr), pygame.mouse.get_pressed()[0], aim, dash_requested)
+            game.update(dt, (mc, mr), clicked, aim, dash_requested)
             if game.state == "gameover":
                 menu = "gameover"
             elif game.state == "won":
@@ -1362,7 +1385,7 @@ async def main():
 
         # Round the camera once, after the player and camera have moved.
         view = copy.copy(cam)
-        view.x, view.y = round(cam.x), round(cam.y)
+        view.x, view.y = round(cam.x + game.shake*35*math.sin(player.clock*130)), round(cam.y)
         render_map.enemy_animations.update(game.enemies, dt if menu is None else 0)
         background.draw(screen, view, pygame.time.get_ticks() / 1000)
         render_map.draw_cached_floor(view, debug)
@@ -1381,6 +1404,12 @@ async def main():
         if debug:
             draw_hitboxes(render_map, game, view)
 
+        for x,y,n,t in game.numbers:
+            u,v = render_world_to_screen(x,y,view)
+            screen.blit(text_image(font,str(n),GOLD),(u,v-95+round(t*90)))
+            for i in range(6):
+                d = 60*(.45-t)
+                pygame.draw.circle(screen,GOLD,(u+d*math.cos(i),v+d*math.sin(i)),max(1,int(t*7)))
         draw_hud(game, render_map, view)
         if game.state == "shop" and menu is None:
             draw_shop(game)

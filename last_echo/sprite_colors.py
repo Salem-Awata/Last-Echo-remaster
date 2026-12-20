@@ -34,10 +34,10 @@ def recolor_sprite(sprite, hue_shift, saturation, brightness):
             h, s, v, a = color.hsva
             # Pull each color toward the palette so warm caps and blue sides
             # stay in the same color family.
-            hue_delta = (target_hue - h + 180) % 360 - 180
-            color.hsva = ((h + hue_delta * 0.9) % 360, s * 0.4 + saturation * 0.6,
-                          min(100, v * brightness), a)
-            result.set_at((x, y), color)
+            native = color[:3]
+            color.hsva = (target_hue, saturation,
+                          min(100, v * (.65 + .35 * brightness)), a)
+            result.set_at((x, y), pygame.Color(*native,color.a).lerp(color, .32))
     return result
 
 

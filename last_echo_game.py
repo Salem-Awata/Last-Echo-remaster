@@ -46,7 +46,8 @@ from last_echo.npc_states import (npc_goal, update_attack_state, clear_view, ATT
                         attack_contains, attack_outline)
 from last_echo.character_sprites import draw_hunter, draw_hunter_ghost, hunter_state, hunter_frame, CLIPS
 from last_echo.audio import Audio
-from last_echo.assets_config import ACTORS, VARIANTS, REGIONS, PAVING
+from last_echo.asset_visuals import scenery, islands, wood
+from last_echo.assets_config import STAIRS, ACTORS, VARIANTS, REGIONS, PAVING
 from last_echo.camera import Camera
 from last_echo.collision import can_stand, cell_half_size, slide_move
 from last_echo.gate_visuals import draw_gate
@@ -653,12 +654,17 @@ class Game:
                 self.next_wave_pending = False
                 self.next_wave_generator = None
                 return
+            self.exit_cell = min((c for c in self.generator.doors if self.grid.is_traversable(*c)),
+                                 key=lambda c:math.dist(c,(self.player.x,self.player.y)),
+                                 default=self.generator.spawn)
             self.wave_break = 3.0
             return
         if self.next_wave_pending and self.next_wave_generator is None:
             # Keep the intro screen up until the prepared map is ready.
             self.wave_break = 0.05
             return
+        if hasattr(self,"exit_cell") and math.dist(self.exit_cell,(self.player.x,self.player.y))<.7:
+            self.wave_break = min(dt,self.wave_break)
         self.wave_break -= dt
         if self.wave_break <= 0:
             if not self.shop_completed:
@@ -982,7 +988,11 @@ def build_render_queue(render_map, game, cam, debug=False):
             add(depth, PROP_LAYER, "prop", (wx, wy, kind, render_map.room_palettes.get((wx, wy), "cold")),
                 (sx, sy + cam.zoomed_half_height))
 
-    for wx, wy in render_map.door_positions:
+    exits = []
+    if game.wave_break and hasattr(game,"exit_cell"):
+        ex,ey = game.exit_cell
+        exits.append(((ex-ey)*HALF_WIDTH,(ex+ey)*HALF_HEIGHT))
+    for wx, wy in exits:
         sx, sy = projected_world(wx, wy, cam)
         if on_screen(sx, sy, margin=max(120, math.ceil(70 * cam.zoom))):
             depth = (wx / HALF_WIDTH + wy / HALF_HEIGHT) / 2
@@ -1007,7 +1017,10 @@ def draw_render_item(item, cam, animations=None):
     if item.kind == "gate":
         wx, wy, opened = item.data
         sx, sy = projected_world(wx, wy, cam)
-        draw_gate(screen, sx, sy + cam.zoomed_half_height, cam.zoom, opened)
+        arch = scenery(-1,cam.zoom)
+        y = sy + cam.zoomed_half_height
+        pygame.draw.ellipse(screen,CYAN,(sx-14*cam.zoom,y-16*cam.zoom,28*cam.zoom,18*cam.zoom))
+        screen.blit(arch,arch.get_rect(midbottom=(sx,y)))
         return
     if item.kind == "wall":
         wx, wy = item.data[:2]
@@ -1135,6 +1148,15 @@ class RenderMap:
         from last_echo.moon_visuals import tower_frame
 
         warm_actors({e.skin for e in enemies}, zoom)
+        scenery(-1,zoom)
+        if self.biome == "dusk":
+            for i in range(2):
+                scenery(i,zoom)
+        for kind in PROPS:
+            if kind.startswith("destructible"):
+                wood(kind,max(1,round(34*zoom)))
+        for index in STAIRS:
+            prop_sprite(index,max(1,round(30*zoom)),self.biome)
         width = max(1, round(48 * zoom))
         for tile, shade in set(self.floor_styles.values()) | {(2, -9)}:
             terrain_tile(tile, width, shade, self.biome)
@@ -1164,17 +1186,19 @@ class RenderMap:
 
     def draw_cached_floor(self, cam, debug):
         """Cache small world-space chunks so walking never rebuilds the whole view."""
+        if self.biome=="dusk" and not debug:
+            islands(screen,cam)
         chunk_size = 256
         key = (cam.zoom, debug)
         if key != self.chunk_key:
             self.chunk_key = key
             self.chunk_index = {}
             self.chunks.clear()
-            for floor in self.floors:
+            for floor in sorted(self.floors,key=lambda f:f[1]):
                 wx, wy = floor[:2]
                 px, py = round(wx * cam.zoom), round(wy * cam.zoom)
                 hw = math.ceil(cam.zoomed_half_width) + 2
-                th = math.ceil(cam.zoomed_tile_height) + 2
+                th = math.ceil(2*cam.zoomed_tile_height) + 2
                 for cy in range((py - 2) // chunk_size, (py + th) // chunk_size + 1):
                     for cx in range((px - hw) // chunk_size, (px + hw) // chunk_size + 1):
                         self.chunk_index.setdefault((cx, cy), []).append(floor)
@@ -1199,7 +1223,10 @@ class RenderMap:
                         tile, shade = self.floor_styles[(wx, wy)]
                         palette = self.room_palettes.get((wx, wy), "cold")
                         draw_floor(x, y, color, False, 14, cam, None if debug else tile, chunk, shade, palette)
-                        if cell == CORRIDOR and not debug and not door and (wx//HALF_WIDTH)%3 == 0:
+                        if door and not debug:
+                            stairs = prop_sprite(STAIRS[(wx//HALF_WIDTH)%3],max(1,round(30*cam.zoom)),palette)
+                            chunk.blit(stairs,stairs.get_rect(midbottom=(x,y+cam.zoomed_tile_height)))
+                        if not debug and (door or cell == CORRIDOR and (wx//HALF_WIDTH)%3 == 0):
                             slab = prop_sprite(PAVING[(wy//HALF_HEIGHT)%2],max(1,round(22*cam.zoom)),palette)
                             chunk.blit(slab,slab.get_rect(center=(x,y+cam.zoomed_half_height)))
                         mark = self.floor_marks.get((wx, wy))

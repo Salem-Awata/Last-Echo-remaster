@@ -106,7 +106,7 @@ PROPS = {"wall":26,"cover":34,"destructible_crate":35,"destructible_barrel":33}
 # Seven floor weights, border heights, corner pair, edge caps, trees, trap and mote colors.
 REGIONS = {
     "cold": ((6,38,34,10,6,3,3),.75,(26,27),(10,11,12),(42,43),(106,236,255),(19,47,63)), # ice and fir
-    "ash": ((7,19,21,17,14,12,10),.45,(26,27),(30,31,32),(40,41),(255,134,45),(75,32,14)), # ruins and cinders
+    "ash": ((7,19,21,17,14,12,10),.45,(26,27),(11,10,12),(40,41),(255,134,45),(75,32,14)), # ruins and cinders
     "dusk": ((12,15,16,24,17,9,7),.26,(26,27),(10,12,11),(42,43,44),(231,143,255),(54,24,76)), # overgrown slopes
 }
 STRAIGHTS = ((21,22),(23,24))  # Orient along each isometric axis.
@@ -118,13 +118,13 @@ PALETTES = {'ash': (350, 48, 0.77),
  'gold': (42, 52, 0.96)}
 BIOMES = {'ash': {'corridor': (72, 48, 57),
          'floor': (59, 39, 49),
-         'name': 'Ash Citadel'},
+         'name': 'Ember Wilds'},
  'cold': {'corridor': (42, 67, 87),
           'floor': (26, 50, 68),
           'name': 'Steel Archive'},
  'dusk': {'corridor': (61, 48, 92),
           'floor': (48, 37, 76),
-          'name': 'Violet Vault'}}
+          'name': 'Void Marsh'}}
 RUNTIME_SHEETS = tuple(sorted({p for clips in SHEETS.values() for p,_ in clips.values()} |
                         {p.relative_to(ROOT).as_posix() for p in (ATLAS,TOWER,MAGE,*[v[0] for v in DIRECTIONAL.values()])}))
 
@@ -162,3 +162,5 @@ HUNTER_FEET = {"jump_down_attack":33, "jump_up_attack":1, "idle_up_attack":2,
                "attack":2, "alternate":2, "special_dash":2}
 COMPACT_PIVOTS = {"long_attack":(16,18,19,97,96,98,108,110,99,93,89,96,98,19,17),
                   "long_dash":(18,96,93,94,96,96,18,19,20,19)}
+
+STAIRS = (30,31,32)  # Transition masonry, separate from the walkable plane.

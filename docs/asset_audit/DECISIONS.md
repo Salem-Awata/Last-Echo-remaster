@@ -51,3 +51,5 @@
 
 - [Hunter comparison](after/hunter_cuts.png) at native scale shows comparable body height but 118 translates across the canvas and 120 reverses direction halfway. Keep 105 and 119. COMPACT_HUNTER enables the older cuts with individual pivot corrections. A chained dash strike uses 108. Upward swings use 125 then 121, downward swings use 123. No free jumping.
 - [Boss attack comparison](after/third_attack.png) shows the long set adds three spinning silhouettes and two lead-out frames. Keep 144/143/141 and let the authored end play forward. Other recoveries hold the last attack frame.
+
+- [Same room before and after](after/depth.png). Full 32 by 32 cubes with depth-sorted chunks restore side faces. A first hue rotation made Archive stone pink. The final 32% RGB blend preserves native caps and navy sides. The closest door opens when a sector clears. Reaching it skips the remaining countdown. Automatic transition remains available.

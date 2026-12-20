@@ -26,10 +26,7 @@ def terrain_source(tile_id):
     if sheet is None:
         return None
     cell = sheet.subsurface(((tile_id % 7) * 32, 0, 32, 32)).copy()
-    mask = pygame.Surface((32, 32), pygame.SRCALPHA)
-    pygame.draw.polygon(mask, (255, 255, 255, 255), [(16, 0), (31, 8), (16, 16), (0, 8)])
-    cell.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
-    return cell.subsurface((0, 0, 32, 16)).copy()
+    return cell
 
 
 @lru_cache(maxsize=768)
@@ -37,7 +34,7 @@ def terrain_tile(tile_id, width, shade=0, palette="cold"):
     source = terrain_source(tile_id)
     if source is None:
         return None
-    tile = pygame.transform.scale(palette_sprite(source, palette), (width, max(1, width // 2)))
+    tile = pygame.transform.scale(palette_sprite(source, palette), (width, width))
     if shade:
         amount = abs(shade) * 3
         mode = pygame.BLEND_RGB_ADD if shade > 0 else pygame.BLEND_RGB_SUB
@@ -127,6 +124,10 @@ def prop_sprite(index, width, palette="cold"):
 
 
 def draw_moon_prop(surface, kind, x, foot_y, zoom, palette="cold"):
+    if kind.startswith("destructible"):
+        image = wood(kind,max(1,round(34*zoom)))
+        surface.blit(image,image.get_rect(midbottom=(x,foot_y+round(6*zoom))))
+        return True
     index = PROPS[kind]
     width = max(1, round((20 if index == 33 else 40) * zoom))
     image = prop_sprite(index, width, palette)
@@ -134,16 +135,6 @@ def draw_moon_prop(surface, kind, x, foot_y, zoom, palette="cold"):
         return False
     rect = image.get_rect(midbottom=(x,foot_y+round(5*zoom)))
     surface.blit(image,rect)
-    # Brass braces distinguish both destructibles from ordinary cover.
-    if kind.startswith("destructible"):
-        inset = rect.inflate(-rect.w//4,-rect.h//3)
-        pen = max(1,round(zoom))
-        if kind.endswith("crate"):
-            pygame.draw.line(surface,(239,172,87),inset.topleft,inset.bottomright,pen)
-            pygame.draw.line(surface,(239,172,87),inset.topright,inset.bottomleft,pen)
-        else:
-            for y in (inset.top,inset.bottom):
-                pygame.draw.line(surface,(242,117,65),(inset.left,y),(inset.right,y),pen)
     return True
 
 @lru_cache(maxsize=64)
@@ -249,3 +240,44 @@ def draw_traps(surface,game,view,biome):
             w,h = hw*scale,hh*scale
             pygame.draw.polygon(surface,color,[(u,v+hh-h),(u+w,v+hh),(u,v+hh+h),(u-w,v+hh)],
                                 0 if phase>.86 else max(1,round(view.zoom)))
+
+@lru_cache(64)
+def wood(kind, width):
+    """Warm planked box or coopered cask with iron hoops."""
+    s = pygame.Surface((32,32),pygame.SRCALPHA)
+    dark, sun, grain = "#43232a", "#ffcd76", "#bc6030"
+    if kind.endswith("crate"):
+        pygame.draw.polygon(s,dark,[(1,9),(16,2),(31,9),(31,24),(16,31),(1,24)])
+        pygame.draw.polygon(s,sun,[(3,9),(16,3),(29,9),(16,15)])
+        for x,dx,c in [(3,12,grain),(29,-12,"#884124")]:
+            pygame.draw.polygon(s,c,[(x,11),(x+dx,17),(x+dx,29),(x,23)])
+            for dy in (12,22):
+                pygame.draw.line(s,"#ef9c49",(x,dy),(x+dx,40-dy),2)
+        pygame.draw.line(s,grain,(10,6),(22,12),2)
+    else:
+        pygame.draw.rect(s,dark,(5,3,22,28),border_radius=7)
+        pygame.draw.rect(s,grain,(7,5,17,24),border_radius=5)
+        for x in (9,14,19):
+            pygame.draw.line(s,"#e48a38",(x,8),(x,26),2)
+        for y in (10,21):
+            pygame.draw.arc(s,"#372f40",(5,y-3,22,9),3.14,6.29,3)
+        pygame.draw.ellipse(s,sun,(6,2,20,9))
+        pygame.draw.ellipse(s,grain,(9,4,14,5))
+    return pygame.transform.scale(s,(width,width))
+
+
+@lru_cache(24)
+def scenery(index, zoom):
+    from last_echo.assets_config import GATE, MOSS, ISLANDS
+    if index < 0:
+        return pygame.transform.scale_by(load_image(GATE),zoom*.74)
+    image = pygame.transform.scale_by(load_image(MOSS).subsurface(ISLANDS[index]),zoom*.8)
+    image.set_alpha(155)
+    return image
+
+
+def islands(surface, cam):
+    for i in range(8):
+        x = (i*419-cam.x*.16) % 1770 - 380
+        y = (i*213-cam.y*.12) % 1100 - 210
+        surface.blit(scenery(i%2,cam.zoom),(x,y))

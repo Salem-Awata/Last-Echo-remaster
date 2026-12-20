@@ -45,6 +45,7 @@ from last_echo.constants import (
 from last_echo.npc_states import (npc_goal, update_attack_state, clear_view, ATTACK_PROFILES,
                         attack_contains, attack_outline)
 from last_echo.character_sprites import draw_hunter, draw_hunter_ghost, hunter_state, hunter_frame, CLIPS
+from last_echo.audio import Audio
 from last_echo.camera import Camera
 from last_echo.collision import can_stand, cell_half_size, slide_move
 from last_echo.gate_visuals import draw_gate
@@ -122,6 +123,7 @@ class Player:
         self.attack_duration = SLASH_DURATION
         self.attack_cooldown = 0.0
         self.attack_button_down = False
+        self.special = False
         self.attack_pose = "attack"
         self.attack_direction = (1.0, 0.0)
         self.attack_elapsed = 0.0
@@ -247,6 +249,9 @@ class Game:
         self.grid = generator.grid
         self.rooms = generator.rooms
         self.player.x, self.player.y = map(float, generator.spawn)
+        self.player.dash_trail.clear()
+        self.player.attack_time = self.player.combo_timer = self.player.dash_time = 0
+        self.player.buffer = 0
         self.enemies = []
         self.effects = []
         self.rewards.drops.clear()
@@ -350,6 +355,8 @@ class Game:
         player.attack_time = max(0.0, player.attack_time - dt)
         player.attack_cooldown = max(0.0, player.attack_cooldown - dt)
         player.combo_timer = max(0.0, player.combo_timer - dt)
+        if not player.combo_timer and not player.attack_time:
+            player.combo_step = 0
         old_x, old_y = player.x, player.y
         mc, mr = move
         # Screen-space directions have equal speed on the isometric view.
@@ -415,8 +422,8 @@ class Game:
                 ghost = copy.copy(player)
                 ghost.slash_hits = set()
                 self.echoes.append((.28+.14*index,ghost))
-            player.combo_step = 1 if player.attack_pose == "attack" else 0
-            player.combo_timer = player.window if player.combo_step else 0.0
+            player.combo_step = {"Attack1":1,"Attack3":2,"DashAttack":0}[player.swing]
+            player.combo_timer = player.window if player.combo_step == 1 else 0.0
 
         facing = player.attack_direction if player.attack_time else player.visual_motion
         if abs(facing[0] - facing[1]) > 1e-6:
@@ -453,7 +460,7 @@ class Game:
             if not clear_view(self.grid, player.x, player.y, enemy.x, enemy.y):
                 continue
             player.slash_hits.add(enemy)
-            damage = round(player.damage * (2 if player.special else
+            damage = round(player.damage * (2+player.rush if player.special else
                             1.5+player.rush if player.swing == "DashAttack" else
                             1.3+player.finish if player.swing == "Attack3" else 1))
             damage += 6 if self.boost else 0
@@ -548,6 +555,8 @@ class Game:
                 continue
 
             goal = npc_goal(self.grid, enemy, player, dt)
+            if enemy.kind == "phantom" and dist < 5 or enemy.kind == "ranger" and dist <= reach and not visible:
+                goal = (round(player.x),round(player.y))
             if goal is None:
                 continue
             start = (round(enemy.x), round(enemy.y))
@@ -1397,7 +1406,8 @@ async def main():
 
     running = True
     smoothed_dt = 1 / 60
-    quality = True
+    audio = Audio()
+    shake_enabled = quality = True
     camera_debug = False
     while running:
         dash_requested = False
@@ -1428,7 +1438,13 @@ async def main():
                         else:
                             menu = None
             elif menu is not None and event.type == pygame.KEYDOWN:
-                if menu == "title" and event.key in (pygame.K_d, pygame.K_f):
+                if menu == "pause" and event.key == pygame.K_v:
+                    audio.volume = 0 if audio.volume >= .95 else min(1,audio.volume+.2)
+                elif menu == "pause" and event.key == pygame.K_s:
+                    shake_enabled = not shake_enabled
+                elif menu == "pause" and event.key == pygame.K_F3:
+                    quality = not quality
+                elif menu == "title" and event.key in (pygame.K_d, pygame.K_f):
                     challenge = int(date.today().strftime("%Y%m%d")) if event.key == pygame.K_d else 42
                     pending_load = (challenge,1,None)
                     menu = None
@@ -1536,7 +1552,21 @@ async def main():
         game.player.visual_running = keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]
 
         if menu is None:
+            before = (player.attack_cooldown, player.dash_cooldown, game.rewards.coins,player.health)
             game.update(dt, (mc, mr), clicked, aim, dash_requested)
+            if player.attack_cooldown > before[0]:
+                audio.play("slash")
+            if player.dash_cooldown > before[1]:
+                audio.play("dash")
+            if game.rewards.coins > before[2]:
+                audio.play("pickup")
+            if game.freeze == .035 or player.health < before[3]:
+                audio.play("hit")
+            if game.state == "shop" and not getattr(game,"announced",False):
+                audio.play("level")
+                game.announced = True
+            if game.state == "playing":
+                game.announced = False
             if game.state == "gameover":
                 menu = "gameover"
             elif game.state == "won":
@@ -1581,8 +1611,9 @@ async def main():
             cam.center_on(player.x, player.y)
 
         # Round the camera once, after the player and camera have moved.
+        audio.play(render_map.biome,True)
         view = copy.copy(cam)
-        view.x, view.y = round(cam.x + game.shake*35*math.sin(player.clock*130)), round(cam.y)
+        view.x, view.y = round(cam.x + shake_enabled*game.shake*35*math.sin(player.clock*130)), round(cam.y)
         render_map.enemy_animations.update(game.enemies, dt if menu is None else 0)
         background.draw(screen, view, pygame.time.get_ticks() / 1000)
         render_map.draw_cached_floor(view, debug)
@@ -1622,7 +1653,13 @@ async def main():
         if game.state == "shop" and menu is None:
             draw_shop(game)
         if menu is not None:
-            draw_menu(menu, game)
+            if menu != "gameover" or pygame.time.get_ticks()/1000-getattr(player,"sprite_death_start",0) >= .8:
+                draw_menu(menu, game)
+            if menu == "pause":
+                panel(screen,pygame.Rect(360,545,560,85))
+                options = f"V  Volume {audio.volume:.0%}    S  Shake {shake_enabled}    F3  Atmosphere {quality}"
+                screen.blit(text_image(small_font,options,CYAN),(390,562))
+                screen.blit(text_image(small_font,"LMB Slash    RMB Dash    M Map    F1 Range    F2 State",TEXT),(390,593))
         if camera_debug:
             text = (f"{hunter_state(player)}   FRAME {hunter_frame(player)[1]+1}   "
                     f"{'LEFT' if player.left else 'RIGHT'}   COMBO {player.combo_step}")

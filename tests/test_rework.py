@@ -56,3 +56,8 @@ class Rework(unittest.TestCase):
             self.assertTrue(game.enemies,seed)
             for e in game.enemies:
                 self.assertTrue(game.walkable_at(e.x,e.y,e.radius),seed)
+
+    def test_silent_fallback(self):
+        from unittest.mock import patch
+        with patch("pygame.mixer.get_init",return_value=None):
+            g.Audio().play("slash")

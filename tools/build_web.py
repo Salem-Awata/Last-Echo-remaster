@@ -9,7 +9,7 @@ STAGE = ROOT / "build" / "web_stage"
 sys.path.insert(0, str(ROOT))
 from last_echo.character_sprites import RUNTIME_SHEETS
 MODULES = (
-    "main.py", "last_echo_game.py", "last_echo/__init__.py", "last_echo/camera.py", "last_echo/collision.py", "last_echo/constants.py",
+    "main.py", "last_echo/audio.py", "last_echo_game.py", "last_echo/__init__.py", "last_echo/camera.py", "last_echo/collision.py", "last_echo/constants.py",
     "last_echo/enemy_visuals.py", "last_echo/enemy_navigation.py", "last_echo/character_sprites.py", "last_echo/npc_states.py", "last_echo/gate_visuals.py", "last_echo/grid_flags.py", "last_echo/iso_projection.py",
     "last_echo/knight_sprites.py", "last_echo/asset_visuals.py", "last_echo/moon_visuals.py", "last_echo/mapgen.py",
     "last_echo/render_queue.py", "last_echo/rewards.py", "last_echo/sprite_colors.py", "last_echo/templates.py",

@@ -248,8 +248,7 @@ def select_clip(pose):
     if state in ("hurt","die"):
         t = pose.elapsed/(.15 if state=="hurt" else DEATH_TIME.get(skin,.4))
         if not clip_length(skin,state):
-            clip = "idle"
-            effect = "hurt" if state=="hurt" else min(5,int(t*6))
+            return "idle",0,"hurt" if state=="hurt" else min(5,int(t*6))
     else:
         part = ("windup","attack","recover").index(state)
         t = min(1,pose.elapsed/ATTACK_PROFILES[pose.kind][part])
@@ -280,3 +279,22 @@ def enemy_render(pose,height):
 
 def enemy_image(pose,height):
     return enemy_render(pose,height)[0]
+
+
+def warm_actors(skins, zoom):
+    height = max(1, round(32 * zoom))
+    for left in (True, False):
+        for clip, count in CLIPS.values():
+            for index in range(count):
+                action_frame("hunter", clip, index, left, height)
+        for opacity in range(0, 161, 20):
+            hunter_ghost(left, height, opacity)
+    for skin in skins:
+        height = max(8, round(ACTORS[skin][1] * zoom))
+        clips = DIRECTIONAL[skin][3] if skin in DIRECTIONAL else STRIPS[skin]
+        for facing in range(4 if skin in DIRECTIONAL else 2):
+            for clip in clips:
+                for index in range(clip_length(skin, clip)):
+                    enemy_cell(skin, clip, index, facing, height, None)
+            for effect in ("hurt", *range(6)):
+                enemy_cell(skin, "idle", 0, facing, height, effect)

@@ -1124,6 +1124,32 @@ class RenderMap:
         self.chunk_index = {}
         self.chunks = OrderedDict()
 
+    prepared_zoom = None
+
+    def prepare(self, enemies, zoom):
+        if zoom == self.prepared_zoom:
+            return
+        from last_echo.character_sprites import warm_actors
+        from last_echo.assets_config import PROPS, TOWER_IDLE
+        from last_echo.asset_visuals import wall_tile, terrain_tile
+        from last_echo.moon_visuals import tower_frame
+
+        warm_actors({e.skin for e in enemies}, zoom)
+        width = max(1, round(48 * zoom))
+        for tile, shade in set(self.floor_styles.values()) | {(2, -9)}:
+            terrain_tile(tile, width, shade, self.biome)
+        for shade, cracked, palette, piece, tree in set(self.wall_styles.values()):
+            wall_tile(piece, width, shade, cracked, palette)
+            if tree is not None:
+                prop_sprite(tree, max(2, round(width * .78)), palette)
+        for index in PROPS.values():
+            prop_sprite(index, max(1, round((20 if index == 33 else 40) * zoom)), self.biome)
+        for index in PAVING:
+            prop_sprite(index, max(1, round(22 * zoom)), self.biome)
+        for frame in TOWER_IDLE:
+            tower_frame(max(2, round(38 * zoom)), frame, self.biome)
+        self.prepared_zoom = zoom
+
     def visible_static(self, cam, kind):
         """Return nearby static objects, including their sprite margins."""
         margin = 70
@@ -1622,6 +1648,7 @@ async def main():
         audio.play(render_map.biome,True)
         view = copy.copy(cam)
         view.x, view.y = round(cam.x + shake_enabled*game.shake*35*math.sin(player.clock*130)), round(cam.y)
+        render_map.prepare(game.enemies, view.zoom)
         render_map.enemy_animations.update(game.enemies, dt if menu is None else 0)
         background.draw(screen, view, pygame.time.get_ticks() / 1000)
         render_map.draw_cached_floor(view, debug)

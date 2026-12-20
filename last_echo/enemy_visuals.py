@@ -151,11 +151,26 @@ class EnemyAnimations:
         return self.live.get(id(enemy))
 
 
+@lru_cache(1024)
+def rim(image):
+    mask = pygame.mask.from_surface(image)
+    edge = mask.to_surface(setcolor=(12,16,30,210),unsetcolor=(0,0,0,0))
+    result = pygame.Surface((image.get_width()+2,image.get_height()+2),pygame.SRCALPHA)
+    for offset in ((0,1),(2,1),(1,0),(1,2)):
+        result.blit(edge,offset)
+    result.blit(image,(1,1))
+    return result
+
+
 def draw_enemy_pose(surface, pose, x, foot_y, zoom):
     skin = pose.skin or pose.kind
     size = max(8,round(ACTORS[skin][1]*zoom))
     image,offset = enemy_render(pose,size)
-    surface.blit(image,image.get_rect(midbottom=(round(x),round(foot_y)+offset)))
+    rect = image.get_rect(midbottom=(round(x),round(foot_y)+offset))
+    if pose.state=="die":
+        surface.blit(image,rect)
+    else:
+        surface.blit(rim(image),rect.move(-1,-1))
 
 
 def draw_enemy_sprite(surface, enemy, x, foot_y, zoom, pose=None):

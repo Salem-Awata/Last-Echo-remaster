@@ -1074,9 +1074,9 @@ def draw_enemy(enemy, cam, pose=None):
                 u,v = render_world_to_screen(px,py,cam)
                 trail.set_alpha(int(750*t))
                 screen.blit(trail,trail.get_rect(midbottom=(u,v+cam.zoomed_half_height)))
-    radius = max(3,round(enemy.radius*34*s))
+    radius = max(3,round(enemy.radius*39*s))
     shadow = pygame.Rect(x-radius,y-radius//2,2*radius,radius)
-    pygame.draw.ellipse(screen,(33,31,43),shadow)
+    pygame.draw.ellipse(screen,(19,23,37),shadow)
     if enemy.elite:
         pygame.draw.ellipse(screen,GUARD,shadow.inflate(8,4),2)
     draw_enemy_sprite(screen, enemy, x, y, s, pose)
@@ -1159,9 +1159,41 @@ def build_render_queue(render_map, game, cam, debug=False):
 
 def draw_scene(render, game, cam, debug=False, verify=False):
     items = build_render_queue(render, game, cam, debug)
+    from last_echo.character_sprites import enemy_render
+    foreground = []
+    obscured = set()
+    for item in reversed(items):
+        x,y = item.foot_anchor
+        if item.kind in ("wall","prop","gate"):
+            height = 88 if item.kind=="wall" and len(item.data[2])>4 and item.data[2][4]!=None else 54 if item.kind=="prop" and item.data[2]=="pillar" else 31
+            foreground.append(pygame.Rect(x-24*cam.zoom,y-height*cam.zoom,48*cam.zoom,(height+10)*cam.zoom))
+        elif item.kind=="enemy":
+            body = pygame.Rect(x-13*cam.zoom,y-39*cam.zoom,26*cam.zoom,40*cam.zoom)
+            if body.collidelist(foreground)>=0:
+                obscured.add(item.sequence)
+    covered = []
     for item in items:
-        if item.kind != "player":
-            draw_render_item(item,cam,render.enemy_animations)
+        if item.kind == "player":
+            continue
+        draw_render_item(item,cam,render.enemy_animations)
+        if item.sequence in obscured:
+            pose = render.enemy_animations.pose_for(item.data)
+            if pose is None:
+                continue
+            x,y = item.foot_anchor
+            image,offset = enemy_render(pose,max(8,round(ACTORS[pose.skin or pose.kind][1]*cam.zoom)))
+            box = image.get_rect(midbottom=(round(x),round(y)+offset))
+            rect = box.clip(screen.get_rect())
+            if rect:
+                covered.append((rect,screen.subsurface(rect).convert_alpha(),
+                                image.subsurface(rect.move(-box.x,-box.y))))
+    for rect,original,mask in covered:
+        overlay = pygame.Surface(rect.size,pygame.SRCALPHA)
+        pygame.transform.threshold(overlay,original,None,(0,0,0,255),
+                                   (191,205,234,130),1,screen.subsurface(rect).convert_alpha())
+        overlay.blit(mask,(0,0),special_flags=pygame.BLEND_RGBA_MIN)
+        overlay.fill((191,205,234),special_flags=pygame.BLEND_RGB_MAX)
+        screen.blit(overlay,rect)
     if verify:
         x,y = actor_foot_anchor(game.player,cam)
         rect = pygame.Rect(x-12*cam.zoom,y-32*cam.zoom,24*cam.zoom,26*cam.zoom)
@@ -1483,7 +1515,7 @@ def draw_hitboxes(render_map, game, cam):
             points.append((sx, sy + round(cam.zoomed_half_height)))
         elapsed = player.attack_elapsed / player.attack_duration
         active = SLASH_DAMAGE_START <= elapsed <= SLASH_DAMAGE_END
-        color = (255, 190, 60) if active else (80, 220, 255)
+        color = DANGER if active else GUARD
         overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
         pygame.draw.polygon(overlay, (*color, 42), points)
         screen.blit(overlay, (0, 0))

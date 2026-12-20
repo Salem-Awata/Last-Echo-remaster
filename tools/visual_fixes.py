@@ -5,6 +5,10 @@ import sys
 DEST = OUT/"fixes"
 
 
+def game_path(n):
+    return OUT.parents[2]/"build"/f"stage{n}.png"
+
+
 def scene(wave):
     g=game.Game(42,3)
     g.generator.config.wave=wave
@@ -39,7 +43,13 @@ if __name__=="__main__":
     game.init_display(42)
     n=int(sys.argv[1])
     pics=[scene(w) for w in ((3,8,13) if n==5 else (3,))]
-    old=pg.image.load(OUT/"cold.png" if n==1 else f"build/stage{n-1}.png")
+    DEST.mkdir(exist_ok=True,parents=True)
+    (OUT.parents[2]/"build").mkdir(exist_ok=True)
+    baseline = OUT/"cold.png" if n==1 else game_path(n-1)
+    if baseline.exists():
+        old=pg.image.load(baseline)
+    else:
+        old=pg.image.load(DEST/f"change{n}.png").subsurface((0,0,800,500))
     pg.image.save(pics[0],f"build/stage{n}.png")
     pair=pg.Surface((1600,500))
     for j,pic in enumerate((old,pics[0])):

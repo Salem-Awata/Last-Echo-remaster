@@ -73,16 +73,16 @@ SHEETS["ravager"] = {}  # Mage uses a directional grid instead of horizontal str
 # Source canvas anchor, display height, physical radius, facing mode and action split.
 # The same footprint is preserved for directional variants of each role.
 ACTORS = {
-    "stalker": ((52,58), 25, .26, "mirror", .5),  # Low blood creature, early anticipation.
-    "brute": ((53,59), 34, .29, "mirror", .43),  # Heavy blade needs a broader stance.
-    "ranger": ((57,80), 30, .22, "mirror", .19),  # Forward strikes match the beam.
-    "phantom": ((62,106), 31, .23, "mirror", .3),  # Keep the trailing blade outside the body.
-    "ravager": ((16,44), 31, .23, "directions", .5),  # Mage separates healing from tanking.
+    "stalker": ((52,58), 31, .26, "mirror", .5),  # Low blood creature, early anticipation.
+    "brute": ((53,59), 40, .29, "mirror", .43),  # Heavy blade needs a broader stance.
+    "ranger": ((57,80), 36, .22, "mirror", .19),  # Forward strikes match the beam.
+    "phantom": ((62,106), 37, .23, "mirror", .3),  # Keep the trailing blade outside the body.
+    "ravager": ((16,44), 36, .23, "directions", .5),  # Mage separates healing from tanking.
     "architect": ((83,87), 52, .34, "mirror", .35),  # Stable pivot through the long sweep.
-    "wolf": ((32,46), 23, .23, "directions", .4),  # Fast bite fits a flanker.
-    "badger": ((32,46), 21, .26, "directions", .45),  # Burrow anticipation for a rusher.
-    "boar": ((32,46), 28, .29, "directions", .5),  # Stocky charge fits the heavy role.
-    "stag": ((32,46), 33, .23, "directions", .5),  # Antlers mark the forest support.
+    "wolf": ((32,46), 29, .23, "directions", .4),  # Fast bite fits a flanker.
+    "badger": ((32,46), 27, .26, "directions", .45),  # Burrow anticipation for a rusher.
+    "boar": ((32,46), 34, .29, "directions", .5),  # Stocky charge fits the heavy role.
+    "stag": ((32,46), 37, .23, "directions", .5),  # Antlers mark the forest support.
 }
 PHASES = {1:("attack",)*3, 2:("alternate",)*3,
           3:("windup","special","recover")}  # Tie the warning to the actual pattern.

@@ -142,6 +142,9 @@ class Enemy:
         self.path = []
         self.repath_timer = 0.0
         self.hit_flash = 0.0
+        self.elite = False
+        self.pattern = 1
+        self.aura = 0
 
 
 class Effect:
@@ -248,13 +251,24 @@ class Game:
         self.wave_break = 0.0
         self.next_wave_error = ""
         self.shop_completed = False
+        self.threat = 1 + (number-1)//3
         count = ENEMY_COUNT_BASE + number
         for index in range(count):
             pos = self.find_spawn_point()
             if pos is not None:
                 enemy = Enemy(pos[0], pos[1], number)
                 enemy.kind = enemy_kind(number, index)
-                enemy.speed *= ENEMY_SPEED_SCALE[enemy.kind]
+                if number >= 3 and index and number < 15:
+                    pool = ("stalker","brute","phantom","ranger","ravager")
+                    enemy.kind = pool[(index+number) % min(5,number)]
+                enemy.elite = number >= 4 and index == 1
+                enemy.damage = (16 if enemy.kind in ("architect","brute") else 7) + self.threat
+                enemy.speed *= ENEMY_SPEED_SCALE[enemy.kind] * (1.45 if enemy.elite else 1)
+                if enemy.kind == "phantom":
+                    enemy.speed *= 1.55
+                    enemy.health = enemy.max_health = enemy.health//2
+                if enemy.kind == "brute":
+                    enemy.health = enemy.max_health = round(enemy.health*1.35)
                 if enemy.kind == "architect":
                     enemy.max_health = round(enemy.max_health * architect_health_scale(number))
                     enemy.health = enemy.max_health
@@ -409,6 +423,14 @@ class Game:
         player = self.player
         path_budget = 3  # Spread expensive searches over several frames.
         for enemy in self.enemies:
+            if enemy.kind == "ravager":
+                enemy.aura -= dt
+                if enemy.aura <= 0:
+                    enemy.aura = 3
+                    for ally in self.enemies:
+                        if ally is not enemy and math.hypot(enemy.x-ally.x,enemy.y-ally.y)<3:
+                            ally.health = min(ally.max_health, ally.health+5)
+                            self.effects.append(Effect(ally.x,ally.y,(85,245,150)))
             enemy.attack_timer = max(0.0, enemy.attack_timer - dt)
             enemy.hit_flash = max(0.0, enemy.hit_flash - dt)
             enemy.repath_timer -= dt
@@ -419,6 +441,7 @@ class Game:
             previous_phase = getattr(enemy, "attack_phase", "ready")
             hit = update_attack_state(enemy, dist, dt, visible)
             if enemy.attack_phase == "windup" and previous_phase == "ready":
+                enemy.pattern = architect_phase(enemy.health,enemy.max_health) if enemy.kind == "architect" else 1
                 enemy.attack_facing = (((player.x - enemy.x) / dist,
                                         (player.y - enemy.y) / dist)
                                        if dist > 0.001 else (1.0, 0.0))
@@ -429,7 +452,7 @@ class Game:
                 enemy.sprite_direction = (0 if sy >= 0 else 2) + (1 if sx < 0 else 0)
                 if (hit and player.dash_time <= 0
                         and attack_contains(enemy.kind, player.x - enemy.x,
-                                            player.y - enemy.y, (vx, vy))):
+                                            player.y - enemy.y, (vx, vy), enemy.pattern)):
                     player.health = max(0, player.health - enemy.damage)
                     player.visual_hurt = 0.15
                     player.attack_time = player.combo_timer = 0
@@ -748,7 +771,7 @@ def draw_enemy(enemy, cam, pose=None):
         progress = min(1.0, enemy.phase_time / windup)
         facing = getattr(enemy, "attack_facing", (1.0, 0.0))
         points = []
-        for dx, dy in attack_outline(enemy.kind, facing):
+        for dx, dy in attack_outline(enemy.kind, facing, enemy.pattern):
             sx, sy = render_world_to_screen(enemy.x + dx, enemy.y + dy, cam)
             points.append((sx, sy + round(cam.zoomed_half_height)))
         if len(points) > 2:
@@ -756,6 +779,12 @@ def draw_enemy(enemy, cam, pose=None):
             count = max(2, round(len(points) * progress))
             pygame.draw.lines(screen, (245, 90, 90), False, points[:count], 2)
     draw_enemy_sprite(screen, enemy, x, y, s, pose)
+    if enemy.elite:
+        pygame.draw.circle(screen,GOLD,(x,y-round(51*s)),5)
+    if enemy.kind == "ranger" and getattr(enemy,"attack_phase","") == "attack":
+        vx,vy = enemy.attack_facing
+        end = render_world_to_screen(enemy.x+4.6*vx,enemy.y+4.6*vy,cam)
+        pygame.draw.line(screen,(255,115,85),(x,y-round(cam.zoomed_half_height)),end,3)
     if enemy.health < enemy.max_health:
         w = max(2, round(24 * s))
         h = max(2, round(3 * s))

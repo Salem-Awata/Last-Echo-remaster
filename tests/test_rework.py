@@ -23,3 +23,8 @@ class Rework(unittest.TestCase):
         for i in range(24):
             game.update_player(1/60,(0,0),i in (0,12),(1,1))
         self.assertEqual(game.player.swing,"Attack3")
+
+    def test_elite(self):
+        game = g.Game(42,5)
+        self.assertTrue(any(e.elite for e in game.enemies))
+        self.assertEqual(len(set(e.kind for e in game.enemies)),6)

@@ -275,6 +275,8 @@ def select_clip(pose):
         split = ACTORS[skin][4]
         if skin=="architect":
             clip = PHASES[pose.phase][part]
+        elif skin=="ranger":
+            clip = "alternate"
         elif skin=="phantom":
             clip = ("turn","walk","walk")[part]
             if part == 2:
@@ -316,7 +318,7 @@ def warm_actors(skins, zoom):
     for skin in skins:
         height = max(8, round(ACTORS[skin][1] * zoom))
         clips = DIRECTIONAL[skin][3] if skin in DIRECTIONAL else STRIPS[skin]
-        for facing in range(4 if skin in DIRECTIONAL else 2):
+        for facing in range(len(DIRECTIONAL[skin][2]) if skin in DIRECTIONAL else 2):
             for clip in clips:
                 for index in range(clip_length(skin, clip)):
                     enemy_cell(skin, clip, index, facing, height, None)

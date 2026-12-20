@@ -47,7 +47,7 @@ from last_echo.npc_states import (npc_goal, update_attack_state, clear_view, ATT
 from last_echo.character_sprites import draw_hunter, draw_hunter_ghost, hunter_state, hunter_frame, CLIPS
 from last_echo.audio import Audio
 from last_echo.asset_visuals import scenery, islands, wood
-from last_echo.assets_config import TOWER_RUIN, TOWER_ATTACK, STAIRS, ACTORS, VARIANTS, REGIONS, PAVING
+from last_echo.assets_config import DEATH_TIME, TOWER_RUIN, TOWER_ATTACK, STAIRS, ACTORS, VARIANTS, REGIONS, PAVING
 from last_echo.camera import Camera
 from last_echo.collision import can_stand, cell_half_size, slide_move
 from last_echo.gate_visuals import draw_gate
@@ -154,7 +154,8 @@ class Enemy:
         self.hit_flash = 0.0
         self.elite = False
         self.pattern = 1
-        self.aura = 0
+        self.aura = 3
+        self.trail = []
 
 
 class Tower:
@@ -302,6 +303,7 @@ class Game:
         self.explored = set()
         self.traps = []
         self.broken = set()
+        self.boss_fall = 0
         self.towers = {c: Tower(*c) for c in self.grid.blocked
                        if self.grid.flag_at(*c).kind=="pillar"}
         self.trap_cycle = -1
@@ -387,7 +389,9 @@ class Game:
         self.numbers = [(x,y,n,t-dt) for x,y,n,t in self.numbers if t>dt]
         self.update_player(dt, move, attack, aim, dash)
         self.update_enemies(dt)
-        self.update_floor(dt)
+        self.boss_fall = max(0,self.boss_fall-dt)
+        if self.enemies or not self.boss_fall:
+            self.update_floor(dt)
         self.update_effects(dt)
         self.rewards.collect(self.player)
         self.check_wave(dt)
@@ -527,6 +531,8 @@ class Game:
             enemy.hit_flash = 0.15
             self.effects.append(Effect(enemy.x, enemy.y, (255, 190, 90), 0.2, 0.2))
             if enemy.health <= 0:
+                if enemy.kind=="architect":
+                    self.boss_fall = DEATH_TIME["architect"]
                 self.enemies.remove(enemy)
                 self.streak = min(10,self.streak+1)
                 self.award(kills=100, chain=10*(self.streak-1), risk=25*(self.threat-1),
@@ -592,6 +598,7 @@ class Game:
                         if ally is not enemy and math.hypot(enemy.x-ally.x,enemy.y-ally.y)<3:
                             ally.health = min(ally.max_health, ally.health+5)
                             self.effects.append(Effect(ally.x,ally.y,(85,245,150)))
+            enemy.trail = [(x,y,t-dt) for x,y,t in enemy.trail if t>dt]
             enemy.attack_timer = max(0.0, enemy.attack_timer - dt)
             enemy.hit_flash = max(0.0, enemy.hit_flash - dt)
             enemy.repath_timer -= dt
@@ -610,11 +617,16 @@ class Game:
                 # Keep the direction fixed during the warning so the player can move away.
                 vx, vy = getattr(enemy, "attack_facing", (1.0, 0.0))
                 sx, sy = vx - vy, (vx + vy) * 0.5
-                enemy.sprite_direction = (0 if sy >= 0 else 2) + (1 if sx < 0 else 0)
+                enemy.sprite_direction = (round(math.atan2(sy,sx)*4/math.pi)%8
+                                          if getattr(enemy,"skin",enemy.kind)=="ravager"
+                                          else (0 if sy >= 0 else 2) + (1 if sx < 0 else 0))
                 if (hit and player.dash_time <= 0
                         and attack_contains(enemy.kind, player.x - enemy.x,
                                             player.y - enemy.y, (vx, vy), enemy.pattern)):
                     self.take_hit(enemy.kind,enemy.damage)
+                if enemy.kind=="phantom" and enemy.attack_phase=="attack":
+                    enemy.trail.append((enemy.x,enemy.y,.14))
+                    enemy.x,enemy.y = slide_move(self.grid,enemy.x,enemy.y,vx*10*dt,vy*10*dt,enemy.radius)
                 continue
 
             goal = npc_goal(self.grid, enemy, player, dt)
@@ -655,7 +667,9 @@ class Game:
             if abs(enemy.visual_direction[0]) + abs(enemy.visual_direction[1]) > 0.00001:
                 vx, vy = enemy.visual_direction
                 sx, sy = vx - vy, (vx + vy) * 0.5
-                enemy.sprite_direction = (0 if sy >= 0 else 2) + (1 if sx < 0 else 0)
+                enemy.sprite_direction = (round(math.atan2(sy,sx)*4/math.pi)%8
+                                          if getattr(enemy,"skin",enemy.kind)=="ravager"
+                                          else (0 if sy >= 0 else 2) + (1 if sx < 0 else 0))
             if math.hypot(*enemy.visual_direction) < 0.00001:
                 enemy.repath_timer = min(enemy.repath_timer, 0.15)
 
@@ -698,7 +712,7 @@ class Game:
     def check_wave(self, dt):
         if self.state in ("won","gameover"):
             return
-        if self.enemies:
+        if self.enemies or self.boss_fall:
             return
         if self.wave_break <= 0:
             self.boost = False
@@ -989,6 +1003,21 @@ def draw_enemy(enemy, cam, pose=None):
             pygame.draw.polygon(screen, (125, 48, 62), points, 2)
             count = max(2, round(len(points) * progress))
             pygame.draw.lines(screen, (245, 90, 90), False, points[:count], 2)
+    if enemy.kind=="ravager" and enemy.aura<.8:
+        pygame.draw.ellipse(screen,(91,255,158),(x-102*s,y-51*s,204*s,102*s),3)
+        pygame.draw.line(screen,(91,255,158),(x-6*s,y-45*s),(x+6*s,y-45*s),3)
+        pygame.draw.line(screen,(91,255,158),(x,y-51*s),(x,y-39*s),3)
+    if enemy.kind=="phantom":
+        if getattr(enemy,"attack_phase","")=="windup":
+            glow = light(round(27*s),(151,96,238))
+            screen.blit(glow,glow.get_rect(center=(x,y-14*s)),special_flags=pygame.BLEND_RGB_ADD)
+        if pose and enemy.trail:
+            from last_echo.character_sprites import enemy_image
+            trail = enemy_image(pose,max(8,round(ACTORS[pose.skin or pose.kind][1]*s))).copy()
+            for px,py,t in enemy.trail[::3]:
+                u,v = render_world_to_screen(px,py,cam)
+                trail.set_alpha(int(750*t))
+                screen.blit(trail,trail.get_rect(midbottom=(u,v+cam.zoomed_half_height)))
     radius = max(3,round(enemy.radius*34*s))
     shadow = pygame.Rect(x-radius,y-radius//2,2*radius,radius)
     pygame.draw.ellipse(screen,(33,31,43),shadow)

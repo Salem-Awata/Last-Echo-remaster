@@ -87,8 +87,9 @@ ACTORS = {
 PHASES = {1:("attack",)*3, 2:("alternate",)*3,
           3:("windup","special","recover")}  # Tie the warning to the actual pattern.
 # Direction rows SE, SW, NE, NW. Each clip is (first column, count).
+MAGE_ROWS = (18,15,0,3,6,9,12,21)
 DIRECTIONAL = {
-    "ravager": (MAGE,(32,48),(15,3,21,9),{"idle":(0,6),"walk":(6,6),"attack":(12,6)}),
+    "ravager": (MAGE,(32,48),MAGE_ROWS,{"idle":(0,6),"walk":(6,6),"attack":(12,6)}),
     "wolf": (ASSETS/"derived/wolf.png",(64,64),(0,1,2,3),
              {"idle":(29,4),"walk":(0,8),"attack":(33,15),"die":(17,12),"windup":(8,9)}),
     "badger": (ASSETS/"derived/badger.png",(64,64),(0,1,2,3),
@@ -131,7 +132,7 @@ RUNTIME_SHEETS = tuple(sorted({p for clips in SHEETS.values() for p,_ in clips.v
 # Reference heights keep feet and body size stable even when weapons extend past the body.
 BODY = dict(stalker=16, brute=21, ranger=23, phantom=42, architect=57,
             ravager=34, wolf=29, badger=16, boar=23, stag=34)
-DEATH_TIME = {"architect": 1.15, "wolf": .6}  # Allow longer authored collapses to finish.
+DEATH_TIME = {"architect": 3.3, "wolf": .6}  # Allow longer authored collapses to finish.
 GRID_SIZE = {"ravager": (6,24), "wolf": (48,4), "badger": (74,4), "boar": (11,4), "stag": (45,4)}
 
 # The old compact exports contain multiple motions. Opt in for comparisons only.
@@ -152,7 +153,6 @@ SENTINEL = {"idle":"ShieldBlockMid","walk":"Walk","windup":"ShieldBlockStart",
             "attack":"MeleeSpin","hurt":"TakeDamage","die":"Die"}  # Guard, plant and sweep.
 KNIGHT_FILES.update({name:KNIGHT/(name+".png") for name in SENTINEL.values()})
 # Screen E, SE, S, SW, W, NW, N, NE. Knight and Mage have different row orders.
-MAGE_ROWS = (18,15,0,3,6,9,12,21)
 KNIGHT_ROWS = (0,1,2,3,4,5,6,7)
 HUNTER_CLIPS = {"Idle": "idle", "Run": "walk", "Dash": "dash", "Attack1": "attack",
                 "Attack3": "alternate", "DashAttack": "dash_attack", "Hit": "hurt", "Death": "die"}

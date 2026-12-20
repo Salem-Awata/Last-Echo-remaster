@@ -19,7 +19,7 @@ class AssetUsage(unittest.TestCase):
         for skin, (path, (w,h), rows, clips) in art.DIRECTIONAL.items():
             cols, lines = art.GRID_SIZE[skin]
             self.assertEqual(pygame.image.load(path).get_size(), (cols*w, lines*h))
-            self.assertEqual(len(set(rows)), 4)
+            self.assertEqual(len(set(rows)), 8 if skin=="ravager" else 4)
             for start, count in clips.values():
                 self.assertGreater(count, 0)
                 for row in rows:

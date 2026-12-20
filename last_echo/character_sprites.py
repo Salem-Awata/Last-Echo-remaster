@@ -190,62 +190,87 @@ def draw_hunter_ghost(surface, x, foot_y, zoom, direction, life):
         surface.blit(image, (round(x - image.get_width() / 2), round(foot_y - image.get_height())))
 
 
-@lru_cache(maxsize=256)
-def event_frame(kind, state, step, facing_left, height):
-    image = scaled_frame(kind, "idle", 0, facing_left, height)
-    if image is None:
-        return None
-    image = image.copy()
-    if state == "hurt":
-        image.fill((255, 170, 170, 255), special_flags=pygame.BLEND_RGBA_MULT)
-    elif state == "die":
-        image = pygame.transform.scale(image, (image.get_width(), max(1, round(height * (1 - step * 0.2)))))
-        image.set_alpha(max(30, 230 - step * 60))
-    return image
+from last_echo.assets_config import ACTORS, BODY, DIRECTIONAL, STRIPS, PHASES, DEATH_TIME
 
 
-@lru_cache(maxsize=256)
-def fallback_action(kind, state, step, facing_left, height):
-    # Shadeflit has no action sheet. A small change of shape gives it a pulse.
-    image = scaled_frame(kind, "idle", 0, facing_left, height)
-    if image is None:
-        return None
-    if state == "windup":
-        width = max(1, round(image.get_width() * (1 - step * 0.035)))
-        return pygame.transform.scale(image, (width, height))
-    if state == "attack":
-        width = max(1, round(image.get_width() * (1 + step * 0.06)))
-        return pygame.transform.scale(image, (width, max(1, round(height * (1 - step * 0.025)))))
-    return image
+@lru_cache(None)
+def grid_image(skin):
+    return pygame.image.load(str(DIRECTIONAL[skin][0]))
 
 
-def enemy_image(pose, height):
+def clip_length(skin, clip):
+    if skin in DIRECTIONAL:
+        return DIRECTIONAL[skin][3].get(clip,(0,0))[1]
+    return STRIPS[skin].get(clip,(None,0,0,0))[3]
+
+
+@lru_cache(maxsize=4096)
+def enemy_cell(skin, clip, index, direction, height, effect):
+    (cx,cy),_,_,mode,_ = ACTORS[skin]
+    if mode == "directions":
+        _,(w,h),rows,clips = DIRECTIONAL[skin]
+        column = clips[clip][0]+index
+        row = rows[direction]
+        if skin=="ravager":
+            row += column//6
+            column %= 6
+        source = grid_image(skin).subsurface((column*w,row*h,w,h))
+    else:
+        source = raw_frames(*SHEETS[skin][clip])[index]
+    rect = source.get_bounding_rect()
+    if not rect:
+        return pygame.Surface((1,1),pygame.SRCALPHA)
+    radius = max(cx-rect.left,rect.right-cx)
+    top = min(rect.top,cy-1)
+    # Pad equally around the pivot. Preserve pixels below the anchor via draw offset.
+    frame = pygame.Surface((2*radius,max(cy,rect.bottom)-top),pygame.SRCALPHA)
+    frame.blit(source,(radius-cx,-top))
+    if mode=="mirror" and direction in (1,3):
+        frame = pygame.transform.flip(frame,True,False)
+    scale = height/BODY[skin]
+    size = tuple(max(1,round(n*scale)) for n in frame.get_size())
+    frame = pygame.transform.scale(frame,size)
+    if effect=="hurt":
+        frame.fill((125,35,30),special_flags=pygame.BLEND_RGB_ADD)
+    if isinstance(effect,int):
+        frame.set_alpha(255-effect*48)
+    return frame
+
+
+def select_clip(pose):
     from last_echo.npc_states import ATTACK_PROFILES
-    facing_left = pose.direction in (1, 3)
-    windup, active, recovery, _ = ATTACK_PROFILES.get(
-        pose.kind, ATTACK_PROFILES["stalker"])
+    skin = pose.skin or pose.kind
     state = pose.state
-    if state in ("hurt", "die"):
-        image = action_image(pose.kind, state, pose.elapsed / (0.15 if state == "hurt" else 0.4),
-                             facing_left, height)
-        if image is not None:
-            return image
-        return event_frame(pose.kind, state, min(3, int(pose.elapsed * 10)), facing_left, height)
-    if state in ("windup", "attack", "recover"):
-        progress = min(1.0, pose.elapsed / {"windup": windup, "attack": active,
-                                           "recover": recovery}[state])
-        if pose.kind == "architect" and pose.phase >= 3:
-            clip = {"windup": "windup", "attack": "special", "recover": "recover"}[state]
-            image = action_image(pose.kind, clip, progress, facing_left, height)
+    clip = state
+    effect = None
+    if state in ("idle","walk"):
+        return clip,int(pose.elapsed*(8 if state=="idle" else 11))%clip_length(skin,clip),None
+    if state in ("hurt","die"):
+        t = pose.elapsed/(.15 if state=="hurt" else DEATH_TIME.get(skin,.4))
+        if not clip_length(skin,state):
+            clip = "idle"
+            effect = "hurt" if state=="hurt" else min(5,int(t*6))
+    else:
+        part = ("windup","attack","recover").index(state)
+        t = min(1,pose.elapsed/ATTACK_PROFILES[pose.kind][part])
+        split = ACTORS[skin][4]
+        if skin=="architect":
+            clip = PHASES[pose.phase][part]
+        elif skin=="phantom":
+            clip = ("turn","walk","idle")[part]
         else:
-            alternate = pose.variant or (pose.kind == "architect" and pose.phase == 2)
-            clip = "alternate" if alternate and "alternate" in SHEETS.get(pose.kind, {}) else "attack"
-            # Play the first part during preparation and the rest during impact.
-            clip_progress = {"windup": progress * 0.28,
-                             "attack": 0.28 + progress * 0.72,
-                             "recover": 1.0 - progress * 0.25}[state]
-            image = action_image(pose.kind, clip, clip_progress, facing_left, height)
-        if image is not None:
-            return image
-        return fallback_action(pose.kind, state, min(3, int(progress * 4)), facing_left, height)
-    return sprite_image(pose.kind, state, pose.elapsed, facing_left, height)
+            clip = "alternate" if pose.variant and clip_length(skin,"alternate") else "attack"
+        if skin not in ("architect","phantom") and clip_length(skin,"windup"):
+            if part==0:
+                clip="windup"
+            elif part==2:
+                t=1
+        elif skin!="phantom" and not (skin=="architect" and pose.phase==3):
+            t = (t*split,split+t*(1-split),1)[part]
+    count = clip_length(skin,clip)
+    return clip,min(count-1,int(t*count)),effect
+
+
+def enemy_image(pose,height):
+    clip,index,effect = select_clip(pose)
+    return enemy_cell(pose.skin or pose.kind,clip,index,pose.direction,height,effect)

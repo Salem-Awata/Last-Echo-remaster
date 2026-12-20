@@ -46,6 +46,7 @@ from last_echo.npc_states import (npc_goal, update_attack_state, clear_view, ATT
                         attack_contains, attack_outline)
 from last_echo.character_sprites import draw_hunter, draw_hunter_ghost, hunter_state, hunter_frame, CLIPS
 from last_echo.audio import Audio
+from last_echo.assets_config import ACTORS, VARIANTS
 from last_echo.camera import Camera
 from last_echo.collision import can_stand, cell_half_size, slide_move
 from last_echo.gate_visuals import draw_gate
@@ -304,6 +305,9 @@ class Game:
                 if enemy.kind == "architect":
                     enemy.max_health = round(enemy.max_health * architect_health_scale(number))
                     enemy.health = enemy.max_health
+                variants = VARIANTS[biome_for_wave(number)]
+                enemy.skin = variants.get(enemy.kind,enemy.kind) if (index+number)%3 else enemy.kind
+                enemy.radius = ACTORS[enemy.skin][2]
                 self.enemies.append(enemy)
 
     def find_spawn_point(self):
@@ -921,10 +925,15 @@ def draw_enemy(enemy, cam, pose=None):
             pygame.draw.polygon(screen, (125, 48, 62), points, 2)
             count = max(2, round(len(points) * progress))
             pygame.draw.lines(screen, (245, 90, 90), False, points[:count], 2)
-    pygame.draw.ellipse(screen,(33,31,43),(x-11*s,y-4*s,22*s,8*s))
+    radius = max(3,round(enemy.radius*34*s))
+    shadow = pygame.Rect(x-radius,y-radius//2,2*radius,radius)
+    pygame.draw.ellipse(screen,(33,31,43),shadow)
+    if enemy.elite:
+        pygame.draw.ellipse(screen,GOLD,shadow.inflate(8,4),2)
     draw_enemy_sprite(screen, enemy, x, y, s, pose)
     if enemy.elite:
-        pygame.draw.circle(screen,GOLD,(x,y-round(51*s)),5)
+        top = y-round((ACTORS[getattr(enemy,"skin",enemy.kind)][1]+10)*s)
+        pygame.draw.polygon(screen,GOLD,[(x-7,top),(x,top-8),(x+7,top),(x,top+8)])
     if enemy.kind == "ranger" and getattr(enemy,"attack_phase","") == "attack":
         vx,vy = enemy.attack_facing
         end = render_world_to_screen(enemy.x+4.6*vx,enemy.y+4.6*vy,cam)

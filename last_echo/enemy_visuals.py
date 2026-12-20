@@ -1,6 +1,7 @@
 """Small cached pixel figures for enemy rendering."""
 from functools import lru_cache
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from last_echo.assets_config import ACTORS, DEATH_TIME
 import pygame
 from last_echo.character_sprites import enemy_image
 
@@ -91,6 +92,26 @@ class EnemyPose:
     elapsed: float
     phase: int = 1
     variant: int = 0
+    skin: str = ""
+
+
+# Death is a terminal snapshot. Hit overrides action, action overrides locomotion.
+PRIORITY = {"idle":0,"walk":1,"recover":2,"windup":3,"attack":4,"hurt":5,"die":6}
+
+
+def resolve_state(enemy):
+    candidates = ["idle"]
+    if any(getattr(enemy,"visual_direction",(0,0))):
+        candidates.append("walk")
+    phase = getattr(enemy,"attack_phase",None)
+    if phase in ("windup","attack","recover"):
+        candidates.append(phase)
+    if phase is None and enemy.attack_timer > .82:
+        candidates.append("attack")
+    if enemy.hit_flash > 0:
+        candidates.append("hurt")
+    return max(candidates,key=PRIORITY.get)
+
 
 
 class EnemyAnimations:
@@ -103,18 +124,7 @@ class EnemyAnimations:
         current = {}
         for enemy in enemies:
             key = id(enemy)
-            dx, dy = getattr(enemy, "visual_direction", (0, 0))
-            attack_phase = getattr(enemy, "attack_phase", "ready")
-            if enemy.hit_flash > 0:
-                state = "hurt"
-            elif attack_phase in ("windup", "attack", "recover"):
-                state = attack_phase
-            elif not hasattr(enemy, "attack_phase") and enemy.attack_timer > 0.82:
-                state = "attack"
-            elif abs(dx) + abs(dy) > 0.00001:
-                state = "walk"
-            else:
-                state = "idle"
+            state = resolve_state(enemy)
             previous = self.live.get(key)
             elapsed = previous.elapsed + dt if previous and previous.state == state else 0
             phase = 1
@@ -126,15 +136,15 @@ class EnemyAnimations:
             count = getattr(enemy, "attack_count", 0) + (1 if state == "windup" else 0)
             current[key] = EnemyPose(enemy.x, enemy.y, enemy.kind,
                                      getattr(enemy, "sprite_direction", 0), state, elapsed,
-                                     phase, count % 2)
+                                     getattr(enemy,"pattern",phase) if state in ("attack","windup","recover") else phase,
+                                     count % 2, getattr(enemy,"skin",""))
         self.departed = [
-            EnemyPose(p.x, p.y, p.kind, p.direction, "die", p.elapsed + dt)
-            for p in self.departed if p.elapsed + dt < 0.4
+            replace(p,elapsed=p.elapsed+dt)
+            for p in self.departed if p.elapsed+dt < DEATH_TIME.get(p.skin or p.kind,.4)
         ]
         for key, previous in self.live.items():
             if key not in current:
-                self.departed.append(EnemyPose(previous.x, previous.y, previous.kind,
-                                               previous.direction, "die", 0))
+                self.departed.append(replace(previous,state="die",elapsed=0))
         self.live = current
 
     def pose_for(self, enemy):
@@ -142,23 +152,14 @@ class EnemyAnimations:
 
 
 def draw_enemy_pose(surface, pose, x, foot_y, zoom):
-    rates = {"idle": 3, "walk": 9, "windup": 8, "attack": 16, "recover": 8, "hurt": 16, "die": 10}
-    counts = {"idle": 2, "walk": 4, "windup": 3, "attack": 3, "recover": 3, "hurt": 2, "die": 4}
-    step = int(pose.elapsed * rates[pose.state])
-    if pose.state == "die":
-        step = min(3, step)
-    else:
-        step %= counts[pose.state]
-    size = max(8, round((55 if pose.kind == "architect" else 32) * zoom))
-    image = enemy_image(pose, size)
-    if image is None:
-        image = enemy_frame(pose.kind, pose.direction, step, pose.state == "hurt",
-                            size, pose.state)
-    surface.blit(image, (round(x - image.get_width() / 2), round(foot_y - image.get_height())))
+    skin = pose.skin or pose.kind
+    size = max(8,round(ACTORS[skin][1]*zoom))
+    image = enemy_image(pose,size)
+    surface.blit(image,image.get_rect(midbottom=(round(x),round(foot_y))))
 
 
 def draw_enemy_sprite(surface, enemy, x, foot_y, zoom, pose=None):
     if pose is None:
         pose = EnemyPose(enemy.x, enemy.y, enemy.kind,
-                         getattr(enemy, "sprite_direction", 0), "idle", 0)
+                         getattr(enemy, "sprite_direction", 0), "idle", 0, skin=getattr(enemy,"skin",""))
     draw_enemy_pose(surface, pose, x, foot_y, zoom)

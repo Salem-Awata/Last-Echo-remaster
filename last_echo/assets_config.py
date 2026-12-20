@@ -69,7 +69,7 @@ STRIPS = {
     },
 }
 SHEETS = {k:{name:v[:2] for name,v in clips.items()} for k,clips in STRIPS.items()}
-SHEETS["ravager"] = SHEETS["brute"]  # Compatibility during migration to the directional controller.
+SHEETS["ravager"] = {}  # Mage uses a directional grid instead of horizontal strips.
 # Source canvas anchor, display height, physical radius, facing mode and action split.
 # The same footprint is preserved for directional variants of each role.
 ACTORS = {
@@ -127,3 +127,9 @@ BIOMES = {'ash': {'corridor': (72, 48, 57),
           'name': 'Violet Vault'}}
 RUNTIME_SHEETS = tuple(sorted({p for clips in SHEETS.values() for p,_ in clips.values()} |
                         {p.relative_to(ROOT).as_posix() for p in (ATLAS,TOWER,MAGE,*[v[0] for v in DIRECTIONAL.values()])}))
+
+# Reference heights keep feet and body size stable even when weapons extend past the body.
+BODY = dict(stalker=16, brute=21, ranger=23, phantom=42, architect=57,
+            ravager=34, wolf=29, badger=16, boar=23, stag=34)
+DEATH_TIME = {"architect": 1.15, "wolf": .6}  # Allow longer authored collapses to finish.
+GRID_SIZE = {"ravager": (6,24), "wolf": (48,4), "badger": (74,4), "boar": (11,4), "stag": (45,4)}

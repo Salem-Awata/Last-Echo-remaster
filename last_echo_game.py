@@ -37,6 +37,7 @@ import sys
 
 import pygame
 
+from last_echo.echo_mind import Blackboard, Profile, separate
 from last_echo.constants import (
     DASH_DURATION, DASH_COOLDOWN, DASH_SPEED_MULTIPLIER, PLAYER_SPEED,
     ENEMY_BASE_SPEED, ENEMY_SPEED_PER_WAVE, ENEMY_MAX_SPEED, ENEMY_SPEED_SCALE,
@@ -318,6 +319,10 @@ class Game:
                 self.traps.extend(random.Random(self.seed+room.x+number).sample(cells,min(len(cells),1+number//6)))
             if room.room_type == "treasure" and cells:
                 self.rewards.drop(*cells[0])
+        previous = getattr(self,"room_profiles",{})
+        self.previous_profile = max(previous.values(),key=lambda r:r.seconds,default=Profile())
+        self.room_profiles = {}
+        self.mind = Blackboard(self.grid,number,self.seed)
         self.started = self.player.clock
         self.clean = True
         self.wave = max(1, number)
@@ -335,6 +340,8 @@ class Game:
                 if number < 5:
                     pool = pool[:number]
                 enemy.kind = "architect" if number%5==0 and not index else pool[(index+number)%len(pool)]
+                if number>=6 and index==count-1:
+                    enemy.kind = self.previous_profile.preference(pool) or enemy.kind
                 if enemy.kind=="stag" and any(e.kind=="stag" for e in self.enemies):
                     enemy.kind = pool[0]
                 enemy.elite = number >= 4 and index == 1
@@ -371,7 +378,8 @@ class Game:
                 continue
             if abs(x - px) + abs(y - py) < 8:
                 continue
-            return (x, y)
+            if all(math.hypot(x-e.x,y-e.y)>.75 for e in self.enemies):
+                return (x, y)
         return None
 
     # -------------------------------------------------------------- updating
@@ -390,11 +398,17 @@ class Game:
             return
         self.shake = max(0, self.shake-dt)
         self.numbers = [(x,y,n,t-dt) for x,y,n,t in self.numbers if t>dt]
+        before = self.player.health, self.player.dash_cooldown
         self.update_player(dt, move, attack, aim, dash)
         self.update_enemies(dt)
         self.boss_fall = max(0,self.boss_fall-dt)
         if self.enemies or not self.boss_fall:
             self.update_floor(dt)
+        if self.enemies:
+            p = self.player
+            room = next((r.id for r in self.rooms if r.contains(round(p.x),round(p.y))),-1)
+            self.room_profiles.setdefault(room,Profile()).observe(
+                p,self.enemies,dt,p.dash_cooldown>before[1],before[0]-p.health)
         self.update_effects(dt)
         self.rewards.collect(self.player)
         self.check_wave(dt)
@@ -601,7 +615,11 @@ class Game:
 
     def update_enemies(self, dt):
         player = self.player
-        path_budget = 3  # Spread expensive searches over several frames.
+        if not self.enemies:
+            return
+        if self.mind.grid is not self.grid:
+            self.mind = Blackboard(self.grid,self.wave,self.seed)
+        self.mind.begin(player,self.enemies)
         for enemy in self.enemies[:]:
             if enemy.kind == "ravager":
                 enemy.aura -= dt
@@ -614,7 +632,6 @@ class Game:
             enemy.trail = [(x,y,t-dt) for x,y,t in enemy.trail if t>dt]
             enemy.attack_timer = max(0.0, enemy.attack_timer - dt)
             enemy.hit_flash = max(0.0, enemy.hit_flash - dt)
-            enemy.repath_timer -= dt
             enemy.visual_direction = (0.0, 0.0)
             dist = math.hypot(player.x - enemy.x, player.y - enemy.y)
             reach = ATTACK_PROFILES.get(enemy.kind, ATTACK_PROFILES["stalker"])[3]
@@ -627,7 +644,9 @@ class Game:
                     continue
             if enemy.kind=="sentinel" and previous_phase=="ready" and dist:
                 enemy.guard = ((player.x-enemy.x)/dist,(player.y-enemy.y)/dist)
-            hit = update_attack_state(enemy, dist, dt, visible)
+            self.mind.think(enemy,player,dist,reach,visible,dt)
+            hit = update_attack_state(enemy, dist, dt, visible and (
+                previous_phase!="ready" or enemy.action=="attack"))
             if enemy.attack_phase == "windup" and previous_phase == "ready":
                 enemy.target = (player.x,player.y)
                 enemy.origin = (enemy.x,enemy.y)
@@ -671,7 +690,7 @@ class Game:
                             self.take_hit("boar",enemy.damage)
                 if enemy.kind=="badger":
                     if enemy.attack_phase=="windup" and enemy.phase_time>.78:
-                        step = min(dt*6,math.dist(enemy.target,(enemy.x,enemy.y)))
+                        step = min(dt*6,max(0,math.dist(enemy.target,(enemy.x,enemy.y))-.36))
                         enemy.x,enemy.y = slide_move(self.grid,enemy.x,enemy.y,vx*step,vy*step,enemy.radius)
                     hit = impact and math.dist(enemy.target,(player.x,player.y))<.78 and dist<.85 and visible
                 if (hit and player.dash_time <= 0
@@ -683,34 +702,9 @@ class Game:
                     enemy.x,enemy.y = slide_move(self.grid,enemy.x,enemy.y,vx*10*dt,vy*10*dt,enemy.radius)
                 continue
 
-            goal = npc_goal(self.grid, enemy, player, dt)
-            if enemy.kind=="stag" and 0<dist<6:
-                from last_echo.enemy_navigation import nearest_open
-                goal = nearest_open(self.grid,enemy.x+3*(enemy.x-player.x)/dist,enemy.y+3*(enemy.y-player.y)/dist)
-            if enemy.kind == "phantom" and dist < 5 or enemy.kind == "ranger" and dist <= reach and not visible:
-                goal = (round(player.x),round(player.y))
-            if goal is None:
+            if enemy.action in ("attack","wait"):
                 continue
-            start = (round(enemy.x), round(enemy.y))
-            if enemy.repath_timer <= 0 and path_budget > 0:
-                path = astar_path(self.grid, start, goal) or []
-                enemy.path = path[1:]  # Do not walk back to the rounded start cell.
-                enemy.repath_timer = 0.45 + self.rng.random() * 0.3
-                path_budget -= 1
-
-            # Advance past reached waypoints and never overattack the next one.
-            while enemy.path and math.hypot(enemy.path[0][0] - enemy.x,
-                                             enemy.path[0][1] - enemy.y) < 0.08:
-                enemy.path.pop(0)
-            if enemy.path:
-                tx, ty = enemy.path[0]
-            elif start == goal:
-                if goal == (round(player.x), round(player.y)):
-                    tx, ty = player.x, player.y
-                else:
-                    tx, ty = goal
-            else:
-                continue  # Wait for the next path search instead of crossing walls.
+            tx,ty = enemy.goal
             dx, dy = tx - enemy.x, ty - enemy.y
             distance = math.hypot(dx, dy)
             if distance < 0.001:
@@ -727,8 +721,9 @@ class Game:
                 enemy.sprite_direction = (round(math.atan2(sy,sx)*4/math.pi)%8
                                           if getattr(enemy,"skin",enemy.kind) in ("ravager","sentinel")
                                           else (0 if sy >= 0 else 2) + (1 if sx < 0 else 0))
-            if math.hypot(*enemy.visual_direction) < 0.00001:
-                enemy.repath_timer = min(enemy.repath_timer, 0.15)
+            if math.hypot(*enemy.visual_direction)<.00001:
+                enemy.goal = (round(enemy.x),round(enemy.y))
+        separate(self.grid,self.enemies,dt)
 
     def update_effects(self, dt):
         for effect in self.effects:

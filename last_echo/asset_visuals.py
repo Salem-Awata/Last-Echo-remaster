@@ -51,12 +51,25 @@ def terrain_tile(tile_id, width, shade=0, palette="cold"):
     source = terrain_source(tile_id)
     if source is None:
         return None
-    tile = pygame.transform.scale(stone_face(tile_id,palette), (width, width))
-    if shade:
-        amount = abs(shade) * 3
-        mode = pygame.BLEND_RGB_ADD if shade > 0 else pygame.BLEND_RGB_SUB
-        tile.fill((amount, amount, amount), special_flags=mode)
-    return tile
+    tile = stone_face(tile_id,palette).copy()
+    for x in range(32):
+        lip = 8 + min(x,31-x)//2
+        for y in range(32):
+            pixel = tile.get_at((x,y))
+            if not pixel.a:
+                continue
+            z = y-lip
+            if z<0:
+                delta = shade*3
+                fade = 1
+            else:
+                # Shade the face proportionally. Subtraction clips the navy stones.
+                joint = z%5==0 or (x+5*(z//5))%11==0
+                delta = (0 if joint else 16+(4 if z%5==1 else 0)) + shade*.34
+                fade = max(.22,min(1,(17-z)/6))
+            rgb = tuple(max(0,min(255,round((c+delta)*fade))) for c in pixel[:3])
+            tile.set_at((x,y),(*rgb,pixel.a))
+    return pygame.transform.scale(tile,(width,width))
 
 
 def draw_terrain(surface, x, y, cam, variant, shade=0, palette="cold"):

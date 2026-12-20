@@ -46,7 +46,18 @@ def tower_frame(size, frame, palette="cold"):
     cell = tower_source(frame)
     if cell is None:
         return None
-    return pygame.transform.scale(palette_sprite(cell, palette), (size, round(size * 1.5)))
+    from last_echo.assets_config import INK,GUN,SLATE,STEEL,FROST,SERVICE,ALARM
+    # Machine casing shares the same ramps as mobile constructs.
+    tile=cell.copy()
+    for x in range(tile.get_width()):
+        for y in range(tile.get_height()):
+            c=tile.get_at((x,y))
+            if c.a:
+                tone=(INK,GUN,SLATE,STEEL,FROST)[min(4,sum(c[:3])//115)]
+                if y<27:
+                    tone=ALARM if 16<=frame<=22 else SERVICE
+                tile.set_at((x,y),tone)
+    return pygame.transform.scale(tile,(size,round(size*1.5)))
 
 
 def draw_tower(surface, x, foot_y, zoom, palette="cold",frame=None):

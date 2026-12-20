@@ -122,6 +122,10 @@ def draw_wall_tile(surface, x, y, cam, shade=0, cracked=False, palette="cold", v
     tile = wall_tile(variant, width, shade, cracked, palette)
     if tile is None:
         return False
+    if variant in (21,22,23,24,26,27):
+        # Continuous stone sill under the narrow rail and corner pieces.
+        sill = terrain_tile(2,width,-9,palette)
+        surface.blit(sill,(round(x-width/2),round(y-width*.18)))
     surface.blit(tile, (round(x - width / 2), round(y - width / 2)))
     if tree is not None:
         foliage = prop_sprite(tree,max(2,round(width*.78)),palette)
@@ -236,24 +240,21 @@ def draw_hood(surface, x, y, zoom, flash):
 
 
 def border_style(grid,x,y,biome,rng):
-    # Only exterior cells receive ornaments. Inside corners touch two floor sides.
-    _,high,corners,edges,trees,_,_ = REGIONS[biome]
-    east,west,south,north = [grid.is_walkable(x+a,y+b) for a,b in
-                             ((1,0),(-1,0),(0,1),(0,-1))]
-    horizontal,vertical = east or west,south or north
-    tree = None
-    if horizontal and vertical:
-        piece = corners[int(east != south)]
-    elif horizontal or vertical:
-        piece = STRAIGHTS[int(horizontal)][int(rng.random()<high)]
-        if rng.random()<.14:
-            piece = rng.choice(edges)
+    # Four bits in E,S,W,N order. Diagonal-only contacts cap outside corners.
+    sides=((1,0),(0,1),(-1,0),(0,-1))
+    mask=sum(1<<n for n,(a,b) in enumerate(sides) if grid.is_walkable(x+a,y+b))
+    corners=REGIONS[biome][2]
+    if mask==0:
+        piece=corners[int(grid.is_walkable(x+1,y+1) or grid.is_walkable(x-1,y-1))]
+    elif mask in (1,4,5):
+        piece=STRAIGHTS[1][int(mask==5)]
+    elif mask in (2,8,10):
+        piece=STRAIGHTS[0][int(mask==10)]
+    elif mask in (3,6,9,12):
+        piece=corners[int(mask in (6,9))]
     else:
-        piece = rng.choice(corners)
-    if (east or south) and rng.random()<.18:
-        tree = rng.choice(trees)
-        piece = PROPS["destructible_crate"]
-    return rng.randint(-2,2),rng.random()<.22,biome,piece,tree
+        piece=35
+    return -1,False,biome,piece,None
 
 
 from last_echo.assets_config import CUES, DANGER, BORDER
@@ -283,11 +284,8 @@ def draw_traps(surface,game,view,biome):
             rect = pygame.Rect(0,0,w,w/2)
             rect.center = u,v+view.zoomed_half_height
             warning_ring(surface,rect.center,w/2,1-tower.timer)
-    phase = game.trap_time()%1
-    for x,y in game.traps:
-        u,v = render_world_to_screen(x,y,view)
-        hw,hh = round(view.zoomed_half_width),round(view.zoomed_half_height)
-        warning(surface,[(u,v),(u+hw,v+hh),(u,v+2*hh),(u-hw,v+hh)],(phase-.56)/.30)
+    from last_echo.traps import draw
+    draw(surface,game,view)
 
 @lru_cache(64)
 def wood(kind, width):
@@ -316,9 +314,7 @@ def wood(kind, width):
 
 @lru_cache(24)
 def scenery(index, zoom):
-    from last_echo.assets_config import GATE, MOSS, ISLANDS
-    if index < 0:
-        return pygame.transform.scale_by(load_image(GATE),zoom*.74)
+    from last_echo.assets_config import MOSS, ISLANDS
     image = pygame.transform.scale_by(load_image(MOSS).subsurface(ISLANDS[index]),zoom*.8)
     image.set_alpha(155)
     return image

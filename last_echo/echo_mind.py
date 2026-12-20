@@ -28,13 +28,13 @@ class Profile:
         if self.seconds < 2:
             return None
         if self.damage > 28:
-            choices = ("stag","brute","stalker")
+            choices = ("courier","brute","stalker")
         elif self.stationary/self.seconds > .55:
-            choices = ("badger","boar","ranger")
+            choices = ("borer","ram","ranger")
         elif self.dodges/self.seconds > .25:
-            choices = ("sentinel","wolf","brute")
+            choices = ("sentinel","drone","brute")
         elif self.distance/self.seconds > 5:
-            choices = ("phantom","wolf","ranger")
+            choices = ("phantom","drone","ranger")
         else:
             return None
         return next((k for k in choices if k in pool),None)
@@ -85,7 +85,7 @@ class Blackboard:
         start = x,y
         target = self.key[0]
         ranged = e.kind in ("ranger","ravager")
-        flee = e.kind=="stag" and distance<6
+        flee = e.kind=="courier" and distance<6
         scores = {"approach": 1., "attack": 4. if visible else -1.,
                   "wait": 2. if distance>15 else 0.}
         if self.wave>=11 and distance<7:
@@ -95,7 +95,7 @@ class Blackboard:
             scores["regroup"] = 1.25 if self.wave>=13 and self.claims[start]>1 else 0
         if flee:
             scores["retreat"] = 6.
-        if e.kind=="stag" and distance<=reach:
+        if e.kind=="courier" and distance<=reach:
             scores["attack"] = 7.
         e.action = max(scores,key=scores.get)
         if e.action in ("attack","wait"):

@@ -79,10 +79,10 @@ ACTORS = {
     "phantom": ((62,106), 37, .23, "mirror", .3),  # Keep the trailing blade outside the body.
     "ravager": ((16,44), 36, .23, "directions", .5),  # Mage separates healing from tanking.
     "architect": ((83,87), 52, .34, "mirror", .35),  # Stable pivot through the long sweep.
-    "wolf": ((32,46), 29, .23, "directions", .4),  # Fast bite fits a flanker.
-    "badger": ((32,46), 27, .26, "directions", .45),  # Burrow anticipation for a rusher.
-    "boar": ((32,46), 34, .29, "directions", .5),  # Stocky charge fits the heavy role.
-    "stag": ((32,46), 37, .23, "directions", .5),  # Antlers mark the forest support.
+    "drone": ((32,46), 29, .23, "directions", .4),  # Fast bite fits a flanker.
+    "borer": ((32,46), 27, .26, "directions", .45),  # Burrow anticipation for a rusher.
+    "ram": ((32,46), 34, .29, "directions", .5),  # Stocky charge fits the heavy role.
+    "courier": ((32,46), 37, .23, "directions", .5),  # Antlers mark the forest support.
 }
 PHASES = {1:("attack",)*3, 2:("alternate",)*3,
           3:("windup","special","recover")}  # Tie the warning to the actual pattern.
@@ -90,14 +90,7 @@ PHASES = {1:("attack",)*3, 2:("alternate",)*3,
 MAGE_ROWS = (18,15,0,3,6,9,12,21)
 DIRECTIONAL = {
     "ravager": (MAGE,(32,48),MAGE_ROWS,{"idle":(0,6),"walk":(6,6),"attack":(12,6)}),
-    "wolf": (ASSETS/"derived/wolf.png",(64,64),(0,1,2,3),
-             {"idle":(29,4),"walk":(0,8),"attack":(33,15),"die":(17,12),"windup":(8,9)}),
-    "badger": (ASSETS/"derived/badger.png",(64,64),(0,1,2,3),
-               {"idle":(9,22),"walk":(0,9),"windup":(31,25),"attack":(61,13)}),
-    "boar": (ASSETS/"derived/boar.png",(64,64),(0,1,2,3),
-             {"idle":(0,7),"walk":(7,4),"attack":(7,4)}),
-    "stag": (ASSETS/"derived/stag.png",(64,64),(0,1,2,3),
-             {"idle":(21,24),"walk":(0,11),"attack":(11,10)}),
+
 }
 TOWER_IDLE = tuple(range(8,16))
 PROPS = {"wall":26,"cover":34,"destructible_crate":35,"destructible_barrel":33}
@@ -123,14 +116,12 @@ BIOMES = {'ash': {'corridor': (72, 48, 57),
  'dusk': {'corridor': (61, 48, 92),
           'floor': (48, 37, 76),
           'name': 'Void Marsh'}}
-RUNTIME_SHEETS = tuple(sorted({p for clips in SHEETS.values() for p,_ in clips.values()} |
-                        {p.relative_to(ROOT).as_posix() for p in (ATLAS,TOWER,MAGE,*[v[0] for v in DIRECTIONAL.values()])}))
-
+RUNTIME_SHEETS = (ATLAS.relative_to(ROOT).as_posix(),TOWER.relative_to(ROOT).as_posix())
 # Reference heights keep feet and body size stable even when weapons extend past the body.
 BODY = dict(stalker=16, brute=21, ranger=23, phantom=42, architect=57,
-            ravager=34, wolf=29, badger=16, boar=23, stag=34)
-DEATH_TIME = {"architect": 3.3, "wolf": .6}  # Allow longer authored collapses to finish.
-GRID_SIZE = {"ravager": (6,24), "wolf": (48,4), "badger": (74,4), "boar": (11,4), "stag": (45,4)}
+            ravager=34, drone=29, borer=16, ram=23, courier=34)
+DEATH_TIME = {"architect": 3.3, "drone": .6}  # Allow longer authored collapses to finish.
+GRID_SIZE = {"ravager": (6,24), "drone": (48,4), "borer": (74,4), "ram": (11,4), "courier": (45,4)}
 
 # The old compact exports contain multiple motions. Opt in for comparisons only.
 COMPACT_HUNTER = False
@@ -141,7 +132,6 @@ STRIPS["hunter"].update({
 })
 SHEETS["hunter"].update({k:v[:2] for k,v in STRIPS["hunter"].items()})
 SHADOW = ASSETS / "shadow_series"
-GATE = SHADOW / "SHADOW Series - Void Gate/SHADOW Series - Abyssal Gate.png"  # Single arch.
 MOSS = SHADOW / "SHADOW Series - The Free Assets/SHADOW Series - Pixel Tile Map Asset Pack 3/tile map.png"
 ISLANDS = ((16,80,127,50),(305,80,127,44))  # Wide ledges without the hollow map frames.
 TOWER_ATTACK = tuple(range(16,23))  # Orb expands then bursts.
@@ -168,12 +158,12 @@ BODY["sentinel"] = 56
 # The four exported critters now have independent behaviors.
 ROSTERS = {
     "cold": ("stalker","brute","ranger","sentinel","ravager"),  # Guarded archive.
-    "ash": ("wolf","boar","brute","badger","stag"),  # Wildlife and heavy melee.
-    "dusk": ("stalker","phantom","ranger","ravager","brute","wolf","badger","boar","stag","sentinel"),  # Mixed finale.
+    "ash": ("drone","ram","brute","borer","courier"),  # Wildlife and heavy melee.
+    "dusk": ("stalker","phantom","ranger","ravager","brute","drone","borer","ram","courier","sentinel"),  # Mixed finale.
 }
-DIRECTIONAL["badger"][3]["tunnel"] = (56,5)
-for animal in ("wolf","boar","badger","stag","sentinel"):
-    SHEETS[animal] = {}  # Grid sources bypass the horizontal strip reader.
+
+for machine in ("drone","ram","borer","courier","sentinel"):
+    SHEETS[machine] = {}  # Grid sources bypass the horizontal strip reader.
 
 # Shared world and interface cues. Neutral borders remain visible in grayscale.
 CUES = {
@@ -189,3 +179,11 @@ GUARD, HEAL, COIN = (CUES[k][0] for k in ("protected","healing","pickup"))
 # RGB at medium brightness, mix strength. Preserve source brightness variation.
 STONE = {"cold": ((77,117,158),.72), "ash": ((156,86,65),.62),
          "dusk": ((103,82,151),.72)}
+
+# Sampled steel shadows and caps, service lights, oxidized metal and alarms.
+INK, GUN, SLATE, STEEL, FROST, SERVICE, RUST, ALARM = PALETTE = (
+    (12,20,33),(28,43,61),(53,76,99),(103,137,160),
+    (204,228,232),(72,222,228),(199,110,66),(231,66,74))
+DANGER,BORDER,GUARD,HEAL,COIN = ALARM,FROST,FROST,SERVICE,RUST
+CUES.update(damage=(ALARM,FROST),protected=(FROST,),healing=(SERVICE,),
+            wood=(INK,RUST,RUST,GUN,STEEL,SLATE),pickup=(RUST,))

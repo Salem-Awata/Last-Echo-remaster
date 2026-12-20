@@ -291,7 +291,7 @@ def select_clip(pose):
         split = ACTORS[skin][4]
         if skin=="architect":
             clip = PHASES[pose.phase][part]
-        elif skin=="badger" and part==0:
+        elif skin=="borer" and part==0:
             return ("windup", min(24,int(t*40)), None) if t<.625 else ("tunnel",min(4,int((t-.625)*13)),None)
         elif skin=="ranger":
             clip = "alternate"
@@ -312,33 +312,29 @@ def select_clip(pose):
     return clip,min(count-1,int(t*count)),effect
 
 
+from last_echo.machines import sprite
+
+
 def enemy_render(pose,height):
-    clip,index,effect = select_clip(pose)
-    skin = pose.skin or pose.kind
-    direction = pose.direction % 2 if ACTORS[skin][3]=="mirror" else pose.direction
-    return enemy_cell(skin,clip,index,direction,height,effect)
+    from last_echo.npc_states import ATTACK_PROFILES
+    state=pose.state
+    if state=="die":
+        frame=min(3,int(4*pose.elapsed/DEATH_TIME.get(pose.kind,.4)))
+    elif state in ("windup","attack","recover"):
+        duration=ATTACK_PROFILES[pose.kind][("windup","attack","recover").index(state)]
+        frame=min(3,int(4*pose.elapsed/duration))
+    else:
+        frame=int(pose.elapsed*(11 if state=="walk" else 4))%4
+    return sprite(pose.kind,state,frame,pose.direction in (1,3),height)
 
 
 def enemy_image(pose,height):
     return enemy_render(pose,height)[0]
 
 
-def warm_actors(skins, zoom):
-    height = max(1, round(32 * zoom))
-    for left in (True, False):
-        for clip, (_,_,_,count) in STRIPS['hunter'].items():
-            if clip in ('jump','fall','mid_air') or (clip in art.COMPACT_PIVOTS and not art.COMPACT_HUNTER):
-                continue
-            for index in range(count):
-                action_frame("hunter", clip, index, left, height)
-        for opacity in range(0, 161, 20):
-            hunter_ghost(left, height, opacity)
-    for skin in skins:
-        height = max(8, round(ACTORS[skin][1] * zoom))
-        clips = art.SENTINEL if skin=="sentinel" else DIRECTIONAL[skin][3] if skin in DIRECTIONAL else STRIPS[skin]
-        for facing in range(8 if skin=="sentinel" else len(DIRECTIONAL[skin][2]) if skin in DIRECTIONAL else 2):
-            for clip in clips:
-                for index in range(clip_length(skin, clip)):
-                    enemy_cell(skin, clip, index, facing, height, None)
-            for effect in ("hurt", *range(6)):
-                enemy_cell(skin, "idle", 0, facing, height, effect)
+def warm_actors(skins,zoom):
+    for kind in skins:
+        for state in ("idle","walk","attack","windup","recover","hurt","die"):
+            for left in (True,False):
+                for i in range(4):
+                    sprite(kind,state,i,left,max(8,round(ACTORS[kind][1]*zoom)))

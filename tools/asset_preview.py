@@ -10,8 +10,8 @@ from last_echo.enemy_visuals import EnemyPose, draw_enemy_pose
 from last_echo.npc_states import ATTACK_PROFILES
 
 OUT = Path("docs/asset_audit/after")
-ROLES = {"wolf":"Pack hunter","boar":"Charger","stag":"Treasure runner",
-          "badger":"Ambusher"}
+ROLES = {"drone":"Security drone","ram":"Impact ram","courier":"Salvage courier",
+          "borer":"Tunnel borer"}
 
 
 def roster():

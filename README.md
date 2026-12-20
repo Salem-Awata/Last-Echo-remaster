@@ -1,6 +1,6 @@
 # Last Echo
 
-An isometric wave-based game built with Python and pygame-ce. The Blind Hunter is the playable character and uses all 15 supplied animation sheets.
+An isometric pixel shooter built with Python and pygame-ce. Pilot a repair android through a failing archive and salvage upgrades.
 
 ## Run locally
 
@@ -21,11 +21,11 @@ Pass a seed directly to the game module for a repeatable map:
 ## Controls
 
 - WASD moves. Shift runs.
-- Mouse aims. Click to slash with the Blind Hunter.
-- Space or right click dashes. A slash during a dash uses the dash attack.
+- Aim with the mouse. Hold the left mouse button to fire. Cover blocks pulses.
+- Space or right click dashes. Fire during a dash for bonus damage.
 - M toggles the map. The mouse wheel changes zoom.
 - Escape pauses. F1 toggles the obstacle overlay.
-- In the shop, use 1–3 to buy, R to reroll, or Enter to continue.
+- Click a card or use 1-3 for a free upgrade. H repairs 30 HP for 15 coins. B boosts damage by 6 for the next sector for 20 coins. R rerolls for 5 coins. Enter continues.
 
 ## Project layout
 

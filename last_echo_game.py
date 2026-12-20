@@ -1,14 +1,21 @@
 """
+STEEL ARCHIVE / field guide
+A repair android patrols a failing archive. Chunky riveted plates, stepped
+corners, narrow instrument lights and exposed conduits. Ink, gunmetal,
+slate, steel, frost, cyan, rust and alarm red. Cyan marks service hardware,
+rust marks salvage. Security drones, sentries and corrupted industrial
+constructs use distinct silhouettes. Quiet machinery punctuated by alarms.
+
 LAST ECHO - Isometric Wave Combat Prototype
 =============================================
 
 Playable prototype built on the procedural map generator (mapgen.py).
-Concept reference: isometric wave combat - mouse-aimed melee attacks,
+Concept reference: isometric wave combat - cursor aimed pulse fire,
 enemies that path toward the player, HP bars, wave counter, score.
 
 Controls:
     WASD        - move
-    Mouse       - aim; left click to slash
+    Mouse       - aim; hold left to fire
     Space/RMB   - dash; click during dash for a dash attack
     Shift       - run
     M           - toggle map overview
@@ -45,15 +52,14 @@ from last_echo.constants import (
 )
 from last_echo.npc_states import (npc_goal, update_attack_state, clear_view, ATTACK_PROFILES,
                         attack_contains, attack_outline)
-from last_echo.character_sprites import draw_hunter, draw_hunter_ghost, hunter_state, hunter_frame, CLIPS
 from last_echo.audio import Audio
 from last_echo.asset_visuals import scenery, islands, wood
 from last_echo.assets_config import DEATH_TIME, TOWER_RUIN, TOWER_ATTACK, STAIRS, ACTORS, ROSTERS, REGIONS, PAVING
 from last_echo.camera import Camera
 from last_echo.collision import can_stand, cell_half_size, slide_move
-from last_echo.gate_visuals import draw_gate
+from last_echo.machines import draw_unit
 from last_echo.rewards import Rewards, UPGRADES, shop_choices, PERKS, WEIGHTS, RARITY, profile, save
-from last_echo.ui_panels import panel, button, text_image, TEXT, CYAN, GOLD
+from last_echo.ui_panels import PixelFont, icon, ALARM, STEEL, INK, panel, button, text_image, TEXT, CYAN, GOLD
 from last_echo.constants import SHOP_PRICES
 from last_echo.enemy_visuals import enemy_kind, draw_enemy_sprite, draw_enemy_pose, EnemyAnimations
 from last_echo.visual_background import SpaceBackground
@@ -134,6 +140,7 @@ class Player:
         self.combo_step = 0
         self.combo_timer = 0.0
         self.swing = "Attack1"
+        self.visual_hurt = 0.0
         self.clock = 0.0
         self.visual_motion = (0, 0)
         self.left = False
@@ -273,10 +280,12 @@ class Game:
         self.score = 0
         self.freeze = self.shake = 0
         self.numbers = []
+        self.beams = []
         self.echoes = []
         self.boost = False
         self.rewards = Rewards()
         self.shop_options = []
+        self.sold = None
         self.shop_bought = False
         self.shop_completed = False
         self.shop_round = 0
@@ -298,6 +307,7 @@ class Game:
         self.effects = []
         self.rewards.drops.clear()
         self.echoes.clear()
+        self.beams.clear()
 
     # ------------------------------------------------------------- spawning
 
@@ -313,12 +323,8 @@ class Game:
                        if self.grid.flag_at(*c).kind=="pillar"}
         self.trap_cycle = -1
         for room in self.rooms:
-            cells = sorted(c for c in room.cells() if self.grid.is_traversable(*c)
-                           and math.dist(c,self.generator.spawn)>3)
-            if cells and number > 1:
-                self.traps.extend(random.Random(self.seed+room.x+number).sample(cells,min(len(cells),1+number//6)))
-            if room.room_type == "treasure" and cells:
-                self.rewards.drop(*cells[0])
+            if room.room_type=="treasure":
+                self.rewards.drop(*room.center)
         previous = getattr(self,"room_profiles",{})
         self.previous_profile = max(previous.values(),key=lambda r:r.seconds,default=Profile())
         self.room_profiles = {}
@@ -342,7 +348,7 @@ class Game:
                 enemy.kind = "architect" if number%5==0 and not index else pool[(index+number)%len(pool)]
                 if number>=6 and index==count-1:
                     enemy.kind = self.previous_profile.preference(pool) or enemy.kind
-                if enemy.kind=="stag" and any(e.kind=="stag" for e in self.enemies):
+                if enemy.kind=="courier" and any(e.kind=="courier" for e in self.enemies):
                     enemy.kind = pool[0]
                 enemy.elite = number >= 4 and index == 1
                 enemy.damage = (16 if enemy.kind in ("architect","brute") else 7) + self.threat
@@ -358,8 +364,9 @@ class Game:
                 enemy.skin = enemy.kind
                 enemy.radius = ACTORS[enemy.skin][2]
                 self.enemies.append(enemy)
-        occupied = {(e.x,e.y) for e in self.enemies}
-        self.traps = [c for c in self.traps if c not in occupied]
+        from last_echo.traps import layout
+        self.trap_types = layout(self,number)
+        self.traps = list(self.trap_types)
 
     def find_spawn_point(self):
         """Random room cell far from the player."""
@@ -414,6 +421,7 @@ class Game:
         self.check_wave(dt)
 
     def update_player(self, dt, move, attack, aim, dash=False):
+        self.beams = [(a,b,t-dt) for a,b,t in self.beams if t>dt]
         player = self.player
         player.visual_hurt = max(0.0, getattr(player, "visual_hurt", 0.0) - dt)
         player.attack_time = max(0.0, player.attack_time - dt)
@@ -463,24 +471,26 @@ class Game:
         ax, ay = aim[0] - player.x, aim[1] - player.y
         length = math.hypot(ax, ay)
         if length > 0.01:
-            player.aim_x, player.aim_y = ax / length, ay / length
+            angle = math.atan2(ay,ax)
+            player.aim_x, player.aim_y = math.cos(angle), math.sin(angle)
 
         pressed = bool(attack)
         new_press = pressed and not player.attack_button_down
         player.attack_button_down = pressed
         player.buffer = .22 if new_press else max(0, player.buffer-dt)
-        if player.buffer and player.attack_cooldown <= 1e-8 and not player.visual_hurt:
+        if (pressed or player.buffer) and player.attack_cooldown <= 1e-8 and not player.visual_hurt:
             player.buffer = 0
             player.special = bool(player.combo_timer and player.dash_time)
             player.swing = ("DashAttack" if player.dash_time > 0 else
                             "Attack3" if player.combo_timer > 0 else "Attack1")
-            player.attack_pose = CLIPS[player.swing][0]
+            player.attack_pose = {"Attack1":"attack","Attack3":"alternate","DashAttack":"dash_attack"}[player.swing]
             player.attack_duration = SLASH_DURATION / (1+player.haste)
             player.attack_time = player.attack_duration
             player.attack_cooldown = PLAYER_ATTACK_COOLDOWN / (1+player.haste)
             player.attack_elapsed = 0.0
             player.attack_direction = (player.aim_x, player.aim_y)
             player.slash_hits.clear()
+            self.fire(player)
             repeats = player.echo if player.swing == "Attack3" else player.trail if player.dash_time else 0
             for index in range(repeats):
                 ghost = copy.copy(player)
@@ -494,8 +504,7 @@ class Game:
             player.left = facing[0] < facing[1]
         if player.attack_time > 0:
             player.attack_elapsed = player.attack_duration - player.attack_time
-            if SLASH_DAMAGE_START <= player.attack_elapsed / player.attack_duration <= SLASH_DAMAGE_END:
-                self.apply_player_slash()
+
 
         for delay, ghost in self.echoes[:]:
             self.echoes.remove((delay,ghost))
@@ -503,16 +512,34 @@ class Game:
                 self.echoes.append((delay-dt,ghost))
             else:
                 self.effects.append(Effect(ghost.x,ghost.y,CYAN,ghost.reach))
-                self.apply_player_slash(ghost)
+                self.fire(ghost)
 
-    def apply_player_slash(self, ghost=None):
+    def fire(self,player):
+        """Trace a pulse along the continuous world bearing until the first contact."""
+        dx,dy = player.attack_direction
+        start = player.x,player.y
+        width = .08 + max(0,player.arc-SLASH_ARC_HALF_DEGREES)*.006
+        for i in range(1,round(10*player.reach*20)+1):
+            x,y = player.x+dx*i/20,player.y+dy*i/20
+            cell = round(x),round(y)
+            if not self.grid.is_traversable(*cell):
+                self.apply_player_slash(player,cell)
+                break
+            target = next((e for e in self.enemies if math.hypot(e.x-x,e.y-y)<e.radius+width),None)
+            if target:
+                self.apply_player_slash(player,target)
+                break
+        self.beams.append((start,(x,y),.085))
+
+    def apply_player_slash(self, ghost=None, contact=None):
         player = ghost or self.player
         dx, dy = player.attack_direction
-        for x,y in tuple(self.grid.blocked):
+        for x,y in (tuple(self.grid.blocked) if contact is None else
+                    [contact] if isinstance(contact,tuple) and contact in self.grid.blocked else []):
             flag = self.grid.flag_at(x,y)
             tower = self.towers.get((x,y))
-            if tower and tower.hp and tower not in player.slash_hits and slash_contains(
-                    player.x,player.y,dx,dy,x,y,.3,player.reach,player.arc):
+            if tower and tower.hp and tower not in player.slash_hits and (contact is not None or slash_contains(
+                    player.x,player.y,dx,dy,x,y,.3,player.reach,player.arc)):
                 player.slash_hits.add(tower)
                 tower.hp -= 1
                 tower.target = None
@@ -521,14 +548,16 @@ class Game:
                     self.grid.set_flag(x,y,None)
                 continue
             if (flag.kind.startswith("destructible") and
-                    slash_contains(player.x,player.y,dx,dy,x,y,.3,player.reach,player.arc)):
+                    (contact is not None or slash_contains(player.x,player.y,dx,dy,x,y,.3,player.reach,player.arc))):
                 self.grid.set_flag(x,y,None)
                 self.broken.add(((x-y)*HALF_WIDTH,(x+y)*HALF_HEIGHT))
                 self.rewards.drop(x,y)
         for enemy in self.enemies[:]:
             if enemy in player.slash_hits:
                 continue
-            if not slash_contains(player.x, player.y, dx, dy, enemy.x, enemy.y,
+            if contact is not None and contact is not enemy:
+                continue
+            if contact is None and not slash_contains(player.x, player.y, dx, dy, enemy.x, enemy.y,
                                   enemy.radius, player.reach, player.arc):
                 continue
             if not clear_view(self.grid, player.x, player.y, enemy.x, enemy.y):
@@ -555,7 +584,7 @@ class Game:
             enemy.hit_flash = 0.15
             self.effects.append(Effect(enemy.x, enemy.y, DANGER, 0.2, 0.2))
             if enemy.health <= 0:
-                if enemy.kind=="stag":
+                if enemy.kind=="courier":
                     self.award(kills=350)
                     self.rewards.coins += 10
                 if enemy.kind=="architect":
@@ -637,7 +666,7 @@ class Game:
             reach = ATTACK_PROFILES.get(enemy.kind, ATTACK_PROFILES["stalker"])[3]
             visible = dist <= reach and clear_view(self.grid, enemy.x, enemy.y, player.x, player.y)
             previous_phase = getattr(enemy, "attack_phase", "ready")
-            if enemy.kind=="stag" and dist<6:
+            if enemy.kind=="courier" and dist<6:
                 enemy.escape -= dt
                 if enemy.escape<=0:
                     self.enemies.remove(enemy)
@@ -659,36 +688,34 @@ class Game:
                 # Keep the direction fixed during the warning so the player can move away.
                 vx, vy = getattr(enemy, "attack_facing", (1.0, 0.0))
                 sx, sy = vx - vy, (vx + vy) * 0.5
-                enemy.sprite_direction = (round(math.atan2(sy,sx)*4/math.pi)%8
-                                          if getattr(enemy,"skin",enemy.kind) in ("ravager","sentinel")
-                                          else (0 if sy >= 0 else 2) + (1 if sx < 0 else 0))
+                enemy.sprite_direction = (0 if sy >= 0 else 2) + int(sx<0)
                 impact = previous_phase=="windup" and enemy.attack_phase=="attack"
-                if enemy.kind=="stag":
+                if enemy.kind=="courier":
                     hit = False
                     if enemy.attack_phase=="attack":
                         enemy.x,enemy.y = slide_move(self.grid,enemy.x,enemy.y,-vx*dt*3,-vy*dt*3,enemy.radius)
-                if enemy.kind=="wolf" and impact and not enemy.summoned:
+                if enemy.kind=="drone" and impact and not enemy.summoned:
                     enemy.summoned = True
                     for a,b in ((1,0),(0,1),(-1,0),(0,-1)):
                         x,y = round(enemy.x)+a,round(enemy.y)+b
                         if (self.walkable_at(x,y,.23) and (x,y) not in self.traps and
                                 all(math.dist((x,y),(e.x,e.y))>.7 for e in [player,*self.enemies])):
-                            pup = Enemy(x,y,self.wave)
-                            pup.kind = pup.skin = "wolf"
-                            pup.radius = ACTORS["wolf"][2]
-                            pup.summoned = True
-                            self.enemies.append(pup)
+                            drone = Enemy(x,y,self.wave)
+                            drone.kind = drone.skin = "drone"
+                            drone.radius = ACTORS["drone"][2]
+                            drone.summoned = True
+                            self.enemies.append(drone)
                             break
-                if enemy.kind=="boar":
+                if enemy.kind=="ram":
                     hit = False
                     if enemy.attack_phase=="attack":
                         step = min(7.6*dt, max(0,reach-math.dist(enemy.origin,(enemy.x,enemy.y))))
                         enemy.x,enemy.y = slide_move(self.grid,enemy.x,enemy.y,vx*step,vy*step,enemy.radius)
                         if (not enemy.rush_hit and math.dist((enemy.x,enemy.y),(player.x,player.y))<.42
-                                and attack_contains("boar",player.x-enemy.origin[0],player.y-enemy.origin[1],(vx,vy))):
+                                and attack_contains("ram",player.x-enemy.origin[0],player.y-enemy.origin[1],(vx,vy))):
                             enemy.rush_hit = True
-                            self.take_hit("boar",enemy.damage)
-                if enemy.kind=="badger":
+                            self.take_hit("ram",enemy.damage)
+                if enemy.kind=="borer":
                     if enemy.attack_phase=="windup" and enemy.phase_time>.78:
                         step = min(dt*6,max(0,math.dist(enemy.target,(enemy.x,enemy.y))-.36))
                         enemy.x,enemy.y = slide_move(self.grid,enemy.x,enemy.y,vx*step,vy*step,enemy.radius)
@@ -718,9 +745,7 @@ class Game:
             if abs(enemy.visual_direction[0]) + abs(enemy.visual_direction[1]) > 0.00001:
                 vx, vy = enemy.visual_direction
                 sx, sy = vx - vy, (vx + vy) * 0.5
-                enemy.sprite_direction = (round(math.atan2(sy,sx)*4/math.pi)%8
-                                          if getattr(enemy,"skin",enemy.kind) in ("ravager","sentinel")
-                                          else (0 if sy >= 0 else 2) + (1 if sx < 0 else 0))
+                enemy.sprite_direction = (0 if sy >= 0 else 2) + int(sx<0)
             if math.hypot(*enemy.visual_direction)<.00001:
                 enemy.goal = (round(enemy.x),round(enemy.y))
         separate(self.grid,self.enemies,dt)
@@ -739,6 +764,7 @@ class Game:
         if attr == "max_health":
             self.player.health += amount
         self.rewards.dash_multiplier = 1/(1+self.player.recovery)
+        self.sold = index
         self.shop_bought = True
         return True
 
@@ -776,17 +802,12 @@ class Game:
                 self.next_wave_pending = False
                 self.next_wave_generator = None
                 return
-            self.exit_cell = min((c for c in self.generator.doors if self.grid.is_traversable(*c)),
-                                 key=lambda c:math.dist(c,(self.player.x,self.player.y)),
-                                 default=self.generator.spawn)
             self.wave_break = 3.0
             return
         if self.next_wave_pending and self.next_wave_generator is None:
             # Keep the intro screen up until the prepared map is ready.
             self.wave_break = 0.05
             return
-        if hasattr(self,"exit_cell") and math.dist(self.exit_cell,(self.player.x,self.player.y))<.7:
-            self.wave_break = min(dt,self.wave_break)
         self.wave_break -= dt
         if self.wave_break <= 0:
             if not self.shop_completed:
@@ -902,14 +923,15 @@ def init_display(seed=0):
     means importing last_echo_game has no side effects, which matters for
     tests and for web builds (Pygbag).
     """
-    global screen, clock, title_font, font, small_font, big_font, background
+    global window, screen, clock, title_font, font, small_font, big_font, background
     pygame.init()
-    screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+    window = pygame.display.set_mode((2*SCREEN_WIDTH,2*SCREEN_HEIGHT))
+    screen = pygame.Surface((SCREEN_WIDTH,SCREEN_HEIGHT)).convert()
     clock = pygame.time.Clock()
-    title_font = pygame.font.Font(None, 44)
-    font = pygame.font.Font(None, 28)
-    small_font = pygame.font.Font(None, 20)
-    big_font = pygame.font.Font(None, 64)
+    title_font = PixelFont(2)
+    font = PixelFont(2)
+    small_font = PixelFont(1)
+    big_font = PixelFont(3)
     background = make_background(seed)
 
 
@@ -1021,7 +1043,7 @@ def vignette():
     for i in range(80,39,-1):
         shade = min(255,185+2*(80-i))
         pygame.draw.ellipse(mask,(shade,shade,min(255,shade+10)),(64-i,40-i*.64,i*2,i*1.28))
-    return pygame.transform.smoothscale(mask,(SCREEN_WIDTH,SCREEN_HEIGHT))
+    return pygame.transform.scale(mask,(SCREEN_WIDTH,SCREEN_HEIGHT))
 
 
 def draw_player(player, cam):
@@ -1029,16 +1051,10 @@ def draw_player(player, cam):
     x, y = actor_foot_anchor(player, cam)
     for tx, ty, life in player.dash_trail:
         px, py = render_world_to_screen(tx, ty, cam)
-        draw_hunter_ghost(screen, px, py + round(cam.zoomed_half_height), s,
-                          player.dash_direction, life)
-    if player.attack_time and .25 < player.attack_elapsed/player.attack_duration < .85:
-        arc = [render_world_to_screen(a,b,cam) for a,b in slash_outline(player)[1:]]
-        u,v = arc[len(arc)//2]
-        screen.blit(light(70,(65,85,58)),(u-70,v-70),special_flags=pygame.BLEND_ADD)
-        pygame.draw.lines(screen, GUARD if player.special else (187,245,230), False, arc, max(1,round(s)))
+        pygame.draw.line(screen,CYAN,(px,py),(px+3*s,py),2)
     if getattr(player,"halo",False):
         pygame.draw.ellipse(screen,GUARD,(x-10*s,y-4*s,20*s,8*s),2)
-    draw_hunter(screen, player, x, y, s)
+    draw_unit(screen, player, x, y, s)
 
 
 def draw_enemy(enemy, cam, pose=None):
@@ -1049,12 +1065,12 @@ def draw_enemy(enemy, cam, pose=None):
         progress = min(1.0, enemy.phase_time / windup)
         facing = getattr(enemy, "attack_facing", (1.0, 0.0))
         points = []
-        if enemy.kind=="badger":
+        if enemy.kind=="borer":
             u,v = render_world_to_screen(*enemy.target,cam)
             warning_ring(screen,(u,v+cam.zoomed_half_height),26*s,progress)
-        if enemy.kind=="boar":
+        if enemy.kind=="ram":
             pygame.draw.circle(screen,DANGER,(x,y),round(4*s*(1+math.sin(30*progress))),2)
-        for dx, dy in ([] if enemy.kind in ("badger","stag") else attack_outline(enemy.kind, facing, enemy.pattern)):
+        for dx, dy in ([] if enemy.kind in ("borer","courier") else attack_outline(enemy.kind, facing, enemy.pattern)):
             sx, sy = render_world_to_screen(enemy.x + dx, enemy.y + dy, cam)
             points.append((sx, sy + round(cam.zoomed_half_height)))
         if len(points) > 2:
@@ -1132,17 +1148,6 @@ def build_render_queue(render_map, game, cam, debug=False):
                                            tower.frame() if tower else None),
                 (sx, sy + cam.zoomed_half_height))
 
-    exits = []
-    if game.wave_break and hasattr(game,"exit_cell"):
-        ex,ey = game.exit_cell
-        exits.append(((ex-ey)*HALF_WIDTH,(ex+ey)*HALF_HEIGHT))
-    for wx, wy in exits:
-        sx, sy = projected_world(wx, wy, cam)
-        if on_screen(sx, sy, margin=max(120, math.ceil(70 * cam.zoom))):
-            depth = (wx / HALF_WIDTH + wy / HALF_HEIGHT) / 2
-            add(depth, PROP_LAYER, "gate", (wx, wy, game.wave_break > 0),
-                (sx, sy + cam.zoomed_half_height))
-
     for enemy in game.enemies:
         add(enemy.x + enemy.y, ACTOR_LAYER, "enemy", enemy,
             actor_foot_anchor(enemy, cam))
@@ -1164,7 +1169,7 @@ def draw_scene(render, game, cam, debug=False, verify=False):
     obscured = set()
     for item in reversed(items):
         x,y = item.foot_anchor
-        if item.kind in ("wall","prop","gate"):
+        if item.kind in ("wall","prop"):
             height = 88 if item.kind=="wall" and len(item.data[2])>4 and item.data[2][4]!=None else 54 if item.kind=="prop" and item.data[2]=="pillar" else 31
             foreground.append(pygame.Rect(x-24*cam.zoom,y-height*cam.zoom,48*cam.zoom,(height+10)*cam.zoom))
         elif item.kind=="enemy":
@@ -1197,22 +1202,17 @@ def draw_scene(render, game, cam, debug=False, verify=False):
     if verify:
         x,y = actor_foot_anchor(game.player,cam)
         rect = pygame.Rect(x-12*cam.zoom,y-32*cam.zoom,24*cam.zoom,26*cam.zoom)
-        assert screen.get_rect().contains(rect), "Hunter outside camera"
+        assert screen.get_rect().contains(rect), "Unit outside camera"
         before = pygame.image.tobytes(screen.subsurface(rect),"RGB")
+    for a,b,t in game.beams:
+        pts = [render_world_to_screen(*point,cam) for point in (a,b)]
+        pygame.draw.line(screen,CYAN,*[(x,y+cam.zoomed_half_height-14*cam.zoom) for x,y in pts],max(1,round(cam.zoom)))
     draw_player(game.player,cam)
     if verify:
-        assert before != pygame.image.tobytes(screen.subsurface(rect),"RGB"), "Hunter missing"
+        assert before != pygame.image.tobytes(screen.subsurface(rect),"RGB"), "Unit missing"
 
 
 def draw_render_item(item, cam, animations=None):
-    if item.kind == "gate":
-        wx, wy, opened = item.data
-        sx, sy = projected_world(wx, wy, cam)
-        arch = scenery(-1,cam.zoom)
-        y = sy + cam.zoomed_half_height
-        pygame.draw.ellipse(screen,CYAN,(sx-14*cam.zoom,y-16*cam.zoom,28*cam.zoom,18*cam.zoom))
-        screen.blit(arch,arch.get_rect(midbottom=(sx,y)))
-        return
     if item.kind == "wall":
         wx, wy = item.data[:2]
         sx, sy = projected_world(wx, wy, cam)
@@ -1339,7 +1339,6 @@ class RenderMap:
         from last_echo.moon_visuals import tower_frame
 
         warm_actors({e.skin for e in enemies}, zoom)
-        scenery(-1,zoom)
         if self.biome == "dusk":
             for i in range(2):
                 scenery(i,zoom)
@@ -1453,32 +1452,85 @@ class RenderMap:
 
 
 
+def label(text,x,y,color=TEXT,face=None):
+    image=text_image(face or small_font,str(text),color)
+    screen.blit(image,image.get_rect(center=(x,y)))
+
+
 def shop_buttons():
-    return [pygame.Rect(300 + i * 230, 265, 210, 140) for i in range(3)]
+    return [pygame.Rect(61+174*i,119,170,95) for i in range(3)] + [
+        pygame.Rect(61,235,257,61),pygame.Rect(322,235,257,61),
+        pygame.Rect(61,306,169,30),pygame.Rect(234,306,345,30)]
+
+
+def purchase(g,i,audio):
+    if i==6:
+        g.leave_shop()
+        return
+    if i<3:
+        ok=g.buy_shop_option(i)
+        if ok:
+            g.sold=i
+    elif i==3:
+        ok=g.player.health<g.player.max_health and g.rewards.buy("heal",g.player)
+    elif i==4:
+        ok=not g.boost and g.rewards.coins>=20
+        if ok:
+            g.rewards.coins-=20
+            g.boost=True
+    else:
+        ok=g.reroll_shop()
+    audio.play("pickup" if ok else "hit")
+    if not ok:
+        g.denied=(i,pygame.time.get_ticks())
 
 
 def draw_shop(game):
-    rect = pygame.Rect(245, 160, 790, 440)
-    panel(screen, rect)
-    title = text_image(big_font, "CHOOSE ONE", TEXT)
-    screen.blit(title, title.get_rect(center=(SCREEN_WIDTH // 2, 205)))
-    for i, card in enumerate(shop_buttons()):
-        key = game.shop_options[i]
-        name, effect = UPGRADES[key]
-        button(screen, card, "", small_font)
-        hue = {10:CYAN,4:(198,151,255),1:GUARD}[WEIGHTS[key]]
-        pygame.draw.rect(screen,hue,card,2,10)
-        cx = card.centerx
-        pygame.draw.polygon(screen,hue,[(cx,307),(cx+9,318),(cx,329),(cx-9,318)],2)
-        for text, y, color in ((name, 285, TEXT), (effect, 343, TEXT),
-                               (RARITY[WEIGHTS[key]] if not game.shop_bought else "PICK TAKEN", 365, GUARD)):
-            label = text_image(small_font, text, color)
-            screen.blit(label, label.get_rect(center=(card.centerx, y)))
-    screen.blit(text_image(small_font,f"{game.rewards.coins} COINS    H  Heal 30 (15)    B  +6 next sector (20)",GOLD),(420,560))
-    button(screen, pygame.Rect(420, 470, 190, 48), "REROLL 5", small_font)
-    button(screen, pygame.Rect(670, 470, 190, 48), "CONTINUE", small_font)
-    label = text_image(small_font, f"COINS {game.rewards.coins}   |   1-3 BUY", GOLD)
-    screen.blit(label, label.get_rect(center=(SCREEN_WIDTH // 2, 550)))
+    panel(screen,pygame.Rect(48,64,544,284))
+    label("CHOOSE ONE",144,86,CYAN,font)
+    label(f"{game.rewards.coins} COINS",520,85,GOLD)
+    label("SECTOR UPGRADES",111,106)
+    label("SERVICE BAY",98,225)
+    cards=game.shop_options+["Repair","Overclock"]
+    for i,rect in enumerate(shop_buttons()):
+        denied,when=getattr(game,"denied",(-1,0))
+        age=pygame.time.get_ticks()-when
+        if denied==i and age<250:
+            rect.x+=round(3*math.sin(age*.12))
+        if i>=5:
+            button(screen,rect,"R  REROLL / 5 COINS" if i==5 else "ENTER  CONTINUE >",small_font)
+            continue
+        key=cards[i]
+        price=(0,0,0,SHOP_PRICES["heal"],20)[i]
+        sold=(i<3 and game.shop_bought and game.sold==i) or (i==4 and game.boost)
+        locked=sold or (i<3 and game.shop_bought) or game.rewards.coins<price or (i==3 and game.player.health>=game.player.max_health)
+        accent=STEEL if locked else CYAN
+        ink=STEEL if locked else TEXT
+        panel(screen,rect)
+        if not locked and rect.collidepoint(pointer()):
+            pygame.draw.rect(screen,CYAN,rect,1)
+        x,y=rect.centerx,rect.top
+        screen.blit(icon(key,accent),(x-8 if i<3 else rect.left+14,y+10 if i<3 else y+21))
+        label("123HB"[i]+" / "+key,x,y+(39 if i<3 else 14),accent)
+        desc=PERKS[key][2] if i<3 else ("Heal 30 HP" if i==3 else "+6 damage next sector")
+        label(desc,x,y+(57 if i<3 else 29),ink)
+        status = f"{price} COINS"
+        if sold:
+            status = "SOLD"
+        elif i==3 and game.player.health>=game.player.max_health:
+            status += " / FULL HP"
+        elif game.rewards.coins<price:
+            status += " / NEED "+str(price-game.rewards.coins)
+        label(status,x,y+(77 if i<3 else 46),STEEL if locked else GOLD)
+
+
+def pointer():
+    return tuple(v//2 for v in pygame.mouse.get_pos())
+
+
+def present():
+    pygame.transform.scale(screen,window.get_size(),window)
+    pygame.display.flip()
 
 
 def draw_hitboxes(render_map, game, cam):
@@ -1508,88 +1560,66 @@ def draw_hitboxes(render_map, game, cam):
         collider.append((sx, sy + round(cam.zoomed_half_height)))
     pygame.draw.polygon(screen, (80, 255, 160), collider, 2)
 
-    if player.attack_time > 0:
-        points = []
-        for wx, wy in slash_outline(player):
-            sx, sy = render_world_to_screen(wx, wy, cam)
-            points.append((sx, sy + round(cam.zoomed_half_height)))
-        elapsed = player.attack_elapsed / player.attack_duration
-        active = SLASH_DAMAGE_START <= elapsed <= SLASH_DAMAGE_END
-        color = DANGER if active else GUARD
-        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
-        pygame.draw.polygon(overlay, (*color, 42), points)
-        screen.blit(overlay, (0, 0))
-        pygame.draw.polygon(screen, color, points, 2)
+    end = render_world_to_screen(player.x+player.aim_x*10*player.reach,
+                                 player.y+player.aim_y*10*player.reach,cam)
+    start = actor_foot_anchor(player,cam)
+    pygame.draw.line(screen,CYAN,start,(end[0],end[1]+cam.zoomed_half_height),1)
 
 
-def draw_hud(game, render_map=None, cam=None):
-    """Fixed screen-space panels keep the play area readable."""
-    panel(screen, pygame.Rect(18, 18, 280, 100))
-    hp = max(0, min(1, game.player.health / game.player.max_health))
-    pygame.draw.rect(screen, (37, 48, 62), (30, 30, 256, 20), border_radius=4)
-    pygame.draw.rect(screen, (80, 200, 120), (30, 30, round(256 * hp), 20), border_radius=4)
-    label = text_image(small_font, f"HP {game.player.health}/{game.player.max_health}", TEXT)
-    screen.blit(label, label.get_rect(center=(158, 40)))
-    dash = 1 - min(1.0, game.player.dash_cooldown / (DASH_COOLDOWN * game.rewards.dash_multiplier))
-    label = text_image(small_font, "DASH", TEXT)
-    screen.blit(label, (30, 57))
-    pygame.draw.rect(screen, (37, 48, 62), (85, 62, 201, 8), border_radius=3)
-    pygame.draw.rect(screen, CYAN, (85, 62, round(201 * dash), 8), border_radius=3)
-    coins = text_image(small_font, f"COINS {game.rewards.coins}", GOLD)
-    screen.blit(coins, (30, 85))
-
-    panel(screen, pygame.Rect(500, 18, 280, 75))
-    wave = text_image(font, f"WAVE {game.wave}  |  {len(game.enemies)} LEFT", TEXT)
-    screen.blit(wave, wave.get_rect(center=(640, 38)))
-    if render_map is not None:
-        name = text_image(small_font, BIOMES[render_map.biome]["name"].upper(), CYAN)
-        screen.blit(name, name.get_rect(center=(640, 68)))
-
-    screen.blit(text_image(small_font,f"SCORE {game.score}    x{1+max(0,game.streak-1)/10:.1f}    THREAT {game.threat}",TEXT),(30,129))
-    boss = next((e for e in game.enemies if e.kind == "architect"), None)
-    if boss is not None:
-        panel(screen, pygame.Rect(430, SCREEN_HEIGHT - 84, 420, 62))
-        phase = architect_phase(boss.health, boss.max_health)
-        label = text_image(small_font, f"ARCHITECT  |  PHASE {phase}", TEXT)
-        screen.blit(label, label.get_rect(center=(640, SCREEN_HEIGHT - 65)))
-        pygame.draw.rect(screen, (37, 48, 62), (450, SCREEN_HEIGHT - 48, 380, 10))
-        width = round(380 * max(0, boss.health / boss.max_health))
-        pygame.draw.rect(screen, (190, 60, 60), (450, SCREEN_HEIGHT - 48, width, 10))
-
-    hint = "WASD MOVE   LMB SLASH   SPACE / RMB DASH   M MAP   F1 HITBOXES   ESC PAUSE"
-    if game.wave <= 1:
-        panel(screen, pygame.Rect(18, SCREEN_HEIGHT - 54, 760, 36))
-        screen.blit(text_image(small_font, hint, TEXT), (30, SCREEN_HEIGHT - 47))
-
-    if game.wave_break > 0 and game.state == "playing":
-        banner = text_image(font, "WAVE CLEARED", GUARD)
-        screen.blit(banner, banner.get_rect(center=(640, 120)))
+def draw_hud(game,render_map=None,cam=None):
+    p=game.player
+    panel(screen,pygame.Rect(8,8,183,58))
+    for i,(name,ratio,color) in enumerate((("HP",p.health/p.max_health,ALARM),
+            ("DASH",1-p.dash_cooldown/(DASH_COOLDOWN*game.rewards.dash_multiplier),CYAN))):
+        y=15+i*16
+        label(name,29,y+5)
+        screen.fill(INK,(49,y,134,10))
+        screen.fill(color,(49,y,round(134*max(0,min(1,ratio))),10))
+    label(f"{p.health}/{p.max_health}",115,20)
+    label(f"{game.rewards.coins} COINS",49,55,GOLD)
+    label(f"THREAT {game.threat}",147,55)
+    panel(screen,pygame.Rect(205,8,230,39))
+    label(f"WAVE {game.wave} / {len(game.enemies)} LEFT",320,21,TEXT,font)
+    if render_map:
+        label(BIOMES[render_map.biome]["name"],320,37,CYAN)
+    panel(screen,pygame.Rect(482,8,150,29))
+    label(f"SCORE {game.score}  X{1+max(0,game.streak-1)/10:.1f}",557,22)
+    boss=next((e for e in game.enemies if e.kind=="architect"),None)
+    if boss:
+        panel(screen,pygame.Rect(205,361,230,31))
+        label(f"ARCHITECT / PHASE {architect_phase(boss.health,boss.max_health)}",320,371)
+        screen.fill(ALARM,(212,380,round(216*boss.health/boss.max_health),5))
+    elif game.wave==1:
+        panel(screen,pygame.Rect(8,370,381,22))
+        label("WASD MOVE   HOLD LMB FIRE   SPACE DASH   M MAP   ESC PAUSE",198,381)
+    if game.wave_break and game.state=="playing":
+        label("WAVE CLEARED",320,60,CYAN)
 
 
 def menu_buttons(kind):
     labels = {"title": ("PLAY", "QUIT"), "pause": ("RESUME", "MAIN MENU"),
               "gameover": ("RETRY", "MAIN MENU"), "win": ("RESTART", "MAIN MENU")}[kind]
-    return [(pygame.Rect(510, 355 + i * 58, 260, 46), label)
+    return [(pygame.Rect(255, 178 + i * 29, 130, 23), label)
             for i, label in enumerate(labels)]
 
 
 def draw_menu(kind, game):
-    panel(screen, pygame.Rect(390, 205, 500, 320))
+    panel(screen, pygame.Rect(165, 102, 310, 161))
     title = {"title": "LAST ECHO", "pause": "PAUSED", "gameover": "GAME OVER",
              "win": "VICTORY"}[kind]
     image = text_image(big_font, title, TEXT)
-    screen.blit(image, image.get_rect(center=(640, 245)))
+    screen.blit(image, image.get_rect(center=(320, 123)))
     detail = {"title": "ENTER  Random    D  Daily    F  Fixed 42", "pause": f"SEED {game.seed}",
               "gameover": f"WAVE {game.wave}   SCORE {game.score}   SEED {game.seed}",
               "win": f"WAVE {game.wave} COMPLETE   SCORE {game.score}   COINS {game.rewards.coins}"}[kind]
     image = text_image(small_font, detail, CYAN)
-    screen.blit(image, image.get_rect(center=(640, 298)))
+    screen.blit(image, image.get_rect(center=(320, 149)))
     if kind in ("win","gameover"):
         for i,(name,value) in enumerate(game.breakdown.items()):
-            screen.blit(text_image(font,f"{name.upper()}   {value}",GUARD),(85,220+i*34))
-        screen.blit(text_image(font,"LOCAL BEST    /    SEED",CYAN),(935,180))
+            screen.blit(text_image(small_font,f"{name.upper()}   {value}",GUARD),(6,110+i*17))
+        screen.blit(text_image(small_font,"LOCAL BEST    /    SEED",CYAN),(480,90))
         for i,(score,seed) in enumerate(game.board):
-            screen.blit(text_image(small_font,f"{i+1}.   {score}    /    {seed}",TEXT),(935,220+i*30))
+            screen.blit(text_image(small_font,f"{i+1}.   {score}    /    {seed}",TEXT),(480,110+i*15))
     for rect, label in menu_buttons(kind):
         button(screen, rect, label, font)
 
@@ -1627,8 +1657,8 @@ async def load_game_with_intro(seed, wave, template_override=None):
     """Paint a loading screen and generate cooperatively between steps."""
     background.draw(screen)
     loading = big_font.render("LOADING LAST ECHO", True, cyan)
-    screen.blit(loading, (SCREEN_WIDTH // 2 - 220, SCREEN_HEIGHT // 2 - 30))
-    pygame.display.flip()
+    screen.blit(loading, (SCREEN_WIDTH // 2 - 150, SCREEN_HEIGHT // 2 - 30))
+    present()
     await asyncio.sleep(0)
     generator = MapGenerator(make_generator_config(wave, template_override))
     for _step in generator.iter_generation(seed):
@@ -1647,6 +1677,7 @@ async def main():
     render_map = RenderMap(game.generator, seed)
 
     cam = Camera()
+    view = cam
     player = game.player
     cam.center_on(player.x, player.y)
     overview = False
@@ -1679,7 +1710,7 @@ async def main():
                 running = False
             elif menu is not None and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 for rect, label in menu_buttons(menu):
-                    if rect.collidepoint(event.pos):
+                    if rect.collidepoint(tuple(v//2 for v in event.pos)):
                         if label == "QUIT":
                             running = False
                         elif label == "MAIN MENU":
@@ -1720,27 +1751,14 @@ async def main():
                     pending_load = (seed, 1, None) if menu == "win" else (seed, wave, template_override)
                     menu = None
             elif game.state == "shop" and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                for i, card in enumerate(shop_buttons()):
-                    if card.collidepoint(event.pos):
-                        game.buy_shop_option(i)
-                if pygame.Rect(420, 470, 190, 48).collidepoint(event.pos):
-                    game.reroll_shop()
-                if pygame.Rect(670, 470, 190, 48).collidepoint(event.pos):
-                    game.leave_shop()
-            elif game.state == "shop" and event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_h and player.health < player.max_health:
-                    game.rewards.buy("heal",player)
-                elif event.key == pygame.K_b and not game.boost and game.rewards.coins >= 20:
-                    game.rewards.coins -= 20
-                    game.boost = True
-                elif event.key in (pygame.K_1, pygame.K_2, pygame.K_3):
-                    game.buy_shop_option(event.key - pygame.K_1)
-                elif event.key == pygame.K_RETURN:
-                    game.leave_shop()
-                elif event.key == pygame.K_r:
-                    game.reroll_shop()
-                elif event.key == pygame.K_ESCAPE:
-                    game.leave_shop()
+                for i,card in enumerate(shop_buttons()):
+                    if card.collidepoint(tuple(v//2 for v in event.pos)):
+                        purchase(game,i,audio)
+                        break
+            elif game.state=="shop" and event.type==pygame.KEYDOWN:
+                keys=(pygame.K_1,pygame.K_2,pygame.K_3,pygame.K_h,pygame.K_b,pygame.K_r,pygame.K_RETURN,pygame.K_ESCAPE)
+                if event.key in keys:
+                    purchase(game,min(6,keys.index(event.key)),audio)
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 clicked = True
             elif event.type == pygame.MOUSEWHEEL:
@@ -1773,7 +1791,7 @@ async def main():
                     # the loading path instead of blocking an input frame.
                     pending_load = (seed, wave, template_override)
                 elif event.key == pygame.K_t:
-                    # Dev inspection: cycle all five templates. Each preset
+                    # Dev inspection: cycle template presets. Each preset
                     # uses its representative wave so the map is comparable.
                     template_override, template_wave = next_template_preset(
                         template_override)
@@ -1805,13 +1823,15 @@ async def main():
             screen_dy /= length
         mc = (screen_dx + 2 * screen_dy) / 2
         mr = (2 * screen_dy - screen_dx) / 2
-        mouse_x, mouse_y = pygame.mouse.get_pos()
-        aim = cam.screen_to_map(mouse_x, mouse_y - cam.zoomed_half_height)
+        mouse_x, mouse_y = pointer()
+        # Aim from the arm pivot using the last presented camera (including shake).
+        aim_view = view if view.zoom==cam.zoom else cam
+        aim = aim_view.screen_to_map(mouse_x,mouse_y-aim_view.zoomed_half_height+14*aim_view.zoom)
         game.player.visual_running = keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]
 
         if menu is None:
             before = (player.attack_cooldown, player.dash_cooldown, game.rewards.coins,player.health)
-            game.update(dt, (mc, mr), clicked, aim, dash_requested)
+            game.update(dt, (mc, mr), clicked or pygame.mouse.get_pressed()[0], aim, dash_requested)
             if player.attack_cooldown > before[0]:
                 audio.play("slash")
             if player.dash_cooldown > before[1]:
@@ -1910,16 +1930,15 @@ async def main():
             if menu != "gameover" or pygame.time.get_ticks()/1000-getattr(player,"sprite_death_start",0) >= .8:
                 draw_menu(menu, game)
             if menu == "pause":
-                panel(screen,pygame.Rect(360,545,560,85))
+                panel(screen,pygame.Rect(164,275,312,48))
                 options = f"V  Volume {audio.volume:.0%}    S  Shake {shake_enabled}    F3  Atmosphere {quality}"
-                screen.blit(text_image(small_font,options,CYAN),(390,562))
-                screen.blit(text_image(small_font,"LMB Slash    RMB Dash    M Map    F1 Range    F2 State",TEXT),(390,593))
+                screen.blit(text_image(small_font,options,CYAN),(175,283))
+                screen.blit(text_image(small_font,"LMB Fire    RMB Dash    M Map    F1 Range    F2 State",TEXT),(175,302))
         if camera_debug:
-            text = (f"{hunter_state(player)}   FRAME {hunter_frame(player)[1]+1}   "
-                    f"{'LEFT' if player.left else 'RIGHT'}   COMBO {player.combo_step}")
+            text = f"UNIT   COOLDOWN {player.attack_cooldown:.2f}   BURST {player.combo_step}"
             label = small_font.render(text, True, (213, 242, 248), (13, 30, 46))
             screen.blit(label, (22, SCREEN_HEIGHT - 82))
-        pygame.display.flip()
+        present()
         # Yield to the event loop every frame so the loop stays
         # async-compatible (needed for web builds such as Pygbag).
         await asyncio.sleep(0)

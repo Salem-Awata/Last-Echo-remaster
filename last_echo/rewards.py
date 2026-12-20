@@ -34,10 +34,10 @@ def save(data):
 PERKS = {
     "Edge": ("damage",4,"+4 damage"),
     "Stride": ("speed",.4,"+0.4 speed"),
-    "Reach": ("reach",.18,"+0.18 reach"),
-    "Sweep": ("arc",8,"+16 degrees"),
-    "Rhythm": ("window",.2,"+0.2s combo"),
-    "Tempo": ("haste",.1,"+10% attack speed"),
+    "Reach": ("reach",.18,"+1.8 range"),
+    "Sweep": ("arc",8,"Wider pulse"),
+    "Rhythm": ("window",.2,"+0.2s burst"),
+    "Tempo": ("haste",.1,"+10% fire rate"),
     "Heart": ("max_health",20,"+20 max HP and heal"),
     "Mend": ("regen",6,"Heal 6 each clear"),
     "Toll": ("bounty",2,"+2 coins per kill"),
@@ -48,7 +48,7 @@ PERKS = {
     "Reflex": ("recovery",.15,"Faster dash reset"),
     "Cull": ("execute",.12,"Execute below +12% HP"),
     "Refrain": ("echo",1,"Finisher repeats"),
-    "Afterimage": ("trail",1,"Dash repeats slash"),
+    "Afterimage": ("trail",1,"Dash repeats shot"),
     "Phoenix": ("revive",1,"Revive at half HP"),
 }
 UPGRADES = {name:(name,entry[2]) for name,entry in PERKS.items()}

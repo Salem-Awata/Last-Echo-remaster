@@ -46,7 +46,7 @@ from last_echo.character_sprites import draw_hunter, draw_hunter_ghost, hunter_s
 from last_echo.camera import Camera
 from last_echo.collision import can_stand, cell_half_size, slide_move
 from last_echo.gate_visuals import draw_gate
-from last_echo.rewards import Rewards, UPGRADES, shop_choices
+from last_echo.rewards import Rewards, UPGRADES, shop_choices, PERKS, WEIGHTS, RARITY, profile, save
 from last_echo.ui_panels import panel, button, text_image, TEXT, CYAN, GOLD
 from last_echo.constants import SHOP_PRICES
 from last_echo.enemy_visuals import enemy_kind, draw_enemy_sprite, draw_enemy_pose, EnemyAnimations
@@ -104,6 +104,10 @@ class Player:
         self.health = 100
         self.speed = PLAYER_SPEED
         self.radius = PLAYER_RADIUS
+        for attr,_,_ in PERKS.values():
+            if not hasattr(self, attr):
+                setattr(self,attr,0)
+        self.reach, self.arc, self.window = SLASH_RANGE, SLASH_ARC_HALF_DEGREES, COMBO_WINDOW
         self.damage = PLAYER_DAMAGE
         self.buffer = 0
         self.aim_x, self.aim_y = 1.0, 0.0
@@ -160,15 +164,15 @@ class Effect:
 
 
 def slash_contains(origin_x, origin_y, direction_x, direction_y, target_x, target_y,
-                   target_radius=0.0):
+                   target_radius=0.0, reach=SLASH_RANGE, arc=SLASH_ARC_HALF_DEGREES):
     """Test a target against the same forward cone displayed by the F1 overlay."""
     dx, dy = target_x - origin_x, target_y - origin_y
     forward = dx * direction_x + dy * direction_y
     lateral = abs(dx * direction_y - dy * direction_x)
-    half_angle = math.radians(SLASH_ARC_HALF_DEGREES)
+    half_angle = math.radians(arc)
     if math.atan2(lateral, forward) <= half_angle:
-        return math.hypot(dx, dy) <= SLASH_RANGE + target_radius
-    along = min(SLASH_RANGE, max(0, forward*math.cos(half_angle)+lateral*math.sin(half_angle)))
+        return math.hypot(dx, dy) <= reach + target_radius
+    along = min(reach, max(0, forward*math.cos(half_angle)+lateral*math.sin(half_angle)))
     return math.hypot(forward-along*math.cos(half_angle),
                       lateral-along*math.sin(half_angle)) <= target_radius
 
@@ -177,12 +181,12 @@ def slash_outline(player):
     """World-space points for the melee cone, shared by drawing and debug."""
     dx, dy = player.attack_direction
     facing_angle = math.atan2(dy, dx)
-    half_angle = math.radians(SLASH_ARC_HALF_DEGREES)
+    half_angle = math.radians(player.arc)
     points = [(player.x, player.y)]
     for step in range(13):
         angle = facing_angle - half_angle + 2 * half_angle * step / 12
         points.append((player.x + math.cos(angle) * SLASH_RANGE,
-                       player.y + math.sin(angle) * SLASH_RANGE))
+                       player.y + math.sin(angle) * player.reach))
     return points
 
 
@@ -220,6 +224,8 @@ class Game:
         self.score = 0
         self.freeze = self.shake = 0
         self.numbers = []
+        self.echoes = []
+        self.boost = False
         self.rewards = Rewards()
         self.shop_options = []
         self.shop_bought = False
@@ -239,6 +245,7 @@ class Game:
         self.enemies = []
         self.effects = []
         self.rewards.drops.clear()
+        self.echoes.clear()
 
     # ------------------------------------------------------------- spawning
 
@@ -376,38 +383,56 @@ class Game:
             player.swing = ("DashAttack" if player.dash_time > 0 else
                             "Attack3" if player.combo_timer > 0 else "Attack1")
             player.attack_pose = CLIPS[player.swing][0]
-            player.attack_time = SLASH_DURATION
-            player.attack_cooldown = PLAYER_ATTACK_COOLDOWN
+            player.attack_duration = SLASH_DURATION / (1+player.haste)
+            player.attack_time = player.attack_duration
+            player.attack_cooldown = PLAYER_ATTACK_COOLDOWN / (1+player.haste)
             player.attack_elapsed = 0.0
             player.attack_direction = (player.aim_x, player.aim_y)
             player.slash_hits.clear()
+            repeats = player.echo if player.swing == "Attack3" else player.trail if player.dash_time else 0
+            for index in range(repeats):
+                ghost = copy.copy(player)
+                ghost.slash_hits = set()
+                self.echoes.append((.28+.14*index,ghost))
             player.combo_step = 1 if player.attack_pose == "attack" else 0
-            player.combo_timer = COMBO_WINDOW if player.combo_step else 0.0
+            player.combo_timer = player.window if player.combo_step else 0.0
 
         facing = player.attack_direction if player.attack_time else player.visual_motion
         if abs(facing[0] - facing[1]) > 1e-6:
             player.left = facing[0] < facing[1]
         if player.attack_time > 0:
-            player.attack_elapsed = SLASH_DURATION - player.attack_time
-            if SLASH_DAMAGE_START <= player.attack_elapsed / SLASH_DURATION <= SLASH_DAMAGE_END:
+            player.attack_elapsed = player.attack_duration - player.attack_time
+            if SLASH_DAMAGE_START <= player.attack_elapsed / player.attack_duration <= SLASH_DAMAGE_END:
                 self.apply_player_slash()
 
-    def apply_player_slash(self):
-        player = self.player
+        for delay, ghost in self.echoes[:]:
+            self.echoes.remove((delay,ghost))
+            if delay > dt:
+                self.echoes.append((delay-dt,ghost))
+            else:
+                self.effects.append(Effect(ghost.x,ghost.y,CYAN,ghost.reach))
+                self.apply_player_slash(ghost)
+
+    def apply_player_slash(self, ghost=None):
+        player = ghost or self.player
         dx, dy = player.attack_direction
         for enemy in self.enemies[:]:
             if enemy in player.slash_hits:
                 continue
             if not slash_contains(player.x, player.y, dx, dy, enemy.x, enemy.y,
-                                  enemy.radius):
+                                  enemy.radius, player.reach, player.arc):
                 continue
             if not clear_view(self.grid, player.x, player.y, enemy.x, enemy.y):
                 continue
             player.slash_hits.add(enemy)
             damage = round(player.damage * (2 if player.special else
-                            1.5 if player.swing == "DashAttack" else
-                            1.3 if player.swing == "Attack3" else 1))
+                            1.5+player.rush if player.swing == "DashAttack" else
+                            1.3+player.finish if player.swing == "Attack3" else 1))
+            damage += 6 if self.boost else 0
             enemy.health -= damage
+            if enemy.health <= enemy.max_health * min(.5,player.execute):
+                enemy.health = 0
+            self.player.health = min(self.player.max_health,self.player.health+player.leech)
             self.freeze, self.shake = .035, .09
             self.numbers.append((enemy.x,enemy.y,damage,.45))
             enemy.x, enemy.y = slide_move(self.grid, enemy.x, enemy.y, dx*.16, dy*.16, enemy.radius)
@@ -416,6 +441,7 @@ class Game:
             if enemy.health <= 0:
                 self.enemies.remove(enemy)
                 self.score += 100
+                self.rewards.coins += player.bounty
                 self.rewards.drop(enemy.x, enemy.y)
                 self.effects.append(Effect(enemy.x, enemy.y, (255, 120, 60), 0.5, 0.4, 2.5))
 
@@ -453,12 +479,16 @@ class Game:
                 if (hit and player.dash_time <= 0
                         and attack_contains(enemy.kind, player.x - enemy.x,
                                             player.y - enemy.y, (vx, vy), enemy.pattern)):
-                    player.health = max(0, player.health - enemy.damage)
+                    player.health = max(0, player.health - max(1,enemy.damage-player.armor))
                     player.visual_hurt = 0.15
                     player.attack_time = player.combo_timer = 0
                     self.effects.append(Effect(player.x, player.y, (255, 80, 80), 0.35, 0.3))
                     if player.health <= 0:
-                        self.state = "gameover"
+                        if player.revive:
+                            player.revive -= 1
+                            player.health = player.max_health//2
+                        else:
+                            self.state = "gameover"
                 continue
 
             goal = npc_goal(self.grid, enemy, player, dt)
@@ -510,10 +540,13 @@ class Game:
     def buy_shop_option(self, index):
         if self.state != "shop" or self.shop_bought or not 0 <= index < len(self.shop_options):
             return False
-        if self.rewards.buy(self.shop_options[index], self.player):
-            self.shop_bought = True
-            return True
-        return False
+        attr, amount, _ = PERKS[self.shop_options[index]]
+        setattr(self.player,attr,getattr(self.player,attr)+amount)
+        if attr == "max_health":
+            self.player.health += amount
+        self.rewards.dash_multiplier = 1/(1+self.player.recovery)
+        self.shop_bought = True
+        return True
 
     def reroll_shop(self):
         if self.state != "shop" or self.rewards.coins < 5 or self.shop_bought:
@@ -533,6 +566,8 @@ class Game:
         if self.enemies:
             return
         if self.wave_break <= 0:
+            self.boost = False
+            self.player.health = min(self.player.max_health,self.player.health+self.player.regen)
             self.score += 250
             if self.wave >= FINAL_WAVE:
                 self.wave_break = 0.0
@@ -760,6 +795,8 @@ def draw_player(player, cam):
     if player.attack_time and .25 < player.attack_elapsed/player.attack_duration < .85:
         arc = [render_world_to_screen(a,b,cam) for a,b in slash_outline(player)[1:]]
         pygame.draw.lines(screen, GOLD if player.special else (187,245,230), False, arc, max(1,round(s)))
+    if getattr(player,"halo",False):
+        pygame.draw.ellipse(screen,GOLD,(x-10*s,y-4*s,20*s,8*s),2)
     draw_hunter(screen, player, x, y, s)
 
 
@@ -1055,16 +1092,17 @@ def shop_buttons():
 def draw_shop(game):
     rect = pygame.Rect(245, 160, 790, 440)
     panel(screen, rect)
-    title = text_image(big_font, "WAVE SHOP", TEXT)
+    title = text_image(big_font, "CHOOSE ONE", TEXT)
     screen.blit(title, title.get_rect(center=(SCREEN_WIDTH // 2, 205)))
     for i, card in enumerate(shop_buttons()):
         key = game.shop_options[i]
         name, effect = UPGRADES[key]
         button(screen, card, "", small_font)
         for text, y, color in ((name, 285, TEXT), (effect, 320, TEXT),
-                               (str(SHOP_PRICES[key]) + " COINS", 365, GOLD)):
+                               (RARITY[WEIGHTS[key]] if not game.shop_bought else "PICK TAKEN", 365, GOLD)):
             label = text_image(small_font, text, color)
             screen.blit(label, label.get_rect(center=(card.centerx, y)))
+    screen.blit(text_image(small_font,f"{game.rewards.coins} COINS    H  Heal 30 (15)    B  +6 next sector (20)",GOLD),(420,560))
     button(screen, pygame.Rect(420, 470, 190, 48), "REROLL 5", small_font)
     button(screen, pygame.Rect(670, 470, 190, 48), "CONTINUE", small_font)
     label = text_image(small_font, f"COINS {game.rewards.coins}   |   1-3 BUY", GOLD)
@@ -1103,7 +1141,7 @@ def draw_hitboxes(render_map, game, cam):
         for wx, wy in slash_outline(player):
             sx, sy = render_world_to_screen(wx, wy, cam)
             points.append((sx, sy + round(cam.zoomed_half_height)))
-        elapsed = player.attack_elapsed / SLASH_DURATION
+        elapsed = player.attack_elapsed / player.attack_duration
         active = SLASH_DAMAGE_START <= elapsed <= SLASH_DAMAGE_END
         color = (255, 190, 60) if active else (80, 220, 255)
         overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
@@ -1226,6 +1264,7 @@ async def main():
     init_display(seed)
     template_override = parse_template_override(sys.argv[1:])
     game = await load_game_with_intro(seed, wave, template_override)
+    game.player.halo = profile().get("halo",False)
     render_map = RenderMap(game.generator, seed)
 
     cam = Camera()
@@ -1298,7 +1337,12 @@ async def main():
                 if pygame.Rect(670, 470, 190, 48).collidepoint(event.pos):
                     game.leave_shop()
             elif game.state == "shop" and event.type == pygame.KEYDOWN:
-                if event.key in (pygame.K_1, pygame.K_2, pygame.K_3):
+                if event.key == pygame.K_h and player.health < player.max_health:
+                    game.rewards.buy("heal",player)
+                elif event.key == pygame.K_b and not game.boost and game.rewards.coins >= 20:
+                    game.rewards.coins -= 20
+                    game.boost = True
+                elif event.key in (pygame.K_1, pygame.K_2, pygame.K_3):
                     game.buy_shop_option(event.key - pygame.K_1)
                 elif event.key == pygame.K_RETURN:
                     game.leave_shop()
@@ -1351,6 +1395,7 @@ async def main():
             generation_job = None
             set_background(seed)
             game = await load_game_with_intro(seed, wave, template_override)
+            game.player.halo = profile().get("halo",False)
             render_map = RenderMap(game.generator, seed)
             player = game.player
             overview = False
@@ -1377,6 +1422,7 @@ async def main():
                 menu = "gameover"
             elif game.state == "won":
                 menu = "win"
+                save(dict(profile(),halo=True))
 
         if (game.state == "playing" and game.wave < FINAL_WAVE and game.wave_break > 0
                 and not game.next_wave_pending and not game.next_wave_error

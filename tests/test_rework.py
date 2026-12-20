@@ -28,3 +28,11 @@ class Rework(unittest.TestCase):
         game = g.Game(42,5)
         self.assertTrue(any(e.elite for e in game.enemies))
         self.assertEqual(len(set(e.kind for e in game.enemies)),6)
+
+    def test_perks(self):
+        game = g.Game(1)
+        game.state = "shop"
+        game.shop_options = ["Reach"]
+        self.assertTrue(game.buy_shop_option(0))
+        self.assertFalse(game.buy_shop_option(0))
+        self.assertGreater(game.player.reach,g.SLASH_RANGE)

@@ -28,7 +28,8 @@ def measure(crowd):
     samples = []
     phases = set()
     clock = pg.time.Clock()
-    for i in range(500):
+    peak = len(g.enemies)
+    for i in range(740):
         start = perf_counter()
         if pg.event.get(pg.QUIT):
             raise SystemExit
@@ -36,8 +37,9 @@ def measure(crowd):
         player.health = player.max_health
         for e in g.enemies:
             e.health = e.max_health
-        boss.health = int(boss.max_health * (1,.55,.2)[min(i//160,2)])
+        boss.health = int(boss.max_health * (1,.55,.2)[min(i//240,2)])
         g.update(1/60,(0,0),i%20==0,(boss.x,boss.y))
+        peak = max(peak,len(g.enemies))
         cam.center_on(player.x,player.y)
         render.enemy_animations.update(g.enemies,1/60)
         if boss.attack_phase=="attack":
@@ -50,9 +52,9 @@ def measure(crowd):
         clock.tick(60)
         if i>=20:
             samples.append(perf_counter()-start)
-    print(len(g.enemies), "enemies", phases, "attacks",
+    print(len(g.enemies), "enemies, peak",peak, phases, "attacks",
           round(len(samples)/sum(samples),2),"fps",
-          round(sorted(samples)[455]*1000,2),"ms p95", round(max(samples)*1000,2),"ms worst")
+          round(sorted(samples)[683]*1000,2),"ms p95", round(max(samples)*1000,2),"ms worst")
 
 
 if __name__=="__main__":

@@ -1,83 +1,87 @@
-# Last Echo art integration
+# Last Echo | Sprite, terrain and AI pass
 
-The [audit](ASSET_AUDIT.md) is the baseline. There was no DECISIONS.md. I chose visual variants of existing enemies so the new art could appear without changing the combat roster, damage, speed, rewards or attack timers. Original packs are unchanged.
+Branch `rework/big-update` · [Decisions and evidence](DECISIONS.md) · [Baseline inventory](ASSET_AUDIT.md) · [Rights follow-up](../LICENSES_TODO.md)
 
-[Enemy comparison](after/monsters_before_after.png) · [Full pose board](after/states.png) · [Map comparison](after/map_before_after.png)
+[Monster comparison](after/monsters_before_after.png) · [All states and boss phases](after/states.png) · [Map comparison](after/map_before_after.png) · [Same room depth check](after/depth.png)
 
-## Source files in play
+## Changes by phase
 
-Counts use the [manifest](asset_manifest.json) categories and original paths, including duplicates. “Used correctly” means a mapped source contributes the intended visual or a verified subset during play. It does not imply every cell plays, every enemy has six authored actions or a sprite exactly covers the damage arc. Packaging a file or having a legacy helper does not qualify.
+0. Saved the owner defaults verbatim. Verification notes follow the original block. The existing remote assets-done tag marked the previous pass at 81df36c. To preserve history, the Phase 6 checkpoint is assets-done-v2 at 982c67a.
+1. Extended [the config](../../last_echo/assets_config.py) for Hunter clip selection, directional sheets, phase art, scenery, tower slots, biomes and rosters. Original art is untouched. No new dependencies. Eight full-size Hunter sheets were active at baseline.
+2. **12 of 15** full-size Hunter clips now play. The renderer projects locked strike aim to the screen. Vertical dominance selects up or down. Up uses 125 then 121, down uses 123, side uses 105 then 106. Simulation still chooses the combo and damage window. Chained dash strike uses 108, ordinary dash strike 107. Walking, idle, dash, hit and death complete the twelve. [Older compact cuts](after/hunter_cuts.png) translate the body and reverse travel. COMPACT_HUNTER is off. Jump, mid-air and fall remain dormant. Recovery holds the end pose except for the forward-playing authored boss ending.
+3. Full 32×32 cubes project onto 48×24 treads at 1x. The floor cache includes both faces and sorts foundations by depth. This fixed a dark stripe at the rear wall in the first captures. Stone retains 68% native color. Reused the neighbor-selected straight pieces, corner pair and edge caps, added steps and paving at transitions, retained raised cover and edge trees, and drew warm plank crates and banded casks. The nearest accessible doorway gets the Void Gate on clear. Entering it skips the remaining three-second countdown. Automatic transition remains. Pack 3 supplies distant ledges only.
+4. Two separate slashes destroy a tower. It marks a fixed point for one second, fires once and rests for 3.5 seconds. The 64×96 loop uses 8–15, charge 16–22, ruin 24. Alpha validation found slot 23 empty too. Ruin clears collision.
+5. The Mage and Knight have independent [eight-way row maps](after/directions.png). A green ring and cross precede healing. Ranger uses 074. [Row nine](hallokin_row9.png) includes the figure dissolving, so it is unsuitable as a projectile. Shadeflit turns, glows, lunges with afterimages and uses flash and fade reactions. The Wetlands master stores 100 ms frames. Its 33-frame death now lasts 3.3 seconds even on final clear. [Third attack](after/third_attack.png) retains 144/143/141. Body reference heights and per-canvas feet keep weapons outside the collider.
+6. Sentinel guards its front, spins and exposes itself during recovery. A pack hunter may call one nearby wolf once if a safe cell is available. Summons cannot summon. Boar warns along a straight lane and charges. Badger tunnels toward a marked point. Stag flees for nine seconds of nearby pursuit. Catching it grants 350 bonus points and ten coins. The four directional sheets in assets/derived already contained the exported layers. I reused those copies.
+7. [Echo Mind](../../last_echo/echo_mind.py) shares a flood field across connected rooms and rebuilds on player cell or obstruction count changes. Enemies think on staggered 105–190 ms intervals and steer on simulation ticks. Basic pursuit starts immediately, personalities vary from sector 6 and role utility starts at 11. Shared destination costs and flanking start at 13 because the campaign ends at 15. The most visited room's elapsed time, stillness, enemy distance, dash count and damage can change one roster slot from sector 6 onward. Boss patterns stay health-based for readability. No learning system or raw input access.
+8. Regenerated the pose board and rooms, inspected both comparison sets, checked all configured layouts and tower playback, ran the room bot, campaign bot and windowed benchmark. The summary below was sent to the existing Claude discussion.
 
-| Category | Owned | Used correctly | Unused | Reason for remainder |
+## Biome choices
+
+| Capture | Mix and placement |
+|---|---|
+| [Steel Archive](after/cold.png) | Stalkers introduce melee, followed by Brute, Ranger, Sentinel and healer. High runs, firs, cyan warnings. |
+| [Ember Wilds](after/ash.png) | Wolves, boars, badgers, stag and Brute. Bare trees, warm traps, broken stone. |
+| [Void Marsh](after/dusk.png) | Blood Monster and Shadeflit with returning roles for the finale. Violet hazards, conifers and distant platforms. |
+
+Boss encounters remain at 5, 10 and 15. The roster changes alongside biome materials, floor weights and particle colors. Props use generator flags or empty borders. No new pit topology was added.
+
+## Source counts
+
+Counts refer to original paths in [the manifest](asset_manifest.json), grouped by the audit's categories. A source contributes when a default live behavior uses its intended art. This is coverage across reachable paths, not a claim that one run displayed every frame. Fifty-one direct files plus four masters through existing exports contribute. Duplicates remain in place. The 151 paths include 126 distinct file hashes.
+
+| Category | Owned | Used correctly | Inactive by default | Why inactive |
 |---|---:|---:|---:|---|
-| Player | 73 | 9 | 64 | Eight grounded Hunter strips and the Mage grid are active. Knight exports, alternate sources, seven aerial, vertical or special Hunter clips and other redundant files stay out of gameplay. |
-| Monster | 49 | 24 | 25 | Twenty strips and four critter masters via exports. Other files are alternate layouts, copies, source projects, and Hallokin's upward attack, jump and fall. |
-| Boss | 20 | 9 | 11 | One consistent Wetlands set, excluding the older set and editor sources. |
-| Tile | 3 | 1 | 2 | Shared isometric atlas. The secondary tile map and master lack confirmed isometric cuts. |
-| Prop | 6 | 1 | 5 | Tower loop only. Castle, gates and redundant editor art remain outside play. |
-| **Total** | **151** | **44** | **107** | **40 direct files and four via derived PNGs.** |
+| Player | 73 | 19 | 54 | Twelve Hunter, six Knight and Mage active. Remaining Knight actions, old cuts, aerial movement, masters and duplicate paths stay out. |
+| Monster | 49 | 23 | 26 | 009–014, 024–029, 072–074, 076, 079–081 and 002–005 through exports. Combined sheets, shaded duplicates, unused aerial and alternative casts, and redundant masters stay out. |
+| Boss | 20 | 9 | 11 | 137–145 active. Other export and editor files overlap. |
+| Tile | 3 | 2 | 1 | 148 stone and 100 background. The editable pack 3 master duplicates the export. |
+| Prop | 6 | 2 | 4 | 146 gate and 149 tower. Castle and source projects stay dormant. |
+| **Total** | **151** | **55** | **96** | Includes two optional compact clips counted as inactive. |
 
-The 126 unique hashes in the audit use a different denominator. The four PNGs in assets/derived are additional working copies. Walls, trees and floor inserts belong to the same tile file. There are no separate audited hazard, effect, UI, icon or audio files. Traps, motes and HUD remain procedural.
+No separate audited hazard, UI, FX or audio source files. Warnings, wood, motes, HUD and synthesized sound are generated.
 
-## Mapping decisions
+## Verification
 
-[assets_config.py](../../last_echo/assets_config.py) contains paths, frame geometry, timing splits, directional rows, anchors, display heights, radii, phase assignments and region choices. Sizes below are at 1x. Radii are in world cells. Variants inherit role behavior and radius.
+Run the following from the project root using the project environment.
 
-| Role | Main art | Height / radius | Decision |
-|---|---|---|---|
-| Stalker | Blood Monster A | 25 / .26 | Low rush silhouette and alternating strikes. Burrowing badger in the Vault. |
-| Brute | Demon A | 34 / .29 | Broad stance and two blade arcs. Boar charge in Ash and Vault. |
-| Ranger | Hallokin | 30 / .22 | Forward fire reads along the existing beam. Avoid overhead attack. |
-| Phantom | Shadeflit | 31 / .23 | Turn, advance and settle substitute for a dedicated strike. Wolf flanker in Archive and Vault. |
-| Ravager | Mage | 31 / .23 | Four directional spell poses separate support from Brute. Stag in Vault. |
-| Architect | Wetlands boss | 52 / .34 | Pattern one uses Attack 1, two uses Attack 2, three uses the pre, mid and end strips of Attack 3. |
+- `python -B -m unittest discover` passed **90 tests**, including 500 generated seeds. Paired role tests ran 360 simulation ticks per role in a 14×14 open arena. They checked travel, sustained overlaps below 0.2 tiles for 12 ticks, large position jumps, pre-impact warning time, recovery and harmless flight. These bounded scenarios do not prove navigation on every layout.
+- `python -B -m tools.asset_preview` renders representative poses offscreen and one room per region. The Architect uses a smaller board zoom to fit the sweeps.
+- `python -B -m tools.profile_assets` used a visible Windows SDL window, 1280×800 at default zoom, seed 42, sector 15. Both samples observed attack patterns 1, 2 and 3. Each measured 720 frames after 20 warm-up frames, with 60-target clock pacing and display flips. Health was restored and boss health stepped for repeatability. Silent audio, loading, menus and zoom changes are outside the timing. F3 still toggles atmosphere.
 
-The seed-42 campaign produced all ten appearances. Visual variants rotate by wave and spawn index. EnemyAnimations tracks idle, movement, windup, attack, recovery, hit and terminal death. Hit interrupts a live action visually. Attack clocks follow the simulation, including on return from a hit. Death snapshots leave collision immediately. One-facing art mirrors horizontally. Mage and critters use SE, SW, NE and NW rows. The gold foot ring and overhead diamond mark elites. The anchor stays fixed even for pixels below the feet.
-
-## Rooms and projection
-
-| Capture | Floor and border treatment | Scenery and warnings |
-|---|---|---|
-| [Steel Archive](after/cold.png) | Cool blue, mostly smooth stone, 75% high straight selection | Firs and cyan |
-| [Ash Citadel](after/ash.png) | Warm red, more rubble, 45% high, masonry slopes | Bare trees and amber |
-| [Violet Vault](after/dusk.png) | Violet, broken paving, 26% high, rounded edges | Mixed conifers and lavender |
-
-The 32×16 top face projects to 48×24 before zoom. Only the tread is sampled for floors, avoiding repeated vertical faces. A filled diamond seals rounding gaps. Early previews showed gaps under half-width walls, so they now sit on a stone base. Corners are selected by neighboring walkable sides, with the same pair reused at outer and inner turns.
-
-All 29 regions have a role across the campaign. Weighted floors use 0–6, passage inserts 20 and 25, straight walls 21–24, corners 26–27, exposed edges 10–12 and 30–32, props and bases 33–35 and rear-wall trees 40–44. Floor wear and cracks use a separate seeded visual stream. Trees occupy empty border cells. Existing obstacle flags govern gameplay props. Brass bands and crosses distinguish breakables. Trap placement excludes enemy spawns in addition to the player clearance. Trap timing and damage stay unchanged.
-
-## Validation and performance
-
-Run from the repository root with the project environment active.
-
-- `python -B -m unittest discover` passed 86 tests including 500 generated seeds. New checks cover configured paths and sheet dimensions, directional bounds, state transitions and removal, cached frames, seeded styles and spawn safety.
-- `python -B -m tools.asset_preview` renders the pose board and three rooms offscreen and pairs them with the used columns of the original comparisons. I inspected the captures, spaced out the boss sweeps, corrected below-foot offsets and checked the wall bases. The board uses a smaller zoom for the Architect to fit its effects.
-- `python -B -m tools.profile_assets` measured a visible Windows SDL window at 1280×800, default 2.5× zoom, seed 42, wave 15. Both runs observed attacks from all three patterns.
-
-| Scene | Mean FPS | 95th percentile frame | Slowest frame |
+| Windowed scene | FPS | p95 frame | Worst |
 |---|---:|---:|---:|
-| Architect and two guards | 60.78 | 17.38 ms | 17.97 ms |
-| All 17 enemies including boss in the largest room | 60.92 | 17.33 ms | 18.60 ms |
+| Architect plus two guards | 60.70 | 17.33 ms | 17.94 ms |
+| Wave packed into largest room, 17 enemies | 60.74 | 17.34 ms | 18.35 ms |
 
-Each run sampled 480 frames after 20 warm-up frames. The 60 target uses SDL clock pacing, which rounds to milliseconds. The script runs AI, player strikes, combat effects, terrain, atmosphere, HUD and display flips. It packs enemies near the player, restores health and steps boss HP for repeatability. These are controlled windowed combat samples with silent audio, excluding menus, startup and zoom changes. They do not measure uncapped throughput. After preparation, a camera pass through all rooms of wave 15 recorded zero pygame.image.load or pygame.transform.scale calls. New waves and zoom levels can incur cache setup costs.
+`python -B -m tools.play_runs` used nearest-target pursuit and repeated attacks, first upgrade and occasional healing. It neither dodges nor deliberately flanks.
 
-## Known limits and needs manual review
+| Seed | Sector | Cause of death | Score | Seconds |
+|---|---:|---|---:|---:|
+| 42 | 4 | Sentinel | 3531 | 53.8 |
+| 12345 | 5 | Sentinel | 4619 | 79.4 |
+| 7 | 4 | Brute | 3441 | 59.7 |
 
-- All three biomes share stone geometry. The Archive and Vault especially need different architectural materials. Dedicated concave turns, biome-specific doorways, hazard strips, barrels and crates are missing.
-- Side-view attacks can diverge from diagonal hit areas. The attack outline remains authoritative. Long clips can skip frames during brief attack windows. The badger can be mostly hidden during burrow. The boar reuses running frames to charge.
-- Missing hit strips use a flash. Missing death strips fade. Hallokin lacks death, Shadeflit lacks a dedicated strike, and the directional support and animal sets have incomplete reactions. Wolf has an authored collapse. The Hunter retains the existing grounded combo.
-- Confirm the secondary map (100), gate (146) and castle timing before slicing or animating them. Verify critter layer poses against the artist's intended direction order. No pack license file was found in the audit. Confirm attribution and redistribution terms before release, including the derived exports.
+These runs ended before later AI stages. Late roles were exercised in the isolated arena and the sector 15 benchmark. Two shield deaths suggest testing the flank cue with players before changing stats.
 
-## Questions for art direction
+## Needs manual review
 
-1. Should the stag stay a support variant, or should the Mage be the sole healer silhouette?
-2. Should badgers remain visible above ground through the entire warning?
-3. Which biome should receive a distinct material first, ice for the Archive or overgrown masonry for the Vault?
-4. Are the gates intended for room transitions or the final arena?
-5. Do you have a slicing guide for the second tile map and gate?
-6. Should the next art pass prioritize directional attacks or missing death animations?
-7. Where are the pack licenses and attribution instructions kept?
+- Graded stone still serves all regions. The artist supplied no dedicated concave corner set, pit kit, wood breakables or biome-specific ground packs. Stairs are visual. The exit may be off-camera during the short countdown.
+- Side-on blades and the isometric warning footprint can differ. The Phantom lacks dedicated strike and reaction art. Mage and several animals use procedural reactions. Boar uses run frames and a pulsing dust cue in place of authored pawing. Painted Knight shadows may double the ground shadow. Check the shield facing in motion.
+- Movement and separation reduce overlap but narrow passages and simultaneous locked windups can still crowd. The profile uses only the longest-occupied area. Group tactics are local. The director does not change boss order. Test player difficulty and the stag reward economy.
+- Local web staging references were checked. Browser playback and public distribution were not tested. No public release was made. Verify original pack terms and raw-file sharing before release.
+
+## Questions for playtesting
+
+1. Should the first Sentinel demonstrate a shield break after a missed spin?
+2. Does the frontal block need a visible floor wedge?
+3. Should clearing the room wait for portal entry instead of auto-advancing?
+4. Is one summoned wolf per pack leader enough pressure in Ember Wilds?
+5. Does the boar need a longer warning or stronger dust cue?
+6. Should turrets reward coins on destruction?
+7. Is the stag's nine-second pursuit and ten-coin bonus worthwhile?
+8. Should the next art pass prioritize unique floors or directional melee silhouettes?
 
 ## Paste into Claude
 
-Last Echo on rework/big-update uses 44 of 151 audited source files across ten enemy appearances, three Architect patterns and three seeded biome treatments. Art bindings live in last_echo/assets_config.py. All 86 tests passed including 500 map seeds. Visible Windows combat ran near 60 FPS with three and 17 enemies. Review docs/asset_audit/after for comparisons. Main gaps are shared stone architecture, side-facing combat, missing reaction clips, breakable props and unverified gate and secondary map cuts.
+Last Echo now has 11 enemy roles, 12 active full-size Hunter clips, three biomes, destructible turrets and shared navigation with staggered decisions. Default play uses 55 of 151 audited source files, including four through derived exports. All 90 tests passed, including 500 generated maps. Windowed combat averaged 60.70 FPS with three enemies and 60.74 with 17. The simple no-dodge bot died to Sentinel in sectors 4 and 5 and Brute in sector 4. Please discuss how to teach flanking and improve warning readability before changing difficulty. No code changes or external actions.

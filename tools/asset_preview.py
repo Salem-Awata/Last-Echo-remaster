@@ -10,7 +10,8 @@ from last_echo.enemy_visuals import EnemyPose, draw_enemy_pose
 from last_echo.npc_states import ATTACK_PROFILES
 
 OUT = Path("docs/asset_audit/after")
-ROLES = {}
+ROLES = {"wolf":"Pack hunter","boar":"Charger","stag":"Treasure runner",
+          "badger":"Ambusher"}
 
 
 def roster():
@@ -21,15 +22,15 @@ def roster():
     for j,name in enumerate(("ACTOR","IDLE","MOVE","TELEGRAPH","ATTACK","RECOVER","HIT","DEATH")):
         board.blit(game.font.render(name,True,"#89e9cd"),(22+j*290,22))
     for i,(skin,phase) in enumerate(rows):
-        role = ROLES.get(skin,skin)
+        role = skin
         times = (.22,.12,*ATTACK_PROFILES[role][:3],.15,DEATH_TIME.get(skin,.4))
         y = 60+i*150
         pg.draw.rect(board,"#405164" if i%2 else "#354559",(12,y,2216,146),border_radius=7)
         board.blit(game.font.render(skin.title(),True,"white"),(22,y+35))
-        board.blit(game.small_font.render(role if role!="architect" else f"Phase {phase}",True,"#acc8d6"),(22,y+65))
+        board.blit(game.small_font.render(ROLES.get(role,role) if role!="architect" else f"Phase {phase}",True,"#acc8d6"),(22,y+65))
         for j,state in enumerate(states):
             elapsed = times[j]*(.78 if state=="windup" else .45)
-            pose = EnemyPose(0,0,role,0,state,elapsed,phase,0,skin)
+            pose = EnemyPose(0,0,role,int(role in ("sentinel","ravager")),state,elapsed,phase,0,skin)
             x = 292+j*290
             pg.draw.ellipse(board,"#1b2431",(x-21,y+105,42,15))
             draw_enemy_pose(board,pose,x,y+113,1.25 if role=="architect" else 2.0)

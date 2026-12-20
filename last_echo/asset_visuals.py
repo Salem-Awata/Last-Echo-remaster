@@ -92,9 +92,6 @@ def draw_wall_tile(surface, x, y, cam, shade=0, cracked=False, palette="cold", v
     tile = wall_tile(variant, width, shade, cracked, palette)
     if tile is None:
         return False
-    # Narrow masonry occupies half a cell. Bed it on the same 2:1 stone as the floor.
-    base = terrain_tile(2,width,-9,palette)
-    surface.blit(base,(round(x-width/2),round(y)))
     surface.blit(tile, (round(x - width / 2), round(y - width / 2)))
     if tree is not None:
         foliage = prop_sprite(tree,max(2,round(width*.78)),palette)

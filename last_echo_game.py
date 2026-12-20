@@ -175,7 +175,7 @@ class Tower:
         if not self.hp:
             return TOWER_RUIN
         if self.target:
-            return TOWER_ATTACK[min(7,int(8*(1-self.timer)))]
+            return TOWER_ATTACK[min(len(TOWER_ATTACK)-1,int(len(TOWER_ATTACK)*(1-self.timer)))]
         return None
 
     def update(self,g,dt):
@@ -402,7 +402,7 @@ class Game:
         self.update_player(dt, move, attack, aim, dash)
         self.update_enemies(dt)
         self.boss_fall = max(0,self.boss_fall-dt)
-        if self.enemies or not self.boss_fall:
+        if self.enemies:
             self.update_floor(dt)
         if self.enemies:
             p = self.player
@@ -1339,7 +1339,10 @@ class RenderMap:
             self.chunk_key = key
             self.chunk_index = {}
             self.chunks.clear()
-            for floor in sorted(self.floors,key=lambda f:f[1]):
+            # Sort the wall foundations with the floor, otherwise their lower faces
+            # obscure the row of tread immediately in front of each rear wall.
+            foundations = [] if debug else [(x,y,EMPTY,None,False,None) for x,y,_ in self.walls]
+            for floor in sorted(self.floors+foundations,key=lambda f:f[1]):
                 wx, wy = floor[:2]
                 px, py = round(wx * cam.zoom), round(wy * cam.zoom)
                 hw = math.ceil(cam.zoomed_half_width) + 2
@@ -1365,6 +1368,9 @@ class RenderMap:
                         color = self.floor_color(cell, room, debug)
                         if debug and kind == "hazard":
                             color = DEBUG_HAZARD_COLOR
+                        if cell==EMPTY:
+                            draw_terrain(chunk,x,y,cam,2,-9,self.biome)
+                            continue
                         tile, shade = self.floor_styles[(wx, wy)]
                         palette = self.room_palettes.get((wx, wy), "cold")
                         draw_floor(x, y, color, False, 14, cam, None if debug else tile, chunk, shade, palette)

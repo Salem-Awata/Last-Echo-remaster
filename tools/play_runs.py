@@ -31,7 +31,7 @@ def play(seed):
                 x,y = path[1] if len(path)>1 else aim
                 move = direction(x-p.x,y-p.y)
         game.update(1/60,move,attack,aim)
-    print(seed,game.state,game.wave,game.score,p.health,round(frame/60,1),flush=True)
+    print(seed,game.state,game.wave,game.score,p.health,round(frame/60,1),game.last_hit if game.state=="gameover" else "no death",flush=True)
 
 
 if __name__ == "__main__":

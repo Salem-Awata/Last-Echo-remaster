@@ -24,18 +24,21 @@ class AssetUsage(unittest.TestCase):
                 self.assertGreater(count, 0)
                 for row in rows:
                     self.assertLessEqual(row + (start+count-1)//cols, lines-1)
-        for path, size in [(art.ATLAS,(320,320)), (art.TOWER,(512,384)),
+        w,h,n,rows = art.KNIGHT_GRID
+        for path, size in [(art.GATE,(160,59)), (art.MOSS,(576,384)), (art.ATLAS,(320,320)), (art.TOWER,(512,384)),
                            (art.CASTLE,(2560,416)),
-                           *((p,(1920,1024)) for p in art.KNIGHT_FILES.values())]:
+                           *((p,(w*n,h*rows)) for p in art.KNIGHT_FILES.values())]:
             self.assertEqual(pygame.image.load(path).get_size(), size)
 
     def test_animation_states(self):
-        roles = {}
+        from last_echo.moon_visuals import tower_source
+        for slot in (*art.TOWER_IDLE,*art.TOWER_ATTACK,art.TOWER_RUIN):
+            self.assertTrue(tower_source(slot).get_bounding_rect())
         warm_actors(art.ACTORS, 1)
         for skin, config in art.ACTORS.items():
-            for direction in range(4):
+            for direction in range(8 if skin in ("sentinel","ravager") else 4):
                 enemy = Enemy(1,1,15)
-                enemy.kind = roles.get(skin,skin)
+                enemy.kind = skin
                 enemy.skin = skin
                 enemy.sprite_direction = direction
                 enemy.pattern = 1 + direction % 3

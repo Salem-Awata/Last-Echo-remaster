@@ -144,12 +144,13 @@ SHADOW = ASSETS / "shadow_series"
 GATE = SHADOW / "SHADOW Series - Void Gate/SHADOW Series - Abyssal Gate.png"  # Single arch.
 MOSS = SHADOW / "SHADOW Series - The Free Assets/SHADOW Series - Pixel Tile Map Asset Pack 3/tile map.png"
 ISLANDS = ((16,80,127,50),(305,80,127,44))  # Wide ledges without the hollow map frames.
-TOWER_ATTACK = tuple(range(16,24))  # Orb expands then bursts.
+TOWER_ATTACK = tuple(range(16,23))  # Orb expands then bursts.
 TOWER_RUIN = 24  # Broken base on the last row.
 SENTINEL = {"idle":"ShieldBlockMid","walk":"Walk","windup":"ShieldBlockStart",
             "attack":"MeleeSpin","hurt":"TakeDamage","die":"Die"}  # Guard, plant and sweep.
 KNIGHT_FILES.update({name:KNIGHT/(name+".png") for name in SENTINEL.values()})
 # Screen E, SE, S, SW, W, NW, N, NE. Knight and Mage have different row orders.
+KNIGHT_GRID = (128,128,15,8)  # Uniform grid including painted shadows.
 KNIGHT_ROWS = (0,1,2,3,4,5,6,7)
 HUNTER_CLIPS = {"Idle": "idle", "Run": "walk", "Dash": "dash", "Attack1": "attack",
                 "Attack3": "alternate", "DashAttack": "dash_attack", "Hit": "hurt", "Death": "die"}

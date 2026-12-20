@@ -7,7 +7,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 STAGE = ROOT / "build" / "web_stage"
 sys.path.insert(0, str(ROOT))
-from last_echo.character_sprites import RUNTIME_SHEETS
+from last_echo.assets_config import RUNTIME_SHEETS, GATE, MOSS, KNIGHT_FILES, SENTINEL
 MODULES = (
     "main.py", "last_echo/echo_mind.py", "last_echo/assets_config.py", "last_echo/audio.py", "last_echo_game.py", "last_echo/__init__.py", "last_echo/camera.py", "last_echo/collision.py", "last_echo/constants.py",
     "last_echo/enemy_visuals.py", "last_echo/enemy_navigation.py", "last_echo/character_sprites.py", "last_echo/npc_states.py", "last_echo/gate_visuals.py", "last_echo/grid_flags.py", "last_echo/iso_projection.py",
@@ -16,7 +16,10 @@ MODULES = (
     "last_echo/ui_panels.py", "last_echo/visual_background.py",
 )
 def main():
-    for name in MODULES + RUNTIME_SHEETS:
+    # Local playtest staging only. No publication or distribution manifest.
+    print("Private preview only. See docs/LICENSES_TODO.md before distribution.")
+    local_art = (GATE,MOSS,*(KNIGHT_FILES[k] for k in SENTINEL.values()))
+    for name in MODULES + RUNTIME_SHEETS + tuple(p.relative_to(ROOT).as_posix() for p in local_art):
         source = ROOT / name
         if not source.is_file():
             raise FileNotFoundError(source)

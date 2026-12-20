@@ -225,7 +225,7 @@ def knight_grid(clip):
 
 def clip_length(skin, clip):
     if skin=="sentinel":
-        return 15 if clip in art.SENTINEL else 0
+        return art.KNIGHT_GRID[2] if clip in art.SENTINEL else 0
     if skin in DIRECTIONAL:
         return DIRECTIONAL[skin][3].get(clip,(0,0))[1]
     return STRIPS[skin].get(clip,(None,0,0,0))[3]
@@ -235,7 +235,8 @@ def clip_length(skin, clip):
 def enemy_cell(skin, clip, index, direction, height, effect):
     (cx,cy),_,_,mode,_ = ACTORS[skin]
     if skin=="sentinel":
-        source = knight_grid(clip).subsurface((128*index,128*art.KNIGHT_ROWS[direction],128,128))
+        w,h,_,_ = art.KNIGHT_GRID
+        source = knight_grid(clip).subsurface((w*index,h*art.KNIGHT_ROWS[direction],w,h))
     elif mode == "directions":
         _,(w,h),rows,clips = DIRECTIONAL[skin]
         column = clips[clip][0]+index

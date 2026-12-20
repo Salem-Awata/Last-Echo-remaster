@@ -28,3 +28,17 @@ class HunterAnimationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_locked_aim(self):
+        from last_echo_game import Game
+        from last_echo.character_sprites import hunter_frame
+        for direction, clip in [((1,-1),"attack"),((-1,-1),"idle_up_attack"),((1,1),"jump_down_attack")]:
+            for _ in range(3):
+                g = Game(42)
+                p = g.player
+                x,y = direction
+                g.update_player(1/60,(0,0),True,(p.x+x,p.y+y))
+                g.update_player(1/60,(0,0),False,(p.x-x,p.y-y))
+                self.assertEqual(hunter_frame(p)[0],clip)
+                p.swing, p.special = "DashAttack", True
+                self.assertEqual(hunter_frame(p)[0],"special_dash")

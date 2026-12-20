@@ -104,6 +104,10 @@ def action_frame(kind, pose, frame_number, facing_left, height):
     if not frames or not base:
         return None
     frame = frames[min(frame_number, len(frames) - 1)]
+    if pose in art.COMPACT_PIVOTS:
+        source = raw_frames(*entry)[frame_number]
+        frame = pygame.Surface((240,53),pygame.SRCALPHA)
+        frame.blit(source,(120-art.COMPACT_PIVOTS[pose][frame_number],0))
     scale = height / base[0].get_height()
     size = (max(1, round(frame.get_width() * scale)), max(1, round(frame.get_height() * scale)))
     image = pygame.transform.scale(frame, size)
@@ -121,6 +125,7 @@ def action_image(kind, pose, progress, facing_left, height):
     return action_frame(kind, pose, step, facing_left, height)
 
 
+from last_echo import assets_config as art
 from last_echo.assets_config import HUNTER_CLIPS, STRIPS
 CLIPS = {name:(clip,STRIPS["hunter"][clip][3]) for name,clip in HUNTER_CLIPS.items()}
 
@@ -136,9 +141,25 @@ def hunter_state(player):
     return "Run" if any(player.visual_motion) else "Idle"
 
 
+def aimed_clip(player, state):
+    clip = CLIPS[state][0]
+    if state == "DashAttack":
+        return "special_dash" if getattr(player, "special", False) else clip
+    if state in ("Attack1", "Attack3"):
+        dx, dy = player.attack_direction
+        if abs(dx+dy)*.5 > abs(dx-dy):
+            if dx+dy > 0:
+                return "jump_down_attack"
+            return "idle_up_attack" if state == "Attack1" else "jump_up_attack"
+    if art.COMPACT_HUNTER and clip in ("attack", "dash"):
+        return "long_" + clip
+    return clip
+
+
 def hunter_pose(player, now):
     state = hunter_state(player)
-    clip, count = CLIPS[state]
+    clip = aimed_clip(player,state)
+    count = STRIPS['hunter'][clip][3]
     if state == "Death":
         if not hasattr(player, "sprite_death_start"):
             player.sprite_death_start = now
@@ -156,7 +177,7 @@ def hunter_pose(player, now):
 
 def hunter_frame(player):
     clip, progress = hunter_pose(player, pygame.time.get_ticks() / 1000)
-    count = CLIPS[hunter_state(player)][1]
+    count = STRIPS['hunter'][clip][3]
     return clip, min(count - 1, int(progress * count))
 
 
@@ -166,7 +187,8 @@ def draw_hunter(surface, player, x, foot_y, zoom):
     pygame.draw.ellipse(surface, (28, 33, 45), (x-round(8*zoom), foot_y-round(3*zoom),
                                                round(16*zoom), round(6*zoom)))
     if image:
-        surface.blit(image, image.get_rect(midbottom=(x, foot_y)))
+        offset = round(art.HUNTER_FEET.get(clip,0)*round(32*zoom)/39)
+        surface.blit(image, image.get_rect(midbottom=(x, foot_y+offset)))
     return image is not None
 
 
@@ -254,7 +276,9 @@ def select_clip(pose):
         if skin=="architect":
             clip = PHASES[pose.phase][part]
         elif skin=="phantom":
-            clip = ("turn","walk","idle")[part]
+            clip = ("turn","walk","walk")[part]
+            if part == 2:
+                t = 1
         else:
             clip = "alternate" if pose.variant and clip_length(skin,"alternate") else "attack"
         if skin not in ("architect","phantom") and clip_length(skin,"windup"):
@@ -282,7 +306,9 @@ def enemy_image(pose,height):
 def warm_actors(skins, zoom):
     height = max(1, round(32 * zoom))
     for left in (True, False):
-        for clip, count in CLIPS.values():
+        for clip, (_,_,_,count) in STRIPS['hunter'].items():
+            if clip in ('jump','fall','mid_air') or (clip in art.COMPACT_PIVOTS and not art.COMPACT_HUNTER):
+                continue
             for index in range(count):
                 action_frame("hunter", clip, index, left, height)
         for opacity in range(0, 161, 20):

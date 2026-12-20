@@ -156,3 +156,9 @@ MAGE_ROWS = (18,15,0,3,6,9,12,21)
 KNIGHT_ROWS = (0,1,2,3,4,5,6,7)
 HUNTER_CLIPS = {"Idle": "idle", "Run": "walk", "Dash": "dash", "Attack1": "attack",
                 "Attack3": "alternate", "DashAttack": "dash_attack", "Hit": "hurt", "Death": "die"}
+
+# Match the body, even when a blade or trail extends outside the idle canvas.
+HUNTER_FEET = {"jump_down_attack":33, "jump_up_attack":1, "idle_up_attack":2,
+               "attack":2, "alternate":2, "special_dash":2}
+COMPACT_PIVOTS = {"long_attack":(16,18,19,97,96,98,108,110,99,93,89,96,98,19,17),
+                  "long_dash":(18,96,93,94,96,96,18,19,20,19)}

@@ -121,10 +121,8 @@ def action_image(kind, pose, progress, facing_left, height):
     return action_frame(kind, pose, step, facing_left, height)
 
 
-CLIPS = {"Idle": ("idle", 12), "Run": ("walk", 8), "Dash": ("dash", 4),
-         "Attack1": ("attack", 3), "Attack3": ("alternate", 5),
-         "DashAttack": ("dash_attack", 3), "Hit": ("hurt", 1), "Death": ("die", 10)}
-
+from last_echo.assets_config import HUNTER_CLIPS, STRIPS
+CLIPS = {name:(clip,STRIPS["hunter"][clip][3]) for name,clip in HUNTER_CLIPS.items()}
 
 def hunter_state(player):
     if player.health <= 0:

@@ -41,3 +41,10 @@
 ## Needs the owner's eye
 - Knight direction order (verify in a screenshot).
 - Whether the 15-frame Hunter attack looks consistent with the live art.
+
+## Verified
+
+- Starting state at 81df36c had eight active Hunter clips. Jump, mid-air, fall, both aerial attacks, idle-up and special dash had definitions but no live state. Preloading is not playback.
+- The [direction board](after/directions.png) shows Knight idle, guard and spin, then Mage. Guard, sword sweep and cast direction indicate Knight rows E, SE, S, SW, W, NW, N, NE. Mage groups are S, SW, W, NW, N, SE, E, NE.
+- [Hallokin row nine](hallokin_row9.png) starts with the entire pumpkin figure igniting and dissolving into trailing sparks. It is not a standalone projectile. Use the existing beam and forward cast 074.
+- Tower cells are 64 by 96. Slots 6 and 7 are transparent. The continuous charge occupies 16–23 and rubble is at 24. Gate 146 is one 160 by 59 arch. Pack 3 has hollow frames at the bottom, so the two solid moss ledges above them are better background silhouettes.

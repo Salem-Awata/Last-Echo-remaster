@@ -43,3 +43,7 @@ class Rework(unittest.TestCase):
         game.check_wave(.01)
         self.assertEqual(game.score,750)
         self.assertEqual(sum(game.breakdown.values()),game.score)
+
+    def test_light(self):
+        self.assertEqual(g.vignette().get_size(),(1280,800))
+        self.assertGreater(g.light(20,(80,80,80)).get_at((20,20)).r,50)

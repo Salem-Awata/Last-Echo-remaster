@@ -26,6 +26,7 @@ Usage:
     python last_echo_game.py --seed 12345 --wave 7 --template reactor
 """
 
+from functools import lru_cache
 import asyncio
 from datetime import date
 import copy
@@ -802,6 +803,38 @@ def draw_block(sx, sy, cam, color, height_factor=1.0):
     pygame.draw.polygon(screen, _shade(color, 1.25), top, 1)
 
 
+@lru_cache(maxsize=24)
+def light(radius, color):
+    disk = pygame.Surface((radius*2,radius*2))
+    for r in range(radius,0,-1):
+        pygame.draw.circle(disk,tuple(round(c*(1-r/radius)**2) for c in color),(radius,radius),r)
+    return disk
+
+
+def atmosphere(game, cam, biome):
+    t = game.player.clock
+    tint = {"cold":(19,47,63),"ash":(75,32,14),"dusk":(54,24,76)}[biome]
+    for i in range(5):
+        x = int(i*357+t*9-cam.x*.1)%1700-220
+        y = int(300*math.sin(i+t*.13)+400)
+        screen.blit(light(220,tuple(c//4 for c in tint)),(x-220,y-220),special_flags=pygame.BLEND_ADD)
+    for i in range(60):
+        x = (97*i+12*math.sin(i+t)-cam.x*.25)%SCREEN_WIDTH
+        y = (73*i-t*14-cam.y*.25)%SCREEN_HEIGHT
+        pygame.draw.circle(screen,tuple(90+c for c in tint),(x,y),1+i%2)
+    screen.blit(vignette(),(0,0),special_flags=pygame.BLEND_MULT)
+
+
+@lru_cache(maxsize=1)
+def vignette():
+    mask = pygame.Surface((128,80))
+    mask.fill((160,160,175))
+    for i in range(80,39,-1):
+        shade = min(255,160+3*(80-i))
+        pygame.draw.ellipse(mask,(shade,shade,min(255,shade+10)),(64-i,40-i*.64,i*2,i*1.28))
+    return pygame.transform.smoothscale(mask,(SCREEN_WIDTH,SCREEN_HEIGHT))
+
+
 def draw_player(player, cam):
     s = cam.zoom
     x, y = actor_foot_anchor(player, cam)
@@ -811,6 +844,8 @@ def draw_player(player, cam):
                           player.dash_direction, life)
     if player.attack_time and .25 < player.attack_elapsed/player.attack_duration < .85:
         arc = [render_world_to_screen(a,b,cam) for a,b in slash_outline(player)[1:]]
+        u,v = arc[len(arc)//2]
+        screen.blit(light(70,(65,85,58)),(u-70,v-70),special_flags=pygame.BLEND_ADD)
         pygame.draw.lines(screen, GOLD if player.special else (187,245,230), False, arc, max(1,round(s)))
     if getattr(player,"halo",False):
         pygame.draw.ellipse(screen,GOLD,(x-10*s,y-4*s,20*s,8*s),2)
@@ -832,6 +867,7 @@ def draw_enemy(enemy, cam, pose=None):
             pygame.draw.polygon(screen, (125, 48, 62), points, 2)
             count = max(2, round(len(points) * progress))
             pygame.draw.lines(screen, (245, 90, 90), False, points[:count], 2)
+    pygame.draw.ellipse(screen,(33,31,43),(x-11*s,y-4*s,22*s,8*s))
     draw_enemy_sprite(screen, enemy, x, y, s, pose)
     if enemy.elite:
         pygame.draw.circle(screen,GOLD,(x,y-round(51*s)),5)
@@ -839,7 +875,7 @@ def draw_enemy(enemy, cam, pose=None):
         vx,vy = enemy.attack_facing
         end = render_world_to_screen(enemy.x+4.6*vx,enemy.y+4.6*vy,cam)
         pygame.draw.line(screen,(255,115,85),(x,y-round(cam.zoomed_half_height)),end,3)
-    if enemy.health < enemy.max_health:
+    if enemy.health < enemy.max_health or enemy.elite:
         w = max(2, round(24 * s))
         h = max(2, round(3 * s))
         ratio = max(0.0, enemy.health / enemy.max_health)
@@ -975,7 +1011,8 @@ class RenderMap:
                         tile = visual_rng.choice((3, 4))
                     else:
                         tile = visual_rng.choice((0, 5, 6))
-                    self.floor_styles[(wx, wy)] = (tile, visual_rng.randint(-3, 3))
+                    edge = any(grid.get(x+a,y+b) not in WALKABLE for a,b in ((1,0),(-1,0),(0,1),(0,-1)))
+                    self.floor_styles[(wx, wy)] = (tile, visual_rng.randint(-5,5) - 16*edge)
                     room = room_map.get((x, y))
                     self.room_palettes[(wx, wy)] = self.biome
                     flag = grid.flag_at(x, y)
@@ -1115,7 +1152,11 @@ def draw_shop(game):
         key = game.shop_options[i]
         name, effect = UPGRADES[key]
         button(screen, card, "", small_font)
-        for text, y, color in ((name, 285, TEXT), (effect, 320, TEXT),
+        hue = {10:CYAN,4:(198,151,255),1:GOLD}[WEIGHTS[key]]
+        pygame.draw.rect(screen,hue,card,2,10)
+        cx = card.centerx
+        pygame.draw.polygon(screen,hue,[(cx,307),(cx+9,318),(cx,329),(cx-9,318)],2)
+        for text, y, color in ((name, 285, TEXT), (effect, 343, TEXT),
                                (RARITY[WEIGHTS[key]] if not game.shop_bought else "PICK TAKEN", 365, GOLD)):
             label = text_image(small_font, text, color)
             screen.blit(label, label.get_rect(center=(card.centerx, y)))
@@ -1309,6 +1350,7 @@ async def main():
 
     running = True
     smoothed_dt = 1 / 60
+    quality = True
     camera_debug = False
     while running:
         dash_requested = False
@@ -1394,6 +1436,8 @@ async def main():
                     menu = "pause"
                 elif event.key == pygame.K_F1:
                     debug = not debug
+                elif event.key == pygame.K_F3:
+                    quality = not quality
                 elif event.key == pygame.K_F2:
                     camera_debug = not camera_debug
                 elif event.key == pygame.K_m:
@@ -1507,6 +1551,8 @@ async def main():
             pygame.draw.circle(screen, GOLD, (sx, sy + round(view.zoomed_half_height)),
                                max(2, round(3 * view.zoom)))
 
+        if quality:
+            atmosphere(game,view,render_map.biome)
         if debug:
             draw_hitboxes(render_map, game, view)
 

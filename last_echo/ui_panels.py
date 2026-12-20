@@ -6,7 +6,7 @@ PANEL = (13, 30, 46)
 BORDER = (39, 75, 94)
 CYAN = (71, 221, 242)
 TEXT = (213, 242, 248)
-GOLD = (255, 204, 91)
+from last_echo.assets_config import COIN as GOLD
 
 
 @lru_cache(maxsize=256)

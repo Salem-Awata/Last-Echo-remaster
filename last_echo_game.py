@@ -189,7 +189,7 @@ class Tower:
         if self.target:
             if math.dist((p.x,p.y),self.target)<.72 and not p.dash_time:
                 g.take_hit("turret",6)
-            g.effects.append(Effect(*self.target,(255,150,60),.72))
+            g.effects.append(Effect(*self.target,DANGER,.72))
             self.target = None
             self.timer = 3.5
         elif math.dist((self.x,self.y),(p.x,p.y)) < 4:
@@ -538,7 +538,7 @@ class Game:
                 gx,gy = enemy.guard
                 rx,ry = player.x-enemy.x,player.y-enemy.y
                 if gx*rx+gy*ry > math.hypot(rx,ry)*.32:
-                    self.effects.append(Effect(enemy.x,enemy.y,GOLD,.4))
+                    self.effects.append(Effect(enemy.x,enemy.y,GUARD,.4))
                     continue
             damage = round(player.damage * (2+player.rush if player.special else
                             1.5+player.rush if player.swing == "DashAttack" else
@@ -553,7 +553,7 @@ class Game:
             if getattr(enemy,"attack_phase","ready")=="ready":
                 enemy.x, enemy.y = slide_move(self.grid, enemy.x, enemy.y, dx*.16, dy*.16, enemy.radius)
             enemy.hit_flash = 0.15
-            self.effects.append(Effect(enemy.x, enemy.y, (255, 190, 90), 0.2, 0.2))
+            self.effects.append(Effect(enemy.x, enemy.y, DANGER, 0.2, 0.2))
             if enemy.health <= 0:
                 if enemy.kind=="stag":
                     self.award(kills=350)
@@ -566,7 +566,7 @@ class Game:
                            elite=500 if enemy.kind=="architect" else 150 if enemy.elite else 0)
                 self.rewards.coins += player.bounty
                 self.rewards.drop(enemy.x, enemy.y)
-                self.effects.append(Effect(enemy.x, enemy.y, (255, 120, 60), 0.5, 0.4, 2.5))
+                self.effects.append(Effect(enemy.x, enemy.y, DANGER, 0.5, 0.4, 2.5))
 
     def trap_time(self):
         return (self.player.clock-self.started)/(3.0-.45*((self.wave-1)//5))
@@ -581,7 +581,7 @@ class Game:
         self.streak = 0
         p.visual_hurt = .15
         p.attack_time = p.combo_timer = 0
-        self.effects.append(Effect(p.x,p.y,(255,80,80),.35,.3))
+        self.effects.append(Effect(p.x,p.y,DANGER,.35,.3))
         if not p.health:
             if p.revive:
                 p.revive -= 1
@@ -628,7 +628,7 @@ class Game:
                     for ally in self.enemies:
                         if ally is not enemy and math.hypot(enemy.x-ally.x,enemy.y-ally.y)<3:
                             ally.health = min(ally.max_health, ally.health+5)
-                            self.effects.append(Effect(ally.x,ally.y,(85,245,150)))
+                            self.effects.append(Effect(ally.x,ally.y,HEAL))
             enemy.trail = [(x,y,t-dt) for x,y,t in enemy.trail if t>dt]
             enemy.attack_timer = max(0.0, enemy.attack_timer - dt)
             enemy.hit_flash = max(0.0, enemy.hit_flash - dt)
@@ -870,7 +870,8 @@ big_font = None
 background = None
 
 cyan = (71, 221, 242)
-gold = (255, 204, 91)
+from last_echo.assets_config import DANGER, GUARD, HEAL
+from last_echo.asset_visuals import warning, warning_ring
 line_color = (46, 79, 98)
 wall_top = (71, 96, 116)
 wall_left = (34, 52, 70)
@@ -1034,9 +1035,9 @@ def draw_player(player, cam):
         arc = [render_world_to_screen(a,b,cam) for a,b in slash_outline(player)[1:]]
         u,v = arc[len(arc)//2]
         screen.blit(light(70,(65,85,58)),(u-70,v-70),special_flags=pygame.BLEND_ADD)
-        pygame.draw.lines(screen, GOLD if player.special else (187,245,230), False, arc, max(1,round(s)))
+        pygame.draw.lines(screen, GUARD if player.special else (187,245,230), False, arc, max(1,round(s)))
     if getattr(player,"halo",False):
-        pygame.draw.ellipse(screen,GOLD,(x-10*s,y-4*s,20*s,8*s),2)
+        pygame.draw.ellipse(screen,GUARD,(x-10*s,y-4*s,20*s,8*s),2)
     draw_hunter(screen, player, x, y, s)
 
 
@@ -1050,20 +1051,18 @@ def draw_enemy(enemy, cam, pose=None):
         points = []
         if enemy.kind=="badger":
             u,v = render_world_to_screen(*enemy.target,cam)
-            pygame.draw.ellipse(screen,(255,115,58),(u-26*s,v+cam.zoomed_half_height-13*s,52*s,26*s),3)
+            warning_ring(screen,(u,v+cam.zoomed_half_height),26*s,progress)
         if enemy.kind=="boar":
-            pygame.draw.circle(screen,(255,177,70),(x,y),round(4*s*(1+math.sin(30*progress))),2)
+            pygame.draw.circle(screen,DANGER,(x,y),round(4*s*(1+math.sin(30*progress))),2)
         for dx, dy in ([] if enemy.kind in ("badger","stag") else attack_outline(enemy.kind, facing, enemy.pattern)):
             sx, sy = render_world_to_screen(enemy.x + dx, enemy.y + dy, cam)
             points.append((sx, sy + round(cam.zoomed_half_height)))
         if len(points) > 2:
-            pygame.draw.polygon(screen, (125, 48, 62), points, 2)
-            count = max(2, round(len(points) * progress))
-            pygame.draw.lines(screen, (245, 90, 90), False, points[:count], 2)
+            warning(screen,points,progress)
     if enemy.kind=="ravager" and enemy.aura<.8:
-        pygame.draw.ellipse(screen,(91,255,158),(x-102*s,y-51*s,204*s,102*s),3)
-        pygame.draw.line(screen,(91,255,158),(x-6*s,y-45*s),(x+6*s,y-45*s),3)
-        pygame.draw.line(screen,(91,255,158),(x,y-51*s),(x,y-39*s),3)
+        pygame.draw.ellipse(screen,HEAL,(x-102*s,y-51*s,204*s,102*s),3)
+        pygame.draw.line(screen,HEAL,(x-6*s,y-45*s),(x+6*s,y-45*s),3)
+        pygame.draw.line(screen,HEAL,(x,y-51*s),(x,y-39*s),3)
     if enemy.kind=="phantom":
         if getattr(enemy,"attack_phase","")=="windup":
             glow = light(round(27*s),(151,96,238))
@@ -1079,15 +1078,15 @@ def draw_enemy(enemy, cam, pose=None):
     shadow = pygame.Rect(x-radius,y-radius//2,2*radius,radius)
     pygame.draw.ellipse(screen,(33,31,43),shadow)
     if enemy.elite:
-        pygame.draw.ellipse(screen,GOLD,shadow.inflate(8,4),2)
+        pygame.draw.ellipse(screen,GUARD,shadow.inflate(8,4),2)
     draw_enemy_sprite(screen, enemy, x, y, s, pose)
     if enemy.elite:
         top = y-round((ACTORS[getattr(enemy,"skin",enemy.kind)][1]+10)*s)
-        pygame.draw.polygon(screen,GOLD,[(x-7,top),(x,top-8),(x+7,top),(x,top+8)])
+        pygame.draw.polygon(screen,GUARD,[(x-7,top),(x,top-8),(x+7,top),(x,top+8)])
     if enemy.kind == "ranger" and getattr(enemy,"attack_phase","") == "attack":
         vx,vy = enemy.attack_facing
         end = render_world_to_screen(enemy.x+4.6*vx,enemy.y+4.6*vy,cam)
-        pygame.draw.line(screen,(255,115,85),(x,y-round(cam.zoomed_half_height)),end,3)
+        pygame.draw.line(screen,DANGER,(x,y-round(cam.zoomed_half_height)),end,3)
     if enemy.health < enemy.max_health or enemy.elite:
         w = max(2, round(24 * s))
         h = max(2, round(3 * s))
@@ -1435,12 +1434,12 @@ def draw_shop(game):
         key = game.shop_options[i]
         name, effect = UPGRADES[key]
         button(screen, card, "", small_font)
-        hue = {10:CYAN,4:(198,151,255),1:GOLD}[WEIGHTS[key]]
+        hue = {10:CYAN,4:(198,151,255),1:GUARD}[WEIGHTS[key]]
         pygame.draw.rect(screen,hue,card,2,10)
         cx = card.centerx
         pygame.draw.polygon(screen,hue,[(cx,307),(cx+9,318),(cx,329),(cx-9,318)],2)
         for text, y, color in ((name, 285, TEXT), (effect, 343, TEXT),
-                               (RARITY[WEIGHTS[key]] if not game.shop_bought else "PICK TAKEN", 365, GOLD)):
+                               (RARITY[WEIGHTS[key]] if not game.shop_bought else "PICK TAKEN", 365, GUARD)):
             label = text_image(small_font, text, color)
             screen.blit(label, label.get_rect(center=(card.centerx, y)))
     screen.blit(text_image(small_font,f"{game.rewards.coins} COINS    H  Heal 30 (15)    B  +6 next sector (20)",GOLD),(420,560))
@@ -1531,7 +1530,7 @@ def draw_hud(game, render_map=None, cam=None):
         screen.blit(text_image(small_font, hint, TEXT), (30, SCREEN_HEIGHT - 47))
 
     if game.wave_break > 0 and game.state == "playing":
-        banner = text_image(font, "WAVE CLEARED", GOLD)
+        banner = text_image(font, "WAVE CLEARED", GUARD)
         screen.blit(banner, banner.get_rect(center=(640, 120)))
 
 
@@ -1555,7 +1554,7 @@ def draw_menu(kind, game):
     screen.blit(image, image.get_rect(center=(640, 298)))
     if kind in ("win","gameover"):
         for i,(name,value) in enumerate(game.breakdown.items()):
-            screen.blit(text_image(font,f"{name.upper()}   {value}",GOLD),(85,220+i*34))
+            screen.blit(text_image(font,f"{name.upper()}   {value}",GUARD),(85,220+i*34))
         screen.blit(text_image(font,"LOCAL BEST    /    SEED",CYAN),(935,180))
         for i,(score,seed) in enumerate(game.board):
             screen.blit(text_image(small_font,f"{i+1}.   {score}    /    {seed}",TEXT),(935,220+i*30))
@@ -1868,10 +1867,10 @@ async def main():
 
         for x,y,n,t in game.numbers:
             u,v = render_world_to_screen(x,y,view)
-            screen.blit(text_image(font,str(n),GOLD),(u,v-95+round(t*90)))
+            screen.blit(text_image(font,str(n),GUARD),(u,v-95+round(t*90)))
             for i in range(6):
                 d = 60*(.45-t)
-                pygame.draw.circle(screen,GOLD,(u+d*math.cos(i),v+d*math.sin(i)),max(1,int(t*7)))
+                pygame.draw.circle(screen,GUARD,(u+d*math.cos(i),v+d*math.sin(i)),max(1,int(t*7)))
         draw_hud(game, render_map, view)
         if game.state == "shop" and menu is None:
             draw_shop(game)

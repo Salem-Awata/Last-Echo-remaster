@@ -226,6 +226,24 @@ def border_style(grid,x,y,biome,rng):
     return rng.randint(-2,2),rng.random()<.22,biome,piece,tree
 
 
+from last_echo.assets_config import CUES, DANGER, BORDER
+import math
+
+
+def warning(surface, points, progress):
+    x,y = (sum(c)/len(points) for c in zip(*points))
+    f = max(0,min(1,progress))
+    pygame.draw.polygon(surface,DANGER,[(x+(u-x)*f,y+(v-y)*f) for u,v in points])
+    pygame.draw.lines(surface,DANGER,True,points,5)
+    pygame.draw.lines(surface,BORDER,True,points,2)
+
+
+def warning_ring(surface,center,r,progress):
+    x,y = center
+    warning(surface,[(x+r*math.cos(i*math.pi/16),y+.5*r*math.sin(i*math.pi/16))
+                     for i in range(32)],progress)
+
+
 def draw_traps(surface,game,view,biome):
     from last_echo.iso_projection import render_world_to_screen
     for tower in game.towers.values():
@@ -234,37 +252,33 @@ def draw_traps(surface,game,view,biome):
             w = 49*view.zoom
             rect = pygame.Rect(0,0,w,w/2)
             rect.center = u,v+view.zoomed_half_height
-            pygame.draw.ellipse(surface,(255,100,55),rect,2+int(4*(1-tower.timer)))
+            warning_ring(surface,rect.center,w/2,1-tower.timer)
     phase = game.trap_time()%1
     for x,y in game.traps:
         u,v = render_world_to_screen(x,y,view)
         hw,hh = round(view.zoomed_half_width),round(view.zoomed_half_height)
-        color = (255,65,58) if phase>.86 else (255,204,91) if phase>.56 else REGIONS[biome][5]
-        for scale in (1,.48):
-            w,h = hw*scale,hh*scale
-            pygame.draw.polygon(surface,color,[(u,v+hh-h),(u+w,v+hh),(u,v+hh+h),(u-w,v+hh)],
-                                0 if phase>.86 else max(1,round(view.zoom)))
+        warning(surface,[(u,v),(u+hw,v+hh),(u,v+2*hh),(u-hw,v+hh)],(phase-.56)/.30)
 
 @lru_cache(64)
 def wood(kind, width):
     """Warm planked box or coopered cask with iron hoops."""
     s = pygame.Surface((32,32),pygame.SRCALPHA)
-    dark, sun, grain = "#43232a", "#ffcd76", "#bc6030"
+    dark, sun, grain, side, edge, iron = CUES["wood"]
     if kind.endswith("crate"):
         pygame.draw.polygon(s,dark,[(1,9),(16,2),(31,9),(31,24),(16,31),(1,24)])
         pygame.draw.polygon(s,sun,[(3,9),(16,3),(29,9),(16,15)])
-        for x,dx,c in [(3,12,grain),(29,-12,"#884124")]:
+        for x,dx,c in [(3,12,grain),(29,-12,side)]:
             pygame.draw.polygon(s,c,[(x,11),(x+dx,17),(x+dx,29),(x,23)])
             for dy in (12,22):
-                pygame.draw.line(s,"#ef9c49",(x,dy),(x+dx,40-dy),2)
+                pygame.draw.line(s,edge,(x,dy),(x+dx,40-dy),2)
         pygame.draw.line(s,grain,(10,6),(22,12),2)
     else:
         pygame.draw.rect(s,dark,(5,3,22,28),border_radius=7)
         pygame.draw.rect(s,grain,(7,5,17,24),border_radius=5)
         for x in (9,14,19):
-            pygame.draw.line(s,"#e48a38",(x,8),(x,26),2)
+            pygame.draw.line(s,edge,(x,8),(x,26),2)
         for y in (10,21):
-            pygame.draw.arc(s,"#372f40",(5,y-3,22,9),3.14,6.29,3)
+            pygame.draw.arc(s,iron,(5,y-3,22,9),3.14,6.29,3)
         pygame.draw.ellipse(s,sun,(6,2,20,9))
         pygame.draw.ellipse(s,grain,(9,4,14,5))
     return pygame.transform.scale(s,(width,width))

@@ -174,3 +174,14 @@ ROSTERS = {
 DIRECTIONAL["badger"][3]["tunnel"] = (56,5)
 for animal in ("wolf","boar","badger","stag","sentinel"):
     SHEETS[animal] = {}  # Grid sources bypass the horizontal strip reader.
+
+# Shared world and interface cues. Neutral borders remain visible in grayscale.
+CUES = {
+    "damage": ((224,40,67),(255,255,255)),
+    "protected": ((179,222,255),),
+    "healing": ((91,255,158),),
+    "wood": ((55,42,33),(199,165,136),(134,94,63),(99,69,47),(173,129,94),(49,49,49)),
+    "pickup": ((255,204,91),),
+}
+DANGER, BORDER = CUES["damage"]
+GUARD, HEAL, COIN = (CUES[k][0] for k in ("protected","healing","pickup"))

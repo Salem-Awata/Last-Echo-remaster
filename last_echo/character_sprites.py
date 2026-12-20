@@ -255,6 +255,12 @@ def enemy_cell(skin, clip, index, direction, height, effect):
     # Pad equally around the pivot. Preserve pixels below the anchor via draw offset.
     frame = pygame.Surface((2*radius,max(cy,rect.bottom)-top),pygame.SRCALPHA)
     frame.blit(source,(radius-cx,-top))
+    if skin=="ranger":
+        for x in range(frame.get_width()):
+            for y in range(frame.get_height()):
+                c=frame.get_at((x,y))
+                if c.a and c.r>170 and c.r>c.g*1.35 and c.g>c.b:
+                    frame.set_at((x,y),(*art.DANGER,c.a))
     if mode=="mirror" and direction in (1,3):
         frame = pygame.transform.flip(frame,True,False)
     scale = height/BODY[skin]

@@ -1158,6 +1158,21 @@ def build_render_queue(render_map, game, cam, debug=False):
     return sorted(items, key=lambda item: item.sort_key())
 
 
+def draw_scene(render, game, cam, debug=False, verify=False):
+    items = build_render_queue(render, game, cam, debug)
+    for item in items:
+        if item.kind != "player":
+            draw_render_item(item,cam,render.enemy_animations)
+    if verify:
+        x,y = actor_foot_anchor(game.player,cam)
+        rect = pygame.Rect(x-12*cam.zoom,y-32*cam.zoom,24*cam.zoom,26*cam.zoom)
+        assert screen.get_rect().contains(rect), "Hunter outside camera"
+        before = pygame.image.tobytes(screen.subsurface(rect),"RGB")
+    draw_player(game.player,cam)
+    if verify:
+        assert before != pygame.image.tobytes(screen.subsurface(rect),"RGB"), "Hunter missing"
+
+
 def draw_render_item(item, cam, animations=None):
     if item.kind == "gate":
         wx, wy, opened = item.data
@@ -1836,8 +1851,7 @@ async def main():
             for i,room in enumerate(game.rooms):
                 u,v = render_world_to_screen(*room.center,view)
                 pygame.draw.circle(screen,CYAN if i in game.explored else (75,72,92),(u,v),7)
-        for item in build_render_queue(render_map, game, view, debug):
-            draw_render_item(item, view, render_map.enemy_animations)
+        draw_scene(render_map, game, view, debug)
 
         for effect in game.effects:
             draw_effect(effect, view)

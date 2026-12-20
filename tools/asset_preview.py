@@ -37,12 +37,11 @@ def roster():
     return board
 
 
-def room(g,render,cam):
+def room(g,render,cam,verify=False):
     game.background.draw(game.screen,cam,g.player.clock)
     render.draw_cached_floor(cam,False)
     game.draw_traps(game.screen,g,cam,render.biome)
-    for item in game.build_render_queue(render,g,cam):
-        game.draw_render_item(item,cam,render.enemy_animations)
+    game.draw_scene(render,g,cam,verify=verify)
     game.atmosphere(g,cam,render.biome)
 
 
@@ -72,9 +71,11 @@ def main():
         g=game.Game(42,wave)
         render=game.RenderMap(g.generator,42)
         cam=game.Camera(zoom=1.5)
-        cam.center_on(*max(g.rooms,key=lambda r:sum(r.contains(e.x,e.y) for e in g.enemies)).center)
+        arena=max(g.rooms,key=lambda r:sum(r.contains(e.x,e.y) for e in g.enemies))
+        g.player.x,g.player.y = arena.center
+        cam.center_on(*arena.center)
         render.enemy_animations.update(g.enemies,0)
-        room(g,render,cam)
+        room(g,render,cam,True)
         game.screen.blit(game.font.render(game.BIOMES[render.biome]["name"].upper(),True,"white"),(25,24))
         pg.image.save(game.screen,OUT/(render.biome+".png"))
         rooms.append(game.screen.copy())

@@ -36,3 +36,10 @@ class Rework(unittest.TestCase):
         self.assertTrue(game.buy_shop_option(0))
         self.assertFalse(game.buy_shop_option(0))
         self.assertGreater(game.player.reach,g.SLASH_RANGE)
+
+    def test_score(self):
+        game = g.Game(42)
+        game.enemies.clear()
+        game.check_wave(.01)
+        self.assertEqual(game.score,750)
+        self.assertEqual(sum(game.breakdown.values()),game.score)

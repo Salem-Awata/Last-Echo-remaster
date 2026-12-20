@@ -27,6 +27,7 @@ Usage:
 """
 
 import asyncio
+from datetime import date
 import copy
 from collections import OrderedDict
 import math
@@ -221,6 +222,9 @@ class Game:
         self.player = Player(spawn_x, spawn_y)
         self.enemies = []
         self.effects = []
+        self.breakdown = dict(kills=0, chain=0, elite=0, risk=0, clear=0, speed=0, flawless=0)
+        self.streak = 0
+        self.board = []
         self.score = 0
         self.freeze = self.shake = 0
         self.numbers = []
@@ -253,6 +257,8 @@ class Game:
         if number > FINAL_WAVE:
             self.state = "won"
             return
+        self.started = self.player.clock
+        self.clean = True
         self.wave = max(1, number)
         number = self.wave
         self.wave_break = 0.0
@@ -440,7 +446,9 @@ class Game:
             self.effects.append(Effect(enemy.x, enemy.y, (255, 190, 90), 0.2, 0.2))
             if enemy.health <= 0:
                 self.enemies.remove(enemy)
-                self.score += 100
+                self.streak = min(10,self.streak+1)
+                self.award(kills=100, chain=10*(self.streak-1), risk=25*(self.threat-1),
+                           elite=500 if enemy.kind=="architect" else 150 if enemy.elite else 0)
                 self.rewards.coins += player.bounty
                 self.rewards.drop(enemy.x, enemy.y)
                 self.effects.append(Effect(enemy.x, enemy.y, (255, 120, 60), 0.5, 0.4, 2.5))
@@ -480,6 +488,8 @@ class Game:
                         and attack_contains(enemy.kind, player.x - enemy.x,
                                             player.y - enemy.y, (vx, vy), enemy.pattern)):
                     player.health = max(0, player.health - max(1,enemy.damage-player.armor))
+                    self.clean = False
+                    self.streak = 0
                     player.visual_hurt = 0.15
                     player.attack_time = player.combo_timer = 0
                     self.effects.append(Effect(player.x, player.y, (255, 80, 80), 0.35, 0.3))
@@ -562,13 +572,20 @@ class Game:
             self.shop_completed = True
             self.wave_break = 0.05
 
+    def award(self, **items):
+        for key,value in items.items():
+            self.breakdown[key] += value
+            self.score += value
+
     def check_wave(self, dt):
+        if self.state in ("won","gameover"):
+            return
         if self.enemies:
             return
         if self.wave_break <= 0:
             self.boost = False
             self.player.health = min(self.player.max_health,self.player.health+self.player.regen)
-            self.score += 250
+            self.award(clear=250, flawless=200 if self.clean else 0, speed=max(0,300-int(6*(self.player.clock-self.started))))
             if self.wave >= FINAL_WAVE:
                 self.wave_break = 0.0
                 self.state = "won"
@@ -1173,6 +1190,7 @@ def draw_hud(game, render_map=None, cam=None):
         name = text_image(small_font, BIOMES[render_map.biome]["name"].upper(), CYAN)
         screen.blit(name, name.get_rect(center=(640, 68)))
 
+    screen.blit(text_image(small_font,f"SCORE {game.score}    x{1+max(0,game.streak-1)/10:.1f}    THREAT {game.threat}",TEXT),(30,129))
     boss = next((e for e in game.enemies if e.kind == "architect"), None)
     if boss is not None:
         panel(screen, pygame.Rect(430, SCREEN_HEIGHT - 84, 420, 62))
@@ -1206,11 +1224,17 @@ def draw_menu(kind, game):
              "win": "VICTORY"}[kind]
     image = text_image(big_font, title, TEXT)
     screen.blit(image, image.get_rect(center=(640, 245)))
-    detail = {"title": "Survive. Replay. Prevail.", "pause": f"SEED {game.seed}",
+    detail = {"title": "ENTER  Random    D  Daily    F  Fixed 42", "pause": f"SEED {game.seed}",
               "gameover": f"WAVE {game.wave}   SCORE {game.score}   SEED {game.seed}",
               "win": f"WAVE {game.wave} COMPLETE   SCORE {game.score}   COINS {game.rewards.coins}"}[kind]
     image = text_image(small_font, detail, CYAN)
     screen.blit(image, image.get_rect(center=(640, 298)))
+    if kind in ("win","gameover"):
+        for i,(name,value) in enumerate(game.breakdown.items()):
+            screen.blit(text_image(font,f"{name.upper()}   {value}",GOLD),(85,220+i*34))
+        screen.blit(text_image(font,"LOCAL BEST    /    SEED",CYAN),(935,180))
+        for i,(score,seed) in enumerate(game.board):
+            screen.blit(text_image(small_font,f"{i+1}.   {score}    /    {seed}",TEXT),(935,220+i*30))
     for rect, label in menu_buttons(kind):
         button(screen, rect, label, font)
 
@@ -1315,7 +1339,11 @@ async def main():
                         else:
                             menu = None
             elif menu is not None and event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_RETURN:
+                if menu == "title" and event.key in (pygame.K_d, pygame.K_f):
+                    challenge = int(date.today().strftime("%Y%m%d")) if event.key == pygame.K_d else 42
+                    pending_load = (challenge,1,None)
+                    menu = None
+                elif event.key == pygame.K_RETURN:
                     if menu == "title":
                         pending_load = (random.randrange(0, 2**31), None, None)
                     elif menu == "gameover":
@@ -1422,7 +1450,10 @@ async def main():
                 menu = "gameover"
             elif game.state == "won":
                 menu = "win"
-                save(dict(profile(),halo=True))
+            if menu in ("gameover","win"):
+                data = profile()
+                game.board = sorted(data["scores"]+[[game.score,seed]],reverse=True)[:10]
+                save(dict(data,scores=game.board,halo=menu=="win" or data.get("halo",False)))
 
         if (game.state == "playing" and game.wave < FINAL_WAVE and game.wave_break > 0
                 and not game.next_wave_pending and not game.next_wave_error

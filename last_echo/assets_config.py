@@ -185,3 +185,7 @@ CUES = {
 }
 DANGER, BORDER = CUES["damage"]
 GUARD, HEAL, COIN = (CUES[k][0] for k in ("protected","healing","pickup"))
+
+# RGB at medium brightness, mix strength. Preserve source brightness variation.
+STONE = {"cold": ((77,117,158),.72), "ash": ((156,86,65),.62),
+         "dusk": ((103,82,151),.72)}

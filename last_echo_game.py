@@ -1017,9 +1017,9 @@ def atmosphere(game, cam, biome):
 @lru_cache(maxsize=1)
 def vignette():
     mask = pygame.Surface((128,80))
-    mask.fill((160,160,175))
+    mask.fill((185,185,196))
     for i in range(80,39,-1):
-        shade = min(255,160+3*(80-i))
+        shade = min(255,185+2*(80-i))
         pygame.draw.ellipse(mask,(shade,shade,min(255,shade+10)),(64-i,40-i*.64,i*2,i*1.28))
     return pygame.transform.smoothscale(mask,(SCREEN_WIDTH,SCREEN_HEIGHT))
 

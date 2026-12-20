@@ -29,12 +29,29 @@ def terrain_source(tile_id):
     return cell
 
 
+@lru_cache(40)
+def stone_face(tile_id,palette):
+    from last_echo.assets_config import STONE
+    tile = palette_sprite(terrain_source(tile_id),palette).copy()
+    if palette in STONE:
+        tone,weight = STONE[palette]
+        for x in range(32):
+            for y in range(32):
+                pixel = tile.get_at((x,y))
+                if pixel.a:
+                    top = y < 16-abs(x-15.5)/2
+                    light = (sum(pixel[:3])/3+10)/144 if top else max(.18,sum(pixel[:3])/440)
+                    rgb = tuple(min(255,round(v*light)) for v in tone)
+                    tile.set_at((x,y),pixel.lerp(pygame.Color(*rgb,pixel.a),weight))
+    return tile
+
+
 @lru_cache(maxsize=768)
 def terrain_tile(tile_id, width, shade=0, palette="cold"):
     source = terrain_source(tile_id)
     if source is None:
         return None
-    tile = pygame.transform.scale(palette_sprite(source, palette), (width, width))
+    tile = pygame.transform.scale(stone_face(tile_id,palette), (width, width))
     if shade:
         amount = abs(shade) * 3
         mode = pygame.BLEND_RGB_ADD if shade > 0 else pygame.BLEND_RGB_SUB

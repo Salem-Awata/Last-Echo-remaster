@@ -25,11 +25,21 @@ SHEETS = {
     "architect": {"idle": (BOSS + "idle.png", 247), "walk": (BOSS + "walk.png", 247)},
 }
 # The complete Huntress pack has a consistent 240 x 128 frame size.
-HUNT_FULL = SHADOW + "SHADOW Series - The Blind Huntress/Sprite Sheet/"
+HUNT_FULL = FREE + "SHADOW Series - The Blind Huntress/Sprite Sheet/"
 SHEETS["hunter"] = {
     "idle": (HUNT_FULL + "1 - Idle.png", 240),
     "walk": (HUNT_FULL + "2 - Run.png", 240),
+    "jump": (HUNT_FULL + "3 - jump.png", 240),
+    "mid_air": (HUNT_FULL + "4 - mid-air.png", 240),
+    "fall": (HUNT_FULL + "5 - fall.png", 240),
     "dash": (HUNT_FULL + "6 - dash.png", 240),
+    "jump_up_attack": (HUNT_FULL + "7 - jump-up-attack.png", 240),
+    "jump_down_attack": (HUNT_FULL + "8 - jump-down-attack.png", 240),
+    "idle_up_attack": (HUNT_FULL + "9 - idle-up-attack.png", 240),
+    "attack": (HUNT_FULL + "10 - attack 1.png", 240),
+    "alternate": (HUNT_FULL + "11 - attack 3.png", 240),
+    "dash_attack": (HUNT_FULL + "12 - dash attack.png", 240),
+    "special_dash": (HUNT_FULL + "13 - spetial dash.png", 240),
     "hurt": (HUNT_FULL + "14 - hit.png", 240),
     "die": (HUNT_FULL + "15 - death.png", 240),
 }
@@ -98,7 +108,7 @@ def scaled_frame(kind, state, step, facing_left, height):
 
 
 def sprite_image(kind, state, elapsed, facing_left, height):
-    pose = "walk" if state == "walk" else "idle"
+    pose = state if state in SHEETS.get(kind, {}) else "idle"
     entry = SHEETS.get(kind, {}).get(pose)
     frames = load_sheet(*entry) if entry else None
     if not frames:
@@ -185,7 +195,24 @@ def hunter_pose(player, now):
     if getattr(player, "visual_hurt", 0) > 0:
         return "hurt", 1 - player.visual_hurt / 0.15
     if player.dash_time > 0:
-        return "dash", 1 - player.dash_time / 0.15
+        attack_time = getattr(player, "attack_time", 0.0)
+        attack_pose = getattr(player, "attack_pose", "")
+        if attack_time > 0 and attack_pose in ("dash_attack", "special_dash"):
+            duration = max(0.001, getattr(player, "attack_duration", 0.3))
+            return attack_pose, 1 - attack_time / duration
+        duration = max(0.001, getattr(player, "dash_duration", 0.15))
+        elapsed = duration - player.dash_time
+        if elapsed < duration * 0.18:
+            return "jump", elapsed / max(duration * 0.18, 0.001)
+        if elapsed < duration * 0.36:
+            return "mid_air", (elapsed - duration * 0.18) / max(duration * 0.18, 0.001)
+        if elapsed > duration * 0.82:
+            return "fall", (elapsed - duration * 0.82) / max(duration * 0.18, 0.001)
+        return "dash", (elapsed - duration * 0.36) / max(duration * 0.46, 0.001)
+    attack_time = getattr(player, "attack_time", 0.0)
+    if attack_time > 0:
+        duration = max(0.001, getattr(player, "attack_duration", 0.3))
+        return getattr(player, "attack_pose", "attack"), 1 - attack_time / duration
     dx, dy = getattr(player, "visual_motion", (0, 0))
     return ("walk" if abs(dx) + abs(dy) > 0.00001 else "idle"), now
 
@@ -194,13 +221,17 @@ def draw_hunter(surface, player, x, foot_y, zoom):
     now = pygame.time.get_ticks() / 1000
     state, progress = hunter_pose(player, now)
     dx, dy = getattr(player, "visual_motion", (0, 0))
-    if state == "dash":
+    if state in ("dash", "jump", "mid_air", "fall"):
         dx, dy = player.dash_direction
+    elif getattr(player, "attack_time", 0.0) > 0:
+        dx, dy = player.attack_direction
     if abs(dx) + abs(dy) < 0.00001:
         dx, dy = player.aim_x, player.aim_y
     left = dx - dy < 0
     height = round(45 * zoom)
-    if state in ("dash", "hurt", "die"):
+    if state in ("dash", "dash_attack", "special_dash", "jump_up_attack",
+                 "jump_down_attack", "idle_up_attack", "attack", "alternate",
+                 "hurt", "die"):
         image = action_image("hunter", state, max(0, progress), left, height)
     else:
         image = sprite_image("hunter", state, progress, left, height)

@@ -3,12 +3,13 @@ LAST ECHO - Isometric Wave Combat Prototype
 =============================================
 
 Playable prototype built on the procedural map generator (mapgen.py).
-Concept reference: isometric wave shooter - mouse-aimed energy shots,
+Concept reference: isometric wave combat - mouse-aimed melee attacks,
 enemies that path toward the player, HP bars, wave counter, score.
 
 Controls:
     WASD        - move
-    Mouse       - aim
+    Mouse       - aim; left click to slash
+    Space/RMB   - dash; click during dash for a dash attack
     Shift       - run
     M           - toggle map overview
     Mouse wheel - zoom
@@ -53,10 +54,8 @@ from last_echo.visual_background import SpaceBackground
 from last_echo.sprite_colors import BIOMES, biome_for_wave
 from last_echo.asset_visuals import (
     draw_terrain, draw_wall_tile, draw_moon_prop, floor_mark,
-    draw_player_glow, draw_hood,
 )
-from last_echo.knight_sprites import draw_knight, draw_knight_ghost
-from last_echo.moon_visuals import draw_mage, draw_tower, castle_landmark
+from last_echo.moon_visuals import draw_tower, castle_landmark
 from last_echo.iso_projection import (
     HALF_HEIGHT, HALF_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH,
     render_projected_to_screen, render_world_to_screen,
@@ -68,10 +67,14 @@ from last_echo.mapgen import (
 from last_echo.render_queue import ACTOR_LAYER, PROP_LAYER, WALL_LAYER, RenderItem
 from last_echo.templates import TEMPLATES
 
-PLAYER_RADIUS = 0.18
-
-PROJECTILE_SPEED = 14.0
-PROJECTILE_LIFE = 1.2
+PLAYER_RADIUS = 0.20
+SLASH_RANGE = 0.95
+SLASH_ARC_HALF_DEGREES = 42.0
+SLASH_DURATION = 0.30
+SLASH_DAMAGE_START = 0.34
+SLASH_DAMAGE_END = 0.62
+PLAYER_ATTACK_COOLDOWN = 0.35
+COMBO_WINDOW = 0.52
 
 DEBUG_CORRIDOR_COLOR = (40, 90, 140)
 DEBUG_ROOM_PALETTE = [
@@ -106,14 +109,24 @@ class Player:
         self.health = 100
         self.speed = PLAYER_SPEED
         self.radius = PLAYER_RADIUS
-        self.fire_rate = 0.22
-        self.shoot_timer = 0.0
         self.damage = 12
         self.aim_x, self.aim_y = 1.0, 0.0
         self.dash_time = 0.0
+        self.dash_duration = DASH_DURATION
         self.dash_cooldown = 0.0
         self.dash_direction = (0.0, 0.0)
         self.dash_trail = []
+        self.attack_time = 0.0
+        self.attack_duration = SLASH_DURATION
+        self.attack_cooldown = 0.0
+        self.attack_button_down = False
+        self.attack_pose = "attack"
+        self.attack_direction = (1.0, 0.0)
+        self.attack_elapsed = 0.0
+        self.slash_hits = set()
+        self.combo_step = 0
+        self.combo_timer = 0.0
+        self.dash_count = 0
 
 
 class Enemy:
@@ -132,14 +145,6 @@ class Enemy:
         self.hit_flash = 0.0
 
 
-class Projectile:
-    def __init__(self, x, y, dx, dy, damage):
-        self.x, self.y = x, y
-        self.dx, self.dy = dx, dy
-        self.damage = damage
-        self.life = PROJECTILE_LIFE
-
-
 class Effect:
     """Short-lived visual effect (muzzle flash, hit spark, explosion)."""
 
@@ -150,6 +155,31 @@ class Effect:
         self.life = life
         self.max_life = life
         self.growth = growth
+
+
+def slash_contains(origin_x, origin_y, direction_x, direction_y, target_x, target_y,
+                   target_radius=0.0):
+    """Test a target against the same forward cone displayed by the F1 overlay."""
+    dx, dy = target_x - origin_x, target_y - origin_y
+    forward = dx * direction_x + dy * direction_y
+    lateral = abs(dx * direction_y - dy * direction_x)
+    half_angle = math.radians(SLASH_ARC_HALF_DEGREES)
+    half_width = max(0.0, forward) * math.tan(half_angle)
+    return (-target_radius <= forward <= SLASH_RANGE + target_radius
+            and lateral <= half_width + target_radius)
+
+
+def slash_outline(player):
+    """World-space points for the melee cone, shared by drawing and debug."""
+    dx, dy = player.attack_direction
+    facing_angle = math.atan2(dy, dx)
+    half_angle = math.radians(SLASH_ARC_HALF_DEGREES)
+    points = [(player.x, player.y)]
+    for step in range(13):
+        angle = facing_angle - half_angle + 2 * half_angle * step / 12
+        points.append((player.x + math.cos(angle) * SLASH_RANGE,
+                       player.y + math.sin(angle) * SLASH_RANGE))
+    return points
 
 
 def make_generator_config(wave=None, template_override=None):
@@ -182,7 +212,6 @@ class Game:
         spawn_x, spawn_y = self.generator.spawn
         self.player = Player(spawn_x, spawn_y)
         self.enemies = []
-        self.projectiles = []
         self.effects = []
         self.score = 0
         self.rewards = Rewards()
@@ -202,7 +231,6 @@ class Game:
         self.rooms = generator.rooms
         self.player.x, self.player.y = map(float, generator.spawn)
         self.enemies = []
-        self.projectiles = []
         self.effects = []
         self.rewards.drops.clear()
 
@@ -259,7 +287,6 @@ class Game:
             return
         self.update_player(dt, move, shoot, aim, dash)
         self.update_enemies(dt)
-        self.update_projectiles(dt)
         self.update_effects(dt)
         self.rewards.collect(self.player)
         self.check_wave(dt)
@@ -267,6 +294,9 @@ class Game:
     def update_player(self, dt, move, shoot, aim, dash=False):
         player = self.player
         player.visual_hurt = max(0.0, getattr(player, "visual_hurt", 0.0) - dt)
+        player.attack_time = max(0.0, player.attack_time - dt)
+        player.attack_cooldown = max(0.0, player.attack_cooldown - dt)
+        player.combo_timer = max(0.0, player.combo_timer - dt)
         old_x, old_y = player.x, player.y
         mc, mr = move
         # Screen-space directions have equal speed on the isometric view.
@@ -286,6 +316,7 @@ class Game:
                 player.dash_direction = ((sx + 2 * sy) / 2, (2 * sy - sx) / 2)
                 player.dash_time = DASH_DURATION
                 player.dash_cooldown = DASH_COOLDOWN * self.rewards.dash_multiplier
+                player.dash_count += 1
 
         speed = player.speed * (1.5 if getattr(player, "visual_running", False) else 1.0)
         if player.dash_time > 0:
@@ -309,12 +340,57 @@ class Game:
         if length > 0.01:
             player.aim_x, player.aim_y = ax / length, ay / length
 
-        # Advance the action cooldown once per frame.
-        player.shoot_timer = max(0.0, player.shoot_timer - dt)
-        if shoot and player.shoot_timer <= 0:
-            player.shoot_timer = 0.35
-            self.projectiles.append(Projectile(player.x, player.y, player.aim_x,
-                                               player.aim_y, player.damage))
+        pressed = bool(shoot)
+        new_press = pressed and not player.attack_button_down
+        player.attack_button_down = pressed
+        if new_press and player.attack_cooldown <= 0:
+            screen_aim_y = (player.aim_x + player.aim_y) * 0.5
+            attacking_during_dash = player.dash_time > 0
+            if attacking_during_dash:
+                player.attack_pose = ("special_dash" if player.dash_count % 3 == 0
+                                      else "dash_attack")
+            elif player.combo_step and player.combo_timer > 0:
+                player.attack_pose = "alternate"
+            elif screen_aim_y < -0.3:
+                player.attack_pose = "idle_up_attack" if not any(move) else "jump_up_attack"
+            elif screen_aim_y > 0.3:
+                player.attack_pose = "jump_down_attack"
+            else:
+                player.attack_pose = "attack"
+
+            player.attack_time = SLASH_DURATION
+            player.attack_cooldown = PLAYER_ATTACK_COOLDOWN
+            player.attack_elapsed = 0.0
+            player.attack_direction = (player.aim_x, player.aim_y)
+            player.slash_hits.clear()
+            player.combo_step = 1 if player.attack_pose == "attack" else 0
+            player.combo_timer = COMBO_WINDOW if player.combo_step else 0.0
+
+        if player.attack_time > 0:
+            player.attack_elapsed = SLASH_DURATION - player.attack_time
+            if SLASH_DAMAGE_START <= player.attack_elapsed / SLASH_DURATION <= SLASH_DAMAGE_END:
+                self.apply_player_slash()
+
+    def apply_player_slash(self):
+        player = self.player
+        dx, dy = player.attack_direction
+        for enemy in self.enemies[:]:
+            if enemy in player.slash_hits:
+                continue
+            if not slash_contains(player.x, player.y, dx, dy, enemy.x, enemy.y,
+                                  enemy.radius):
+                continue
+            if not clear_view(self.grid, player.x, player.y, enemy.x, enemy.y):
+                continue
+            player.slash_hits.add(enemy)
+            enemy.health -= player.damage
+            enemy.hit_flash = 0.15
+            self.effects.append(Effect(enemy.x, enemy.y, (255, 190, 90), 0.2, 0.2))
+            if enemy.health <= 0:
+                self.enemies.remove(enemy)
+                self.score += 100
+                self.rewards.drop(enemy.x, enemy.y)
+                self.effects.append(Effect(enemy.x, enemy.y, (255, 120, 60), 0.5, 0.4, 2.5))
 
     def update_enemies(self, dt):
         player = self.player
@@ -387,33 +463,6 @@ class Game:
                 enemy.sprite_direction = (0 if sy >= 0 else 2) + (1 if sx < 0 else 0)
             if math.hypot(*enemy.visual_direction) < 0.00001:
                 enemy.repath_timer = min(enemy.repath_timer, 0.15)
-
-    def update_projectiles(self, dt):
-        remaining = []
-        for proj in self.projectiles:
-            proj.x += proj.dx * PROJECTILE_SPEED * dt
-            proj.y += proj.dy * PROJECTILE_SPEED * dt
-            proj.life -= dt
-            if proj.life <= 0 or not self.grid.is_walkable(round(proj.x), round(proj.y)):
-                self.effects.append(Effect(proj.x, proj.y, (90, 160, 200), 0.15, 0.15))
-                continue
-            hit = None
-            for enemy in self.enemies:
-                if math.hypot(proj.x - enemy.x, proj.y - enemy.y) < enemy.radius + 0.15:
-                    hit = enemy
-                    break
-            if hit is not None:
-                hit.health -= proj.damage
-                hit.hit_flash = 0.15
-                self.effects.append(Effect(proj.x, proj.y, (255, 200, 90), 0.2, 0.2))
-                if hit.health <= 0:
-                    self.enemies.remove(hit)
-                    self.score += 100
-                    self.rewards.drop(hit.x, hit.y)
-                    self.effects.append(Effect(hit.x, hit.y, (255, 120, 60), 0.5, 0.4, 2.5))
-                continue
-            remaining.append(proj)
-        self.projectiles = remaining
 
     def update_effects(self, dt):
         for effect in self.effects:
@@ -669,11 +718,9 @@ def draw_player(player, cam):
     x, y = actor_foot_anchor(player, cam)
     for tx, ty, life in player.dash_trail:
         px, py = render_world_to_screen(tx, ty, cam)
-        draw_knight_ghost(screen, px, py + round(cam.zoomed_half_height), s,
+        draw_hunter_ghost(screen, px, py + round(cam.zoomed_half_height), s,
                           player.dash_direction, life)
-    draw_player_glow(screen, x, y, s)
-    if not draw_knight(screen, player, x, y, s) and not draw_hunter(screen, player, x, y, s) and not draw_mage(screen, player, x, y, s):
-        pygame.draw.circle(screen, cyan, (x, y), max(3, round(7 * s)))
+    draw_hunter(screen, player, x, y, s)
 
 
 def draw_enemy(enemy, cam, pose=None):
@@ -700,14 +747,6 @@ def draw_enemy(enemy, cam, pose=None):
         pygame.draw.rect(screen, (40, 20, 25), bar)
         pygame.draw.rect(screen, (255, 90, 90),
                          (bar.x, bar.y, round(w * ratio), h))
-
-
-def draw_projectile(proj, cam):
-    sx, sy = render_world_to_screen(proj.x, proj.y, cam)
-    x, y = round(sx), round(sy)
-    r = max(2, round(4 * cam.zoom))
-    pygame.draw.circle(screen, (120, 230, 255), (x, y), r)
-    pygame.draw.circle(screen, (230, 250, 255), (x, y), max(1, r // 2))
 
 
 def draw_effect(effect, cam):
@@ -986,7 +1025,7 @@ def draw_shop(game):
     screen.blit(label, label.get_rect(center=(SCREEN_WIDTH // 2, 550)))
 
 
-def draw_hitboxes(render_map, cam):
+def draw_hitboxes(render_map, game, cam):
     """F1 shows the same boxes used by movement, projected onto the floor."""
     grid = render_map.generator.grid
     for wx, wy, _depth in render_map.walls + [b[:3] for b in render_map.blocks]:
@@ -1002,6 +1041,29 @@ def draw_hitboxes(render_map, cam):
             px, py = render_world_to_screen(x + dx, y + dy, cam)
             points.append((px, py + round(cam.zoomed_half_height)))
         pygame.draw.polygon(screen, (80, 255, 160), points, 2)
+
+    player = game.player
+    collider = []
+    for step in range(25):
+        angle = math.tau * step / 24
+        sx, sy = render_world_to_screen(
+            player.x + math.cos(angle) * player.radius,
+            player.y + math.sin(angle) * player.radius, cam)
+        collider.append((sx, sy + round(cam.zoomed_half_height)))
+    pygame.draw.polygon(screen, (80, 255, 160), collider, 2)
+
+    if player.attack_time > 0:
+        points = []
+        for wx, wy in slash_outline(player):
+            sx, sy = render_world_to_screen(wx, wy, cam)
+            points.append((sx, sy + round(cam.zoomed_half_height)))
+        elapsed = player.attack_elapsed / SLASH_DURATION
+        active = SLASH_DAMAGE_START <= elapsed <= SLASH_DAMAGE_END
+        color = (255, 190, 60) if active else (80, 220, 255)
+        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+        pygame.draw.polygon(overlay, (*color, 42), points)
+        screen.blit(overlay, (0, 0))
+        pygame.draw.polygon(screen, color, points, 2)
 
 
 def draw_hud(game, render_map=None, cam=None):
@@ -1037,9 +1099,9 @@ def draw_hud(game, render_map=None, cam=None):
         width = round(380 * max(0, boss.health / boss.max_health))
         pygame.draw.rect(screen, (190, 60, 60), (450, SCREEN_HEIGHT - 48, width, 10))
 
-    hint = "WASD MOVE   SPACE / RMB DASH   M MAP   F1 HITBOXES   ESC PAUSE"
+    hint = "WASD MOVE   LMB SLASH   SPACE / RMB DASH   M MAP   F1 HITBOXES   ESC PAUSE"
     if game.wave <= 1:
-        panel(screen, pygame.Rect(18, SCREEN_HEIGHT - 54, 620, 36))
+        panel(screen, pygame.Rect(18, SCREEN_HEIGHT - 54, 760, 36))
         screen.blit(text_image(small_font, hint, TEXT), (30, SCREEN_HEIGHT - 47))
 
     if game.wave_break > 0 and game.state == "playing":
@@ -1311,8 +1373,6 @@ async def main():
         for item in build_render_queue(render_map, game, view, debug):
             draw_render_item(item, view, render_map.enemy_animations)
 
-        for proj in game.projectiles:
-            draw_projectile(proj, view)
         for effect in game.effects:
             draw_effect(effect, view)
 
@@ -1322,7 +1382,7 @@ async def main():
                                max(2, round(3 * view.zoom)))
 
         if debug:
-            draw_hitboxes(render_map, view)
+            draw_hitboxes(render_map, game, view)
 
         draw_hud(game, render_map, view)
         if game.state == "shop" and menu is None:

@@ -1,6 +1,6 @@
 # Last Echo
 
-An isometric wave-based game built with Python and pygame-ce.
+An isometric wave-based game built with Python and pygame-ce. The Blind Hunter is the playable character and uses all 15 supplied animation sheets.
 
 ## Run locally
 
@@ -21,8 +21,8 @@ Pass a seed directly to the game module for a repeatable map:
 ## Controls
 
 - WASD moves. Shift runs.
-- Mouse aims. Left click activates the player action.
-- Space or right click dashes.
+- Mouse aims. Click to slash with the Blind Hunter.
+- Space or right click dashes. A slash during a dash uses the dash attack.
 - M toggles the map. The mouse wheel changes zoom.
 - Escape pauses. F1 toggles the obstacle overlay.
 - In the shop, use 1–3 to buy, R to reroll, or Enter to continue.

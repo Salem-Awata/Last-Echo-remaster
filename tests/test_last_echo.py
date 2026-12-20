@@ -6,10 +6,10 @@ Run:  python -m unittest test_last_echo -v
 Categories:
 - MapGenerationTests : unit tests for the generator (determinism,
   connectivity, wave formula). Fast: only a few seeds.
-- CombatTests        : integration tests for gameplay logic (shooting,
+- CombatTests        : integration tests for gameplay logic (melee attacks,
   enemy attacks, waves, game over, A* pathfinding).
 - StabilityTest      : short randomized simulation checking invariants
-  (no projectile or enemy inside a wall).
+  (no enemy inside a wall).
 - ProjectionTests    : regression tests for the isometric projection and
   camera (added in Phase 1A).
 
@@ -76,22 +76,41 @@ class MapGenerationTests(unittest.TestCase):
 
 
 class CombatTests(unittest.TestCase):
-    def test_shooting_damages_enemy(self):
+    def test_directional_slash_damages_each_enemy_once(self):
         game = lg.Game(42)
-        px, py = round(game.player.x), round(game.player.y)
-        target = None
-        for dx, dy in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
-            cells = [(px + dx * i, py + dy * i) for i in range(1, 4)]
-            if all(game.grid.is_walkable(*c) for c in cells):
-                target = cells[-1]
-                break
-        self.assertIsNotNone(target, "no firing line in start room")
-        game.enemies = [lg.Enemy(target[0], target[1], 1)]
+        px, py = game.player.x, game.player.y
+        game.enemies = [lg.Enemy(px + 0.5, py - 0.5, 1)]
         enemy = game.enemies[0]
-        for _ in range(120):
-            game.update(1 / 60, (0, 0), True, target)
-        self.assertTrue(enemy.health < enemy.max_health
-                        or enemy not in game.enemies)
+        enemy.health = enemy.max_health = 100
+        aim = (px + 1, py - 1)
+        game.update_player(1 / 60, (0, 0), True, aim)
+        for _ in range(20):
+            game.update_player(1 / 60, (0, 0), False, aim)
+        self.assertEqual(enemy.health, 100 - game.player.damage)
+        self.assertEqual(game.player.attack_pose, "attack")
+
+    def test_slash_is_directional_and_range_limited(self):
+        self.assertTrue(lg.slash_contains(0, 0, 1, 0, 0.7, 0.1, 0.2))
+        self.assertFalse(lg.slash_contains(0, 0, 1, 0, -0.5, 0, 0.1))
+        self.assertFalse(lg.slash_contains(0, 0, 1, 0, 1.5, 0, 0.1))
+        self.assertFalse(lg.slash_contains(0, 0, 1, 0, 0.4, 0.9, 0.1))
+
+    def test_attack_combo_and_dash_variant(self):
+        game = lg.Game(43)
+        player = game.player
+        aim = (player.x + 1, player.y - 1)
+        game.update_player(1 / 60, (0, 0), True, aim)
+        self.assertEqual(player.attack_pose, "attack")
+        game.update_player(1 / 60, (0, 0), False, aim)
+        for _ in range(22):
+            game.update_player(1 / 60, (0, 0), False, aim)
+        game.update_player(1 / 60, (0, 0), True, aim)
+        self.assertEqual(player.attack_pose, "alternate")
+
+        game = lg.Game(44)
+        player = game.player
+        game.update_player(1 / 60, (0, 0), True, (player.x + 1, player.y - 1), dash=True)
+        self.assertEqual(player.attack_pose, "dash_attack")
 
     def test_enemy_attacks_player(self):
         game = lg.Game(42)
@@ -602,8 +621,10 @@ class RenderSmokeTest(unittest.TestCase):
                               is_door, 0, cam)
             for item in lg.build_render_queue(render_map, game, cam, debug=True):
                 lg.draw_render_item(item, cam)
-            for proj in game.projectiles[:2]:
-                lg.draw_projectile(proj, cam)
+            game.player.attack_time = lg.SLASH_DURATION
+            game.player.attack_elapsed = lg.SLASH_DURATION * 0.5
+            game.player.attack_direction = (1.0, 0.0)
+            lg.draw_hitboxes(render_map, game, cam)
             for effect in game.effects[:2]:
                 lg.draw_effect(effect, cam)
             lg.draw_hud(game)
@@ -627,8 +648,6 @@ class StabilityTest(unittest.TestCase):
             aim = (game.player.x + rng.uniform(-5, 5),
                    game.player.y + rng.uniform(-5, 5))
             game.update(1 / 60, move, rng.random() < 0.7, aim)
-            for proj in game.projectiles:
-                self.assertTrue(game.grid.is_walkable(round(proj.x), round(proj.y)))
             for enemy in game.enemies:
                 self.assertTrue(
                     game.grid.is_walkable(round(enemy.x), round(enemy.y)))

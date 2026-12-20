@@ -10,7 +10,7 @@ Complete reference for the visual atmosphere, color palette, lighting, isometric
 
 **Emotional Contrast:**
 - **Environment:** Cold, deep-space slate & steel blues (`#080F1D`–`#476074`) with quiet starfields and low-contrast architectural lines.
-- **Signals & Threats:** High-saturation cyan (`#47DDF2`) for doorways, energy projectiles, and UI focus; warm gold (`#FFCC5B`) for player beacons, dev notices, and wave-clear alerts; crimson (`#BE3C3C` / `#FF5A5A`) for enemies, boss rooms, and game-over states.
+- **Signals & Threats:** High-saturation cyan (`#47DDF2`) for doorways, slash hitbox debugging, and UI focus; warm gold (`#FFCC5B`) for player beacons, dev notices, and wave-clear alerts; crimson (`#BE3C3C` / `#FF5A5A`) for enemies, boss rooms, and game-over states.
 
 ---
 
@@ -60,7 +60,7 @@ Defined in `last_echo_game.py` and `arena_design_preview.py`:
 |---|---|---|---|
 | Primary Accent (`cyan`) | `(71, 221, 242)` | `#47DDF2` | HUD info, player fallback, wave prompt |
 | Secondary Accent (`gold`) | `(255, 204, 91)` | `#FFCC5B` | Wave cleared banner, dev info, explorer suit |
-| Projectile Outer / Core | `(120, 230, 255)` / `(230, 250, 255)` | `#78E6FF` / `#E6FAFF` | Energy shots |
+| Slash Hitbox / Active Damage | `(80, 220, 255)` / `(255, 190, 60)` | `#50DCFF` / `#FFBE3C` | F1 melee cone and active hit frames |
 | Enemy Body / Hit Flash | `(190, 60, 60)` / `(255, 90, 90)` | `#BE3C3C` / `#FF5A5A` | Fallback enemy & damage flash |
 | HUD Panel Fill / Border | `(13, 30, 46)` / `(39, 75, 94)` | `#0D1E2E` / `#274B5E` | Rounded cards (`border_radius=6..8`) |
 | Title Text (`LAST ECHO` / `WAVE N`) | `(213, 242, 248)` | `#D5F2F8` | Primary headings |
@@ -114,7 +114,7 @@ All fonts use `pygame.font.Font(None, size)` in `last_echo_game.py`:
 1. **Top-Left Status Card `(22, 20, 300, 156)`:** HP bar, wave/score/enemy count, seed, motto (`SURVIVE. REPLAY. PREVAIL.`), optional dev template line.
 2. **Top-Center Banner `(SCREEN_WIDTH // 2, 24)`:** `WAVE {n}` + countdown banner at `y = 100`.
 3. **Top-Right Crest `(SCREEN_WIDTH - 100, 18)`:** Moon Collection castle crest (`castle_crest()`).
-4. **Bottom-Left Controls Strip `(22, 742, 640, 36)`:** `WASD MOVE   MOUSE AIM   CLICK/SPACE SHOOT   M MAP   F1 DEBUG   ESC QUIT`.
+4. **Bottom-Left Controls Strip:** `WASD MOVE   LMB SLASH   SPACE / RMB DASH   M MAP   F1 HITBOXES   ESC PAUSE`.
 
 ---
 
@@ -122,10 +122,11 @@ All fonts use `pygame.font.Font(None, size)` in `last_echo_game.py`:
 
 | Asset Pack | Path | Key Files / Size | Wired Module | Visual Role |
 |---|---|---|---|---|
-| **Mage** | `assets/mage/` | `Mage-Sheet.png` (`192×1152`), `Mage.aseprite` | `moon_visuals.py` (`draw_mage`) | Primary player sprite (8 iso directions, 6-frame idle/walk, `32×48` cells) |
+| **Blind Hunter** | `assets/shadow_series/SHADOW Series - The Blind Huntress/Sprite Sheet/` | 15 animation sheets, `240×128` cells | `character_sprites.py` (`draw_hunter`) | Only playable character, mirrored for isometric-facing directions |
+| **Mage** | `assets/mage/` | `Mage-Sheet.png` (`192×1152`), `Mage.aseprite` | `moon_visuals.py` (`draw_mage`) | Archived visual asset, not used as the player |
 | **Tower** | `assets/tower/` | `Tower-Sheet.png` (`512×384`), `Tower.aseprite` | `moon_visuals.py` (`draw_tower`) | Room `pillar` obstacle (`64×96` cell) |
 | **Castle** | `assets/castle/` | `castle-Sheet.png` (`2560×416`), `castle.aseprite` | `moon_visuals.py` (`castle_crest`) | Top-right HUD emblem (`256×416` frame scaled to `64` px wide) |
-| **Knight** | `assets/knight/Spritesheets/With shadows/` | 29 sheets (`1920×1024`, `15×8` @ `128×128`) | `knight_sprites.py` (`draw_knight`) | Fallback/alternate armored player (`Idle`, `Walk`, `Run`) |
+| **Knight** | `assets/knight/Spritesheets/With shadows/` | 29 sheets (`1920×1024`, `15×8` @ `128×128`) | `knight_sprites.py` | Preserved art module, not used in the player render path |
 | **Critters** | `assets/critters/` | `badger/`, `boar/`, `stag/`, `wolf/` + `.aseprite` | `asset_visuals.py` (`draw_critter`) | Directional (`NE`/`NW`/`SE`/`SW`) enemy sprites |
 | **New Tiles** | `assets/new_tiles/` & `assets/tileset.png` | `tileset.png` (`320×320`, `32×32` cells) | `asset_visuals.py` (`draw_terrain`, `draw_wall_tile`) | Diamond-masked stone/grass floors & isometric wall blocks |
 | **Isometric Tileset** | `assets/tileset/` | `spritesheet.png` (`352×352`) + 115 PNGs (`32×32`) | Available in `assets/` | Additional tile variants |

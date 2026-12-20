@@ -41,6 +41,11 @@ def npc_goal(grid, enemy, player, dt):
 # Wind-up, active time, recovery, and effective distance in world tiles.
 # Each creature has a different rhythm. Damage is applied once per cycle.
 ATTACK_PROFILES = {
+    "sentinel": (.88,.32,1.15,1.38),
+    "wolf": (.65,.27,.68,.94),
+    "boar": (.88,.43,1.1,3.3),
+    "badger": (1.25,.32,.88,2.4),
+    "stag": (.38,.28,.45,1.4),  # Flight, never causes contact damage.
     "stalker": (0.32, 0.12, 0.48, 0.70),
     "brute": (0.80, 0.20, 0.85, 1.00),
     "ranger": (0.85, 0.18, 1.20, 4.60),
@@ -93,6 +98,8 @@ def clear_view(grid, x1, y1, x2, y2):
 
 # Body-motion patterns in world coordinates.
 ATTACK_SHAPES = {
+    "sentinel": ("circle",0), "wolf": ("arc",1.1), "boar": ("line",.42),
+    "badger": ("circle",0), "stag": ("circle",0),
     "stalker": ("arc", 0.75),
     "brute": ("arc", 1.25),
     "ranger": ("line", 0.25),

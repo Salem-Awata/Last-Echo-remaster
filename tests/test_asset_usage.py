@@ -30,8 +30,7 @@ class AssetUsage(unittest.TestCase):
             self.assertEqual(pygame.image.load(path).get_size(), size)
 
     def test_animation_states(self):
-        roles = {skin: role for variants in art.VARIANTS.values()
-                 for role, skin in variants.items()}
+        roles = {}
         warm_actors(art.ACTORS, 1)
         for skin, config in art.ACTORS.items():
             for direction in range(4):

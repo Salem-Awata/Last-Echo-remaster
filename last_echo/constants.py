@@ -36,6 +36,7 @@ ENEMY_BASE_SPEED = 1.5
 ENEMY_SPEED_PER_WAVE = 0.08
 ENEMY_MAX_SPEED = 3.0
 ENEMY_SPEED_SCALE = {
+    "sentinel":.76, "wolf":1.1, "boar":.9, "badger":.95, "stag":1.25,
     "stalker": 1.0, "brute": 0.72, "ranger": 0.92,
     "phantom": 1.05, "ravager": 1.0, "architect": 0.75,
 }

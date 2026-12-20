@@ -75,7 +75,7 @@ SHEETS["ravager"] = {}  # Mage uses a directional grid instead of horizontal str
 ACTORS = {
     "stalker": ((52,58), 25, .26, "mirror", .5),  # Low blood creature, early anticipation.
     "brute": ((53,59), 34, .29, "mirror", .43),  # Heavy blade needs a broader stance.
-    "ranger": ((57,80), 30, .22, "mirror", .3),  # Forward strikes match the beam.
+    "ranger": ((57,80), 30, .22, "mirror", .19),  # Forward strikes match the beam.
     "phantom": ((62,106), 31, .23, "mirror", .3),  # Keep the trailing blade outside the body.
     "ravager": ((16,44), 31, .23, "directions", .5),  # Mage separates healing from tanking.
     "architect": ((83,87), 52, .34, "mirror", .35),  # Stable pivot through the long sweep.
@@ -99,9 +99,6 @@ DIRECTIONAL = {
     "stag": (ASSETS/"derived/stag.png",(64,64),(0,1,2,3),
              {"idle":(21,24),"walk":(0,11),"attack":(11,10)}),
 }
-# Prefer fauna in the Vault, preserve the original mix elsewhere.
-VARIANTS = {"dusk":{"stalker":"badger","brute":"boar","phantom":"wolf","ravager":"stag"},
-            "cold":{"phantom":"wolf"}, "ash":{"brute":"boar"}}
 TOWER_IDLE = tuple(range(8,16))
 PROPS = {"wall":26,"cover":34,"destructible_crate":35,"destructible_barrel":33}
 # Seven floor weights, border heights, corner pair, edge caps, trees, trap and mote colors.
@@ -164,3 +161,15 @@ COMPACT_PIVOTS = {"long_attack":(16,18,19,97,96,98,108,110,99,93,89,96,98,19,17)
                   "long_dash":(18,96,93,94,96,96,18,19,20,19)}
 
 STAIRS = (30,31,32)  # Transition masonry, separate from the walkable plane.
+
+ACTORS["sentinel"] = ((64,98), 37, .30, "directions", .45)  # Guard fits a heavy footprint.
+BODY["sentinel"] = 56
+# The four exported critters now have independent behaviors.
+ROSTERS = {
+    "cold": ("stalker","brute","ranger","sentinel","ravager"),  # Guarded archive.
+    "ash": ("wolf","boar","brute","badger","stag"),  # Wildlife and heavy melee.
+    "dusk": ("stalker","phantom","ranger","ravager","brute","wolf","badger","boar","stag","sentinel"),  # Mixed finale.
+}
+DIRECTIONAL["badger"][3]["tunnel"] = (56,5)
+for animal in ("wolf","boar","badger","stag","sentinel"):
+    SHEETS[animal] = {}  # Grid sources bypass the horizontal strip reader.

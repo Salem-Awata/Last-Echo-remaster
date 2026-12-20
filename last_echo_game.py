@@ -47,7 +47,7 @@ from last_echo.npc_states import (npc_goal, update_attack_state, clear_view, ATT
 from last_echo.character_sprites import draw_hunter, draw_hunter_ghost, hunter_state, hunter_frame, CLIPS
 from last_echo.audio import Audio
 from last_echo.asset_visuals import scenery, islands, wood
-from last_echo.assets_config import DEATH_TIME, TOWER_RUIN, TOWER_ATTACK, STAIRS, ACTORS, VARIANTS, REGIONS, PAVING
+from last_echo.assets_config import DEATH_TIME, TOWER_RUIN, TOWER_ATTACK, STAIRS, ACTORS, ROSTERS, REGIONS, PAVING
 from last_echo.camera import Camera
 from last_echo.collision import can_stand, cell_half_size, slide_move
 from last_echo.gate_visuals import draw_gate
@@ -156,6 +156,10 @@ class Enemy:
         self.pattern = 1
         self.aura = 3
         self.trail = []
+        self.guard = (1,0)
+        self.summoned = False
+        self.escape = 9.
+        self.rush_hit = False
 
 
 class Tower:
@@ -327,12 +331,12 @@ class Game:
             pos = self.find_spawn_point()
             if pos is not None:
                 enemy = Enemy(pos[0], pos[1], number)
-                enemy.kind = enemy_kind(number, index)
-                if number >= 3 and index and number < 15:
-                    pool = ("stalker","brute","phantom","ranger","ravager")
-                    enemy.kind = pool[(index+number) % min(5,number)]
-                if number >= 6 and index == 2:
-                    enemy.kind = "brute" if number <= 10 else "ravager"
+                pool = ROSTERS[biome_for_wave(number)]
+                if number < 5:
+                    pool = pool[:number]
+                enemy.kind = "architect" if number%5==0 and not index else pool[(index+number)%len(pool)]
+                if enemy.kind=="stag" and any(e.kind=="stag" for e in self.enemies):
+                    enemy.kind = pool[0]
                 enemy.elite = number >= 4 and index == 1
                 enemy.damage = (16 if enemy.kind in ("architect","brute") else 7) + self.threat
                 enemy.speed *= ENEMY_SPEED_SCALE[enemy.kind] * (1.45 if enemy.elite else 1)
@@ -344,8 +348,7 @@ class Game:
                 if enemy.kind == "architect":
                     enemy.max_health = round(enemy.max_health * architect_health_scale(number))
                     enemy.health = enemy.max_health
-                variants = VARIANTS[biome_for_wave(number)]
-                enemy.skin = variants.get(enemy.kind,enemy.kind) if (index+number)%3 else enemy.kind
+                enemy.skin = enemy.kind
                 enemy.radius = ACTORS[enemy.skin][2]
                 self.enemies.append(enemy)
         occupied = {(e.x,e.y) for e in self.enemies}
@@ -517,6 +520,12 @@ class Game:
             if not clear_view(self.grid, player.x, player.y, enemy.x, enemy.y):
                 continue
             player.slash_hits.add(enemy)
+            if enemy.kind=="sentinel" and getattr(enemy,"attack_phase","ready") in ("ready","windup"):
+                gx,gy = enemy.guard
+                rx,ry = player.x-enemy.x,player.y-enemy.y
+                if gx*rx+gy*ry > math.hypot(rx,ry)*.32:
+                    self.effects.append(Effect(enemy.x,enemy.y,GOLD,.4))
+                    continue
             damage = round(player.damage * (2+player.rush if player.special else
                             1.5+player.rush if player.swing == "DashAttack" else
                             1.3+player.finish if player.swing == "Attack3" else 1))
@@ -527,10 +536,14 @@ class Game:
             self.player.health = min(self.player.max_health,self.player.health+player.leech)
             self.freeze, self.shake = .035, .09
             self.numbers.append((enemy.x,enemy.y,damage,.45))
-            enemy.x, enemy.y = slide_move(self.grid, enemy.x, enemy.y, dx*.16, dy*.16, enemy.radius)
+            if getattr(enemy,"attack_phase","ready")=="ready":
+                enemy.x, enemy.y = slide_move(self.grid, enemy.x, enemy.y, dx*.16, dy*.16, enemy.radius)
             enemy.hit_flash = 0.15
             self.effects.append(Effect(enemy.x, enemy.y, (255, 190, 90), 0.2, 0.2))
             if enemy.health <= 0:
+                if enemy.kind=="stag":
+                    self.award(kills=350)
+                    self.rewards.coins += 10
                 if enemy.kind=="architect":
                     self.boss_fall = DEATH_TIME["architect"]
                 self.enemies.remove(enemy)
@@ -589,7 +602,7 @@ class Game:
     def update_enemies(self, dt):
         player = self.player
         path_budget = 3  # Spread expensive searches over several frames.
-        for enemy in self.enemies:
+        for enemy in self.enemies[:]:
             if enemy.kind == "ravager":
                 enemy.aura -= dt
                 if enemy.aura <= 0:
@@ -607,8 +620,18 @@ class Game:
             reach = ATTACK_PROFILES.get(enemy.kind, ATTACK_PROFILES["stalker"])[3]
             visible = dist <= reach and clear_view(self.grid, enemy.x, enemy.y, player.x, player.y)
             previous_phase = getattr(enemy, "attack_phase", "ready")
+            if enemy.kind=="stag" and dist<6:
+                enemy.escape -= dt
+                if enemy.escape<=0:
+                    self.enemies.remove(enemy)
+                    continue
+            if enemy.kind=="sentinel" and previous_phase=="ready" and dist:
+                enemy.guard = ((player.x-enemy.x)/dist,(player.y-enemy.y)/dist)
             hit = update_attack_state(enemy, dist, dt, visible)
             if enemy.attack_phase == "windup" and previous_phase == "ready":
+                enemy.target = (player.x,player.y)
+                enemy.origin = (enemy.x,enemy.y)
+                enemy.rush_hit = False
                 enemy.pattern = architect_phase(enemy.health,enemy.max_health) if enemy.kind == "architect" else 1
                 enemy.attack_facing = (((player.x - enemy.x) / dist,
                                         (player.y - enemy.y) / dist)
@@ -618,8 +641,39 @@ class Game:
                 vx, vy = getattr(enemy, "attack_facing", (1.0, 0.0))
                 sx, sy = vx - vy, (vx + vy) * 0.5
                 enemy.sprite_direction = (round(math.atan2(sy,sx)*4/math.pi)%8
-                                          if getattr(enemy,"skin",enemy.kind)=="ravager"
+                                          if getattr(enemy,"skin",enemy.kind) in ("ravager","sentinel")
                                           else (0 if sy >= 0 else 2) + (1 if sx < 0 else 0))
+                impact = previous_phase=="windup" and enemy.attack_phase=="attack"
+                if enemy.kind=="stag":
+                    hit = False
+                    if enemy.attack_phase=="attack":
+                        enemy.x,enemy.y = slide_move(self.grid,enemy.x,enemy.y,-vx*dt*3,-vy*dt*3,enemy.radius)
+                if enemy.kind=="wolf" and impact and not enemy.summoned:
+                    enemy.summoned = True
+                    for a,b in ((1,0),(0,1),(-1,0),(0,-1)):
+                        x,y = round(enemy.x)+a,round(enemy.y)+b
+                        if (self.walkable_at(x,y,.23) and (x,y) not in self.traps and
+                                all(math.dist((x,y),(e.x,e.y))>.7 for e in [player,*self.enemies])):
+                            pup = Enemy(x,y,self.wave)
+                            pup.kind = pup.skin = "wolf"
+                            pup.radius = ACTORS["wolf"][2]
+                            pup.summoned = True
+                            self.enemies.append(pup)
+                            break
+                if enemy.kind=="boar":
+                    hit = False
+                    if enemy.attack_phase=="attack":
+                        step = min(7.6*dt, max(0,reach-math.dist(enemy.origin,(enemy.x,enemy.y))))
+                        enemy.x,enemy.y = slide_move(self.grid,enemy.x,enemy.y,vx*step,vy*step,enemy.radius)
+                        if (not enemy.rush_hit and math.dist((enemy.x,enemy.y),(player.x,player.y))<.42
+                                and attack_contains("boar",player.x-enemy.origin[0],player.y-enemy.origin[1],(vx,vy))):
+                            enemy.rush_hit = True
+                            self.take_hit("boar",enemy.damage)
+                if enemy.kind=="badger":
+                    if enemy.attack_phase=="windup" and enemy.phase_time>.78:
+                        step = min(dt*6,math.dist(enemy.target,(enemy.x,enemy.y)))
+                        enemy.x,enemy.y = slide_move(self.grid,enemy.x,enemy.y,vx*step,vy*step,enemy.radius)
+                    hit = impact and math.dist(enemy.target,(player.x,player.y))<.78 and dist<.85 and visible
                 if (hit and player.dash_time <= 0
                         and attack_contains(enemy.kind, player.x - enemy.x,
                                             player.y - enemy.y, (vx, vy), enemy.pattern)):
@@ -630,6 +684,9 @@ class Game:
                 continue
 
             goal = npc_goal(self.grid, enemy, player, dt)
+            if enemy.kind=="stag" and 0<dist<6:
+                from last_echo.enemy_navigation import nearest_open
+                goal = nearest_open(self.grid,enemy.x+3*(enemy.x-player.x)/dist,enemy.y+3*(enemy.y-player.y)/dist)
             if enemy.kind == "phantom" and dist < 5 or enemy.kind == "ranger" and dist <= reach and not visible:
                 goal = (round(player.x),round(player.y))
             if goal is None:
@@ -668,7 +725,7 @@ class Game:
                 vx, vy = enemy.visual_direction
                 sx, sy = vx - vy, (vx + vy) * 0.5
                 enemy.sprite_direction = (round(math.atan2(sy,sx)*4/math.pi)%8
-                                          if getattr(enemy,"skin",enemy.kind)=="ravager"
+                                          if getattr(enemy,"skin",enemy.kind) in ("ravager","sentinel")
                                           else (0 if sy >= 0 else 2) + (1 if sx < 0 else 0))
             if math.hypot(*enemy.visual_direction) < 0.00001:
                 enemy.repath_timer = min(enemy.repath_timer, 0.15)
@@ -996,7 +1053,12 @@ def draw_enemy(enemy, cam, pose=None):
         progress = min(1.0, enemy.phase_time / windup)
         facing = getattr(enemy, "attack_facing", (1.0, 0.0))
         points = []
-        for dx, dy in attack_outline(enemy.kind, facing, enemy.pattern):
+        if enemy.kind=="badger":
+            u,v = render_world_to_screen(*enemy.target,cam)
+            pygame.draw.ellipse(screen,(255,115,58),(u-26*s,v+cam.zoomed_half_height-13*s,52*s,26*s),3)
+        if enemy.kind=="boar":
+            pygame.draw.circle(screen,(255,177,70),(x,y),round(4*s*(1+math.sin(30*progress))),2)
+        for dx, dy in ([] if enemy.kind in ("badger","stag") else attack_outline(enemy.kind, facing, enemy.pattern)):
             sx, sy = render_world_to_screen(enemy.x + dx, enemy.y + dy, cam)
             points.append((sx, sy + round(cam.zoomed_half_height)))
         if len(points) > 2:

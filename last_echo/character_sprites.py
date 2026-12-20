@@ -218,7 +218,14 @@ def grid_image(skin):
     return pygame.image.load(str(DIRECTIONAL[skin][0]))
 
 
+@lru_cache(None)
+def knight_grid(clip):
+    return pygame.image.load(art.KNIGHT_FILES[art.SENTINEL[clip]])
+
+
 def clip_length(skin, clip):
+    if skin=="sentinel":
+        return 15 if clip in art.SENTINEL else 0
     if skin in DIRECTIONAL:
         return DIRECTIONAL[skin][3].get(clip,(0,0))[1]
     return STRIPS[skin].get(clip,(None,0,0,0))[3]
@@ -227,7 +234,9 @@ def clip_length(skin, clip):
 @lru_cache(maxsize=4096)
 def enemy_cell(skin, clip, index, direction, height, effect):
     (cx,cy),_,_,mode,_ = ACTORS[skin]
-    if mode == "directions":
+    if skin=="sentinel":
+        source = knight_grid(clip).subsurface((128*index,128*art.KNIGHT_ROWS[direction],128,128))
+    elif mode == "directions":
         _,(w,h),rows,clips = DIRECTIONAL[skin]
         column = clips[clip][0]+index
         row = rows[direction]
@@ -275,6 +284,8 @@ def select_clip(pose):
         split = ACTORS[skin][4]
         if skin=="architect":
             clip = PHASES[pose.phase][part]
+        elif skin=="badger" and part==0:
+            return ("windup", min(24,int(t*40)), None) if t<.625 else ("tunnel",min(4,int((t-.625)*13)),None)
         elif skin=="ranger":
             clip = "alternate"
         elif skin=="phantom":
@@ -317,8 +328,8 @@ def warm_actors(skins, zoom):
             hunter_ghost(left, height, opacity)
     for skin in skins:
         height = max(8, round(ACTORS[skin][1] * zoom))
-        clips = DIRECTIONAL[skin][3] if skin in DIRECTIONAL else STRIPS[skin]
-        for facing in range(len(DIRECTIONAL[skin][2]) if skin in DIRECTIONAL else 2):
+        clips = art.SENTINEL if skin=="sentinel" else DIRECTIONAL[skin][3] if skin in DIRECTIONAL else STRIPS[skin]
+        for facing in range(8 if skin=="sentinel" else len(DIRECTIONAL[skin][2]) if skin in DIRECTIONAL else 2):
             for clip in clips:
                 for index in range(clip_length(skin, clip)):
                     enemy_cell(skin, clip, index, facing, height, None)

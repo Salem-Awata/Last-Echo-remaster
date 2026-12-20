@@ -10,7 +10,7 @@ from last_echo.enemy_visuals import EnemyPose, draw_enemy_pose
 from last_echo.npc_states import ATTACK_PROFILES
 
 OUT = Path("docs/asset_audit/after")
-ROLES = dict(wolf="phantom",stag="ravager",boar="brute",badger="stalker")
+ROLES = {}
 
 
 def roster():

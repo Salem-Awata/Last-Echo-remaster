@@ -4,7 +4,7 @@ from pathlib import Path
 import pygame
 from last_echo.sprite_colors import palette_sprite
 
-ASSETS = Path(__file__).parent.parent / "assets"
+from last_echo.assets_config import ASSETS, ATLAS
 
 
 @lru_cache(maxsize=40)
@@ -17,7 +17,7 @@ def load_image(path):
 
 @lru_cache(maxsize=1)
 def new_sheet():
-    return load_image(ASSETS / "tileset.png")
+    return load_image(ATLAS)
 
 
 @lru_cache(maxsize=16)

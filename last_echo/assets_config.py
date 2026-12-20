@@ -1,0 +1,129 @@
+"""All original and derived art bindings. Coordinates are unscaled source pixels."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS = ROOT / "assets"
+KNIGHT = ASSETS / "knight/Spritesheets/With shadows"  # Legacy inspection only.
+KNIGHT_FILES = {k: KNIGHT / (k+".png") for k in ("Idle","Walk","Run","TakeDamage","Rolling")}
+ATLAS = ASSETS / "tileset.png"  # 32px diamonds and upright scenery.
+TOWER = ASSETS / "tower/Tower-Sheet.png"  # Only slots 8 through 15 loop cleanly.
+CASTLE = ASSETS / "castle/castle-Sheet.png"  # Kept for legacy crest helper.
+MAGE = ASSETS / "mage/Mage-Sheet.png"  # Six frames per directional cast.
+# File, frame width, height, occupied frame count for each horizontal strip.
+STRIPS = {
+    "hunter": {
+        "idle": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/1 - Idle.png", 240, 128, 12),
+        "walk": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/2 - Run.png", 240, 128, 8),
+        "jump": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/3 - jump.png", 240, 128, 4),
+        "mid_air": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/4 - mid-air.png", 240, 128, 1),
+        "fall": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/5 - fall.png", 240, 128, 4),
+        "dash": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/6 - dash.png", 240, 128, 4),
+        "jump_up_attack": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/7 - jump-up-attack.png", 240, 128, 4),
+        "jump_down_attack": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/8 - jump-down-attack.png", 240, 128, 4),
+        "idle_up_attack": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/9 - idle-up-attack.png", 240, 128, 4),
+        "attack": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/10 - attack 1.png", 240, 128, 3),
+        "alternate": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/11 - attack 3.png", 240, 128, 5),
+        "dash_attack": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/12 - dash attack.png", 240, 128, 3),
+        "special_dash": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/13 - spetial dash.png", 240, 128, 5),
+        "hurt": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/14 - hit.png", 240, 128, 1),
+        "die": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/15 - death.png", 240, 128, 10),
+    },
+    "stalker": {
+        "idle": ("assets/demon_blood_monster/Characters(100x100 split)/Blood Monster_A/Blood Monster_A/Blood Monster_A_Idle.png", 100, 100, 6),
+        "walk": ("assets/demon_blood_monster/Characters(100x100 split)/Blood Monster_A/Blood Monster_A/Blood Monster_A_Walk.png", 100, 100, 8),
+        "attack": ("assets/demon_blood_monster/Characters(100x100 split)/Blood Monster_A/Blood Monster_A/Blood Monster_A_Attack01.png", 100, 100, 8),
+        "alternate": ("assets/demon_blood_monster/Characters(100x100 split)/Blood Monster_A/Blood Monster_A/Blood Monster_A_Attack02.png", 100, 100, 8),
+        "hurt": ("assets/demon_blood_monster/Characters(100x100 split)/Blood Monster_A/Blood Monster_A/Blood Monster_A_Hurt.png", 100, 100, 4),
+        "die": ("assets/demon_blood_monster/Characters(100x100 split)/Blood Monster_A/Blood Monster_A/Blood Monster_A_Death.png", 100, 100, 4),
+    },
+    "brute": {
+        "idle": ("assets/demon_blood_monster/Characters(100x100 split)/Demon_A/Demon_A/Demon_A_Idle.png", 100, 100, 6),
+        "walk": ("assets/demon_blood_monster/Characters(100x100 split)/Demon_A/Demon_A/Demon_A_Walk.png", 100, 100, 8),
+        "attack": ("assets/demon_blood_monster/Characters(100x100 split)/Demon_A/Demon_A/Demon_A_Attack02.png", 100, 100, 7),
+        "alternate": ("assets/demon_blood_monster/Characters(100x100 split)/Demon_A/Demon_A/Demon_A_Attack01.png", 100, 100, 7),
+        "hurt": ("assets/demon_blood_monster/Characters(100x100 split)/Demon_A/Demon_A/Demon_A_Hurt.png", 100, 100, 4),
+        "die": ("assets/demon_blood_monster/Characters(100x100 split)/Demon_A/Demon_A/Demon_A_Death.png", 100, 100, 4),
+    },
+    "ranger": {
+        "idle": ("assets/shadow_series/SHADOW Series - Hallokin (free)/png (free)/idle.png", 192, 128, 6),
+        "walk": ("assets/shadow_series/SHADOW Series - Hallokin (free)/png (free)/run.png", 192, 128, 4),
+        "attack": ("assets/shadow_series/SHADOW Series - Hallokin (free)/png (free)/attack-2.png", 192, 128, 7),
+        "alternate": ("assets/shadow_series/SHADOW Series - Hallokin (free)/png (free)/jump - attack forwared.png", 192, 128, 5),
+        "hurt": ("assets/shadow_series/SHADOW Series - Hallokin (free)/png (free)/hit.png", 192, 128, 1),
+    },
+    "phantom": {
+        "idle": ("assets/shadow_series/SHADOW Series - Shadeflit (Free)/idle.png", 277, 161, 6),
+        "walk": ("assets/shadow_series/SHADOW Series - Shadeflit (Free)/run.png", 277, 161, 6),
+        "turn": ("assets/shadow_series/SHADOW Series - Shadeflit (Free)/run-turn.png", 277, 161, 1),
+    },
+    "architect": {
+        "idle": ("assets/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/idle.png", 247, 87, 14),
+        "walk": ("assets/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/walk.png", 247, 87, 14),
+        "attack": ("assets/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/Attack 1.png", 247, 87, 10),
+        "alternate": ("assets/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/Attack 2.png", 247, 87, 9),
+        "windup": ("assets/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/new/Pre-Attack 3.png", 247, 87, 3),
+        "special": ("assets/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/new/mid-Attack 3.png", 247, 87, 4),
+        "recover": ("assets/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/new/end-Attack 3.png", 247, 87, 7),
+        "hurt": ("assets/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/new/hit.png", 247, 87, 1),
+        "die": ("assets/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/new/death.png", 247, 87, 33),
+    },
+}
+SHEETS = {k:{name:v[:2] for name,v in clips.items()} for k,clips in STRIPS.items()}
+SHEETS["ravager"] = SHEETS["brute"]  # Compatibility during migration to the directional controller.
+# Source canvas anchor, display height, physical radius, facing mode and action split.
+# The same footprint is preserved for directional variants of each role.
+ACTORS = {
+    "stalker": ((52,58), 25, .26, "mirror", .5),  # Low blood creature, early anticipation.
+    "brute": ((53,59), 34, .29, "mirror", .43),  # Heavy blade needs a broader stance.
+    "ranger": ((57,80), 30, .22, "mirror", .3),  # Forward strikes match the beam.
+    "phantom": ((62,106), 31, .23, "mirror", .3),  # Keep the trailing blade outside the body.
+    "ravager": ((16,44), 31, .23, "directions", .5),  # Mage separates healing from tanking.
+    "architect": ((83,87), 52, .34, "mirror", .35),  # Stable pivot through the long sweep.
+    "wolf": ((32,46), 23, .23, "directions", .4),  # Fast bite fits a flanker.
+    "badger": ((32,46), 21, .26, "directions", .45),  # Burrow anticipation for a rusher.
+    "boar": ((32,46), 28, .29, "directions", .5),  # Stocky charge fits the heavy role.
+    "stag": ((32,46), 33, .23, "directions", .5),  # Antlers mark the forest support.
+}
+PHASES = {1:("attack",)*3, 2:("alternate",)*3,
+          3:("windup","special","recover")}  # Tie the warning to the actual pattern.
+# Direction rows SE, SW, NE, NW. Each clip is (first column, count).
+DIRECTIONAL = {
+    "ravager": (MAGE,(32,48),(15,3,21,9),{"idle":(0,6),"walk":(6,6),"attack":(12,6)}),
+    "wolf": (ASSETS/"derived/wolf.png",(64,64),(0,1,2,3),
+             {"idle":(29,4),"walk":(0,8),"attack":(33,15),"die":(17,12),"windup":(8,9)}),
+    "badger": (ASSETS/"derived/badger.png",(64,64),(0,1,2,3),
+               {"idle":(9,22),"walk":(0,9),"windup":(31,25),"attack":(61,13)}),
+    "boar": (ASSETS/"derived/boar.png",(64,64),(0,1,2,3),
+             {"idle":(0,7),"walk":(7,4),"attack":(7,4)}),
+    "stag": (ASSETS/"derived/stag.png",(64,64),(0,1,2,3),
+             {"idle":(21,24),"walk":(0,11),"attack":(11,10)}),
+}
+# Prefer fauna in the Vault, preserve the original mix elsewhere.
+VARIANTS = {"dusk":{"stalker":"badger","brute":"boar","phantom":"wolf","ravager":"stag"},
+            "cold":{"phantom":"wolf"}, "ash":{"brute":"boar"}}
+TOWER_IDLE = tuple(range(8,16))
+PROPS = {"wall":26,"cover":34,"destructible_crate":35,"destructible_barrel":33}
+# Seven floor weights, border heights, corner pair, edge caps, trees, trap and mote colors.
+REGIONS = {
+    "cold": ((6,38,34,10,6,3,3),.75,(26,27),(10,11,12),(42,43),(106,236,255),(19,47,63)), # ice and fir
+    "ash": ((7,19,21,17,14,12,10),.45,(26,27),(30,31,32),(40,41),(255,134,45),(75,32,14)), # ruins and cinders
+    "dusk": ((12,15,16,24,17,9,7),.26,(26,27),(10,12,11),(42,43,44),(231,143,255),(54,24,76)), # overgrown slopes
+}
+STRAIGHTS = ((21,22),(23,24))  # Orient along each isometric axis.
+PAVING = (20,25)  # Thin inset stones in corridors.
+PALETTES = {'ash': (350, 48, 0.77),
+ 'cold': (205, 32, 0.85),
+ 'crimson': (350, 58, 0.9),
+ 'dusk': (270, 38, 0.92),
+ 'gold': (42, 52, 0.96)}
+BIOMES = {'ash': {'corridor': (72, 48, 57),
+         'floor': (59, 39, 49),
+         'name': 'Ash Citadel'},
+ 'cold': {'corridor': (42, 67, 87),
+          'floor': (26, 50, 68),
+          'name': 'Steel Archive'},
+ 'dusk': {'corridor': (61, 48, 92),
+          'floor': (48, 37, 76),
+          'name': 'Violet Vault'}}
+RUNTIME_SHEETS = tuple(sorted({p for clips in SHEETS.values() for p,_ in clips.values()} |
+                        {p.relative_to(ROOT).as_posix() for p in (ATLAS,TOWER,MAGE,*[v[0] for v in DIRECTIONAL.values()])}))

@@ -2,73 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 import pygame
 
-ROOT = Path(__file__).resolve().parent.parent
-SHADOW = "assets/shadow_series/"
-FREE = SHADOW + "SHADOW Series - The Free Assets/"
-DEMON = "assets/demon_blood_monster/Characters(100x100 split)/"
-HUNT = FREE + "SHADOW Series - The Blind Huntress/Sprite Sheet/"
-HALL = SHADOW + "SHADOW Series - Hallokin (free)/png (free)/"
-SHADE = SHADOW + "SHADOW Series - Shadeflit (Free)/"
-BOSS = SHADOW + "SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/"
-BLOOD = DEMON + "Blood Monster_A/Blood Monster_A/Blood Monster_A_"
-FIEND = DEMON + "Demon_A/Demon_A/Demon_A_"
-
-# Each entry gives the sheet path and the width of one frame.
-SHEETS = {
-    "hunter": {"idle": (HUNT + "1. Idle 48 x 48.png", 48),
-               "walk": (HUNT + "2. Run 48 x 48.png", 48)},
-    "stalker": {"idle": (BLOOD + "Idle.png", 100), "walk": (BLOOD + "Walk.png", 100)},
-    "brute": {"idle": (FIEND + "Idle.png", 100), "walk": (FIEND + "Walk.png", 100)},
-    "ranger": {"idle": (HALL + "idle.png", 192), "walk": (HALL + "run.png", 192)},
-    "phantom": {"idle": (SHADE + "idle.png", 277), "walk": (SHADE + "run.png", 277)},
-    "ravager": {"idle": (FIEND + "Idle.png", 100), "walk": (FIEND + "Walk.png", 100)},
-    "architect": {"idle": (BOSS + "idle.png", 247), "walk": (BOSS + "walk.png", 247)},
-}
-# The complete Huntress pack has a consistent 240 x 128 frame size.
-HUNT_FULL = FREE + "SHADOW Series - The Blind Huntress/Sprite Sheet/"
-SHEETS["hunter"] = {
-    "idle": (HUNT_FULL + "1 - Idle.png", 240),
-    "walk": (HUNT_FULL + "2 - Run.png", 240),
-    "jump": (HUNT_FULL + "3 - jump.png", 240),
-    "mid_air": (HUNT_FULL + "4 - mid-air.png", 240),
-    "fall": (HUNT_FULL + "5 - fall.png", 240),
-    "dash": (HUNT_FULL + "6 - dash.png", 240),
-    "jump_up_attack": (HUNT_FULL + "7 - jump-up-attack.png", 240),
-    "jump_down_attack": (HUNT_FULL + "8 - jump-down-attack.png", 240),
-    "idle_up_attack": (HUNT_FULL + "9 - idle-up-attack.png", 240),
-    "attack": (HUNT_FULL + "10 - attack 1.png", 240),
-    "alternate": (HUNT_FULL + "11 - attack 3.png", 240),
-    "dash_attack": (HUNT_FULL + "12 - dash attack.png", 240),
-    "special_dash": (HUNT_FULL + "13 - spetial dash.png", 240),
-    "hurt": (HUNT_FULL + "14 - hit.png", 240),
-    "die": (HUNT_FULL + "15 - death.png", 240),
-}
-# Native action sheets where the pack provides them.
-SHEETS["stalker"].update({
-    "attack": (BLOOD + "Attack01.png", 100), "alternate": (BLOOD + "Attack02.png", 100),
-    "hurt": (BLOOD + "Hurt.png", 100), "die": (BLOOD + "Death.png", 100),
-})
-SHEETS["brute"].update({
-    "attack": (FIEND + "Attack02.png", 100), "alternate": (FIEND + "Attack01.png", 100),
-    "hurt": (FIEND + "Hurt.png", 100), "die": (FIEND + "Death.png", 100),
-})
-SHEETS["ravager"].update({
-    "attack": (FIEND + "Attack01.png", 100), "alternate": (FIEND + "Attack02.png", 100),
-    "hurt": (FIEND + "Hurt.png", 100), "die": (FIEND + "Death.png", 100),
-})
-SHEETS["ranger"].update({
-    "attack": (HALL + "attack-2.png", 192), "alternate": (HALL + "attack up.png", 192),
-    "hurt": (HALL + "hit.png", 192),
-})
-SHEETS["architect"].update({
-    "attack": (BOSS + "Attack 1.png", 247), "alternate": (BOSS + "Attack 2.png", 247),
-    "windup": (BOSS + "new/Pre-Attack 3.png", 247),
-    "special": (BOSS + "new/mid-Attack 3.png", 247),
-    "recover": (BOSS + "new/end-Attack 3.png", 247),
-    "hurt": (BOSS + "new/hit.png", 247), "die": (BOSS + "new/death.png", 247),
-})
-RUNTIME_SHEETS = tuple(sorted({path for poses in SHEETS.values() for path, _ in poses.values()}))
-
+from last_echo.assets_config import ROOT, SHEETS, RUNTIME_SHEETS
 
 @lru_cache(maxsize=64)
 def load_sheet(path, width):

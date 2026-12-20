@@ -3,12 +3,13 @@ from functools import lru_cache
 from pathlib import Path
 import math
 import pygame
-from last_echo.asset_visuals import load_image, ASSETS
+from last_echo.asset_visuals import load_image
+from last_echo.assets_config import MAGE, TOWER, CASTLE
 from last_echo.sprite_colors import palette_sprite
 
 @lru_cache(maxsize=256)
 def mage_frame(direction, walking, frame, size):
-    sheet = load_image(ASSETS / "mage" / "Mage-Sheet.png")
+    sheet = load_image(MAGE)
     if sheet is None or sheet.get_size() != (192, 1152):
         return None
     row = direction * 3 + int(walking)
@@ -33,7 +34,7 @@ def draw_mage(surface, player, x, foot_y, zoom):
 
 @lru_cache(maxsize=23)
 def tower_source(frame):
-    sheet = load_image(ASSETS / "tower" / "Tower-Sheet.png")
+    sheet = load_image(TOWER)
     if sheet is None or sheet.get_size() != (512, 384):
         return None
     cell = sheet.subsurface(((frame % 8) * 64, (frame // 8) * 96, 64, 96))
@@ -58,7 +59,7 @@ def draw_tower(surface, x, foot_y, zoom, palette="cold"):
 
 @lru_cache(maxsize=1)
 def castle_crest():
-    sheet = load_image(ASSETS / "castle" / "castle-Sheet.png")
+    sheet = load_image(CASTLE)
     if sheet is None or sheet.get_size() != (2560, 416):
         return None
     cell = sheet.subsurface((2304, 0, 256, 416))
@@ -70,7 +71,7 @@ def castle_crest():
 
 @lru_cache(maxsize=1)
 def castle_source():
-    sheet = load_image(ASSETS / "castle" / "castle-Sheet.png")
+    sheet = load_image(CASTLE)
     if sheet is None or sheet.get_size() != (2560, 416):
         return None
     cell = sheet.subsurface((2304, 0, 256, 416))

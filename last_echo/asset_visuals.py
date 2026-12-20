@@ -4,7 +4,7 @@ from pathlib import Path
 import pygame
 from last_echo.sprite_colors import palette_sprite
 
-from last_echo.assets_config import ASSETS, ATLAS
+from last_echo.assets_config import ASSETS, ATLAS, PROPS, REGIONS, STRAIGHTS, PAVING
 
 
 @lru_cache(maxsize=40)
@@ -50,19 +50,23 @@ def draw_terrain(surface, x, y, cam, variant, shade=0, palette="cold"):
     tile = terrain_tile(variant, width, shade, palette)
     if tile is None:
         return False
+    # Fill along the mathematical diamond before snapping the textured top.
+    hw, hh = cam.zoomed_half_width, cam.zoomed_half_height
+    pygame.draw.polygon(surface,tile.get_at((width//2,tile.get_height()//2)),
+                        [(x,y-1),(x+hw+1,y+hh),(x,y+2*hh+1),(x-hw-1,y+hh)])
     surface.blit(tile, (round(x - width / 2), round(y)))
     return True
 
 
-@lru_cache(maxsize=1)
-def wall_source():
+@lru_cache(maxsize=32)
+def wall_source(index):
     sheet = new_sheet()
-    return sheet.subsurface((5 * 32, 3 * 32, 32, 32)).copy() if sheet else None
+    return sheet.subsurface((index%10 * 32, index//10 * 32, 32, 32)).copy() if sheet else None
 
 
-@lru_cache(maxsize=80)
+@lru_cache(maxsize=512)
 def wall_tile(variant, width, shade=0, cracked=False, palette="cold"):
-    cell = wall_source()
+    cell = wall_source(variant)
     if cell is None:
         return None
     tile = pygame.transform.scale(palette_sprite(cell, palette), (width, width))
@@ -86,12 +90,18 @@ def wall_tile(variant, width, shade=0, cracked=False, palette="cold"):
     return keyed
 
 
-def draw_wall_tile(surface, x, y, cam, shade=0, cracked=False, palette="cold"):
+def draw_wall_tile(surface, x, y, cam, shade=0, cracked=False, palette="cold", variant=35, tree=None):
     width = max(1, round(48 * cam.zoom))
-    tile = wall_tile(0, width, shade, cracked, palette)
+    tile = wall_tile(variant, width, shade, cracked, palette)
     if tile is None:
         return False
+    # Narrow masonry occupies half a cell. Bed it on the same 2:1 stone as the floor.
+    base = terrain_tile(2,width,-9,palette)
+    surface.blit(base,(round(x-width/2),round(y)))
     surface.blit(tile, (round(x - width / 2), round(y - width / 2)))
+    if tree is not None:
+        foliage = prop_sprite(tree,max(2,round(width*.78)),palette)
+        surface.blit(foliage,foliage.get_rect(midbottom=(x,y)))
     return True
 
 
@@ -100,7 +110,7 @@ def prop_source(index):
     sheet = new_sheet()
     if sheet is None:
         return None
-    cell = sheet.subsurface(((index % 10) * 32, (index // 10) * 32, 32, 32))
+    cell = sheet.subsurface(((index % 10) * 32, (index // 10) * 32, 32, 96 if index>=40 else 32))
     bounds = cell.get_bounding_rect()
     if not bounds:
         return None
@@ -117,13 +127,23 @@ def prop_sprite(index, width, palette="cold"):
 
 
 def draw_moon_prop(surface, kind, x, foot_y, zoom, palette="cold"):
-    index = {"wall": 26, "cover": 34, "destructible_crate": 35,
-             "destructible_barrel": 33}.get(kind, 35)
+    index = PROPS[kind]
     width = max(1, round((20 if index == 33 else 40) * zoom))
     image = prop_sprite(index, width, palette)
     if image is None:
         return False
-    surface.blit(image, (round(x - width / 2), round(foot_y - image.get_height() * 0.9)))
+    rect = image.get_rect(midbottom=(x,foot_y+round(5*zoom)))
+    surface.blit(image,rect)
+    # Brass braces distinguish both destructibles from ordinary cover.
+    if kind.startswith("destructible"):
+        inset = rect.inflate(-rect.w//4,-rect.h//3)
+        pen = max(1,round(zoom))
+        if kind.endswith("crate"):
+            pygame.draw.line(surface,(239,172,87),inset.topleft,inset.bottomright,pen)
+            pygame.draw.line(surface,(239,172,87),inset.topright,inset.bottomleft,pen)
+        else:
+            for y in (inset.top,inset.bottom):
+                pygame.draw.line(surface,(242,117,65),(inset.left,y),(inset.right,y),pen)
     return True
 
 @lru_cache(maxsize=64)
@@ -195,3 +215,37 @@ def draw_hood(surface, x, y, zoom, flash):
     image = hood_sprite(max(2, round(48 * zoom * 0.75)), flash)
     surface.blit(image, (round(x - image.get_width() / 2),
                          round(y - image.get_height() * 0.88)))
+
+
+def border_style(grid,x,y,biome,rng):
+    # Only exterior cells receive ornaments. Inside corners touch two floor sides.
+    _,high,corners,edges,trees,_,_ = REGIONS[biome]
+    east,west,south,north = [grid.is_walkable(x+a,y+b) for a,b in
+                             ((1,0),(-1,0),(0,1),(0,-1))]
+    horizontal,vertical = east or west,south or north
+    tree = None
+    if horizontal and vertical:
+        piece = corners[int(east != south)]
+    elif horizontal or vertical:
+        piece = STRAIGHTS[int(horizontal)][int(rng.random()<high)]
+        if rng.random()<.14:
+            piece = rng.choice(edges)
+    else:
+        piece = rng.choice(corners)
+    if (east or south) and rng.random()<.18:
+        tree = rng.choice(trees)
+        piece = PROPS["destructible_crate"]
+    return rng.randint(-2,2),rng.random()<.22,biome,piece,tree
+
+
+def draw_traps(surface,game,view,biome):
+    from last_echo.iso_projection import render_world_to_screen
+    phase = game.trap_time()%1
+    for x,y in game.traps:
+        u,v = render_world_to_screen(x,y,view)
+        hw,hh = round(view.zoomed_half_width),round(view.zoomed_half_height)
+        color = (255,65,58) if phase>.86 else (255,204,91) if phase>.56 else REGIONS[biome][5]
+        for scale in (1,.48):
+            w,h = hw*scale,hh*scale
+            pygame.draw.polygon(surface,color,[(u,v+hh-h),(u+w,v+hh),(u,v+hh+h),(u-w,v+hh)],
+                                0 if phase>.86 else max(1,round(view.zoom)))

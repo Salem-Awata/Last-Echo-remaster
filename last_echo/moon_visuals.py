@@ -4,7 +4,7 @@ from pathlib import Path
 import math
 import pygame
 from last_echo.asset_visuals import load_image
-from last_echo.assets_config import MAGE, TOWER, CASTLE
+from last_echo.assets_config import MAGE, TOWER, CASTLE, TOWER_IDLE
 from last_echo.sprite_colors import palette_sprite
 
 @lru_cache(maxsize=256)
@@ -50,7 +50,7 @@ def tower_frame(size, frame, palette="cold"):
 
 
 def draw_tower(surface, x, foot_y, zoom, palette="cold"):
-    frame = int(pygame.time.get_ticks() / 160) % 23
+    frame = TOWER_IDLE[(pygame.time.get_ticks() // 160) % len(TOWER_IDLE)]
     image = tower_frame(max(2, round(38 * zoom)), frame, palette)
     if image is None:
         return False

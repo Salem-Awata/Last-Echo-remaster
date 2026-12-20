@@ -46,7 +46,7 @@ from last_echo.npc_states import (npc_goal, update_attack_state, clear_view, ATT
                         attack_contains, attack_outline)
 from last_echo.character_sprites import draw_hunter, draw_hunter_ghost, hunter_state, hunter_frame, CLIPS
 from last_echo.audio import Audio
-from last_echo.assets_config import ACTORS, VARIANTS
+from last_echo.assets_config import ACTORS, VARIANTS, REGIONS, PAVING
 from last_echo.camera import Camera
 from last_echo.collision import can_stand, cell_half_size, slide_move
 from last_echo.gate_visuals import draw_gate
@@ -57,7 +57,7 @@ from last_echo.enemy_visuals import enemy_kind, draw_enemy_sprite, draw_enemy_po
 from last_echo.visual_background import SpaceBackground
 from last_echo.sprite_colors import BIOMES, biome_for_wave
 from last_echo.asset_visuals import (
-    draw_terrain, draw_wall_tile, draw_moon_prop, floor_mark,
+    draw_terrain, draw_wall_tile, draw_moon_prop, floor_mark, border_style, draw_traps, prop_sprite,
 )
 from last_echo.moon_visuals import draw_tower, castle_landmark
 from last_echo.iso_projection import (
@@ -309,6 +309,8 @@ class Game:
                 enemy.skin = variants.get(enemy.kind,enemy.kind) if (index+number)%3 else enemy.kind
                 enemy.radius = ACTORS[enemy.skin][2]
                 self.enemies.append(enemy)
+        occupied = {(e.x,e.y) for e in self.enemies}
+        self.traps = [c for c in self.traps if c not in occupied]
 
     def find_spawn_point(self):
         """Random room cell far from the player."""
@@ -871,14 +873,14 @@ def light(radius, color):
 
 def atmosphere(game, cam, biome):
     t = game.player.clock
-    tint = {"cold":(19,47,63),"ash":(75,32,14),"dusk":(54,24,76)}[biome]
+    tint = REGIONS[biome][6]
     for i in range(5):
         x = int(i*357+t*9-cam.x*.1)%1700-220
         y = int(300*math.sin(i+t*.13)+400)
         screen.blit(light(220,tuple(c//4 for c in tint)),(x-220,y-220),special_flags=pygame.BLEND_ADD)
-    for i in range(60):
+    for i in range({"ash":85,"cold":42,"dusk":62}[biome]):
         x = (97*i+12*math.sin(i+t)-cam.x*.25)%SCREEN_WIDTH
-        y = (73*i-t*14-cam.y*.25)%SCREEN_HEIGHT
+        y = (73*i-t*(-12 if biome=="cold" else 19)-cam.y*.25)%SCREEN_HEIGHT
         pygame.draw.circle(screen,tuple(90+c for c in tint),(x,y),1+i%2)
     screen.blit(vignette(),(0,0),special_flags=pygame.BLEND_MULT)
 
@@ -1068,16 +1070,9 @@ class RenderMap:
                 if cell != EMPTY:
                     self.content_cells.append((x, y))
                 if cell in WALKABLE:
-                    # Most tiles stay clean. Rare variants add a little wear.
-                    wear = visual_rng.random()
-                    if wear < 0.70:
-                        tile = visual_rng.choice((1, 2))
-                    elif wear < 0.95:
-                        tile = visual_rng.choice((3, 4))
-                    else:
-                        tile = visual_rng.choice((0, 5, 6))
+                    tile = visual_rng.choices(range(7),REGIONS[self.biome][0])[0]
                     edge = any(grid.get(x+a,y+b) not in WALKABLE for a,b in ((1,0),(-1,0),(0,1),(0,-1)))
-                    self.floor_styles[(wx, wy)] = (tile, visual_rng.randint(-5,5) - 16*edge)
+                    self.floor_styles[(wx, wy)] = (tile, visual_rng.randint(-3,3) - 8*edge)
                     room = room_map.get((x, y))
                     self.room_palettes[(wx, wy)] = self.biome
                     flag = grid.flag_at(x, y)
@@ -1105,13 +1100,14 @@ class RenderMap:
                                 if (dx, dy) != (0, 0))
                 nearby_mark = any((x + dx, y + dy) in marked_cells
                                   for dx in (-1, 0, 1) for dy in (-1, 0, 1))
-                if near_edge and not nearby_mark and visual_rng.random() < 0.06:
+                if near_edge and not nearby_mark and visual_rng.random() < 0.22:
                     marked_cells.add((x, y))
                     self.floor_marks[((x - y) * HALF_WIDTH, (x + y) * HALF_HEIGHT)] = visual_rng.randrange(3)
         self.walls.sort(key=lambda w: w[2])
         for wx, wy, _ in self.walls:
-            self.wall_styles[(wx, wy)] = (visual_rng.randint(-2, 2), visual_rng.random() < 0.30,
-                                          self.wall_palettes.get((wx, wy), "cold"))
+            x = round((wx/HALF_WIDTH+wy/HALF_HEIGHT)/2)
+            y = round((wy/HALF_HEIGHT-wx/HALF_WIDTH)/2)
+            self.wall_styles[(wx,wy)] = border_style(grid,x,y,self.biome,visual_rng)
         self.landmark_anchor = min(self.floors, key=lambda floor: floor[1])[:2] if self.floors else None
         # Index static objects in projected-world chunks for fast camera culling.
         self.static_chunks = {}
@@ -1177,6 +1173,9 @@ class RenderMap:
                         tile, shade = self.floor_styles[(wx, wy)]
                         palette = self.room_palettes.get((wx, wy), "cold")
                         draw_floor(x, y, color, False, 14, cam, None if debug else tile, chunk, shade, palette)
+                        if cell == CORRIDOR and not debug and not door and (wx//HALF_WIDTH)%3 == 0:
+                            slab = prop_sprite(PAVING[(wy//HALF_HEIGHT)%2],max(1,round(22*cam.zoom)),palette)
+                            chunk.blit(slab,slab.get_rect(center=(x,y+cam.zoomed_half_height)))
                         mark = self.floor_marks.get((wx, wy))
                         if mark is not None and not debug and not door:
                             width = max(1, round(48 * cam.zoom))
@@ -1627,11 +1626,7 @@ async def main():
         background.draw(screen, view, pygame.time.get_ticks() / 1000)
         render_map.draw_cached_floor(view, debug)
 
-        phase = game.trap_time()%1
-        for x,y in game.traps:
-            u,v = render_world_to_screen(x,y,view)
-            color = (255,65,58) if phase>.86 else GOLD if phase>.56 else (92,75,92)
-            pygame.draw.polygon(screen,color,diamond_points(u,v,view),0 if phase>.86 else 2)
+        draw_traps(screen,game,view,render_map.biome)
         if overview:
             for i,room in enumerate(game.rooms):
                 u,v = render_world_to_screen(*room.center,view)

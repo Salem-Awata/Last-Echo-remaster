@@ -944,7 +944,7 @@ def draw_enemy(enemy, cam, pose=None):
         w = max(2, round(24 * s))
         h = max(2, round(3 * s))
         ratio = max(0.0, enemy.health / enemy.max_health)
-        bar = pygame.Rect(x - w // 2, y - round(46 * s), w, h)
+        bar = pygame.Rect(x - w // 2, y - round((ACTORS[getattr(enemy,"skin",enemy.kind)][1]+7) * s), w, h)
         pygame.draw.rect(screen, (40, 20, 25), bar)
         pygame.draw.rect(screen, (255, 90, 90),
                          (bar.x, bar.y, round(w * ratio), h))

@@ -3,7 +3,7 @@ from functools import lru_cache
 from dataclasses import dataclass, replace
 from last_echo.assets_config import ACTORS, DEATH_TIME
 import pygame
-from last_echo.character_sprites import enemy_image
+from last_echo.character_sprites import enemy_render
 
 ENEMY_COLORS = {
     "stalker": (193, 65, 87),
@@ -154,8 +154,8 @@ class EnemyAnimations:
 def draw_enemy_pose(surface, pose, x, foot_y, zoom):
     skin = pose.skin or pose.kind
     size = max(8,round(ACTORS[skin][1]*zoom))
-    image = enemy_image(pose,size)
-    surface.blit(image,image.get_rect(midbottom=(round(x),round(foot_y))))
+    image,offset = enemy_render(pose,size)
+    surface.blit(image,image.get_rect(midbottom=(round(x),round(foot_y)+offset)))
 
 
 def draw_enemy_sprite(surface, enemy, x, foot_y, zoom, pose=None):

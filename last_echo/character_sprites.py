@@ -219,7 +219,7 @@ def enemy_cell(skin, clip, index, direction, height, effect):
         source = raw_frames(*SHEETS[skin][clip])[index]
     rect = source.get_bounding_rect()
     if not rect:
-        return pygame.Surface((1,1),pygame.SRCALPHA)
+        return pygame.Surface((1,1),pygame.SRCALPHA), 0
     radius = max(cx-rect.left,rect.right-cx)
     top = min(rect.top,cy-1)
     # Pad equally around the pivot. Preserve pixels below the anchor via draw offset.
@@ -234,7 +234,7 @@ def enemy_cell(skin, clip, index, direction, height, effect):
         frame.fill((125,35,30),special_flags=pygame.BLEND_RGB_ADD)
     if isinstance(effect,int):
         frame.set_alpha(255-effect*48)
-    return frame
+    return frame, round((max(cy,rect.bottom)-cy)*scale)
 
 
 def select_clip(pose):
@@ -271,6 +271,12 @@ def select_clip(pose):
     return clip,min(count-1,int(t*count)),effect
 
 
-def enemy_image(pose,height):
+def enemy_render(pose,height):
     clip,index,effect = select_clip(pose)
-    return enemy_cell(pose.skin or pose.kind,clip,index,pose.direction,height,effect)
+    skin = pose.skin or pose.kind
+    direction = pose.direction % 2 if ACTORS[skin][3]=="mirror" else pose.direction
+    return enemy_cell(skin,clip,index,direction,height,effect)
+
+
+def enemy_image(pose,height):
+    return enemy_render(pose,height)[0]

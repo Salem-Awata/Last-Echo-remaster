@@ -231,6 +231,13 @@ def border_style(grid,x,y,biome,rng):
 
 def draw_traps(surface,game,view,biome):
     from last_echo.iso_projection import render_world_to_screen
+    for tower in game.towers.values():
+        if tower.target:
+            u,v = render_world_to_screen(*tower.target,view)
+            w = 49*view.zoom
+            rect = pygame.Rect(0,0,w,w/2)
+            rect.center = u,v+view.zoomed_half_height
+            pygame.draw.ellipse(surface,(255,100,55),rect,2+int(4*(1-tower.timer)))
     phase = game.trap_time()%1
     for x,y in game.traps:
         u,v = render_world_to_screen(x,y,view)

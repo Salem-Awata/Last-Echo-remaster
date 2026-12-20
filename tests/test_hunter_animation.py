@@ -26,8 +26,6 @@ class HunterAnimationTests(unittest.TestCase):
                 self.assertIsNotNone(action_image("hunter", state, 0.5, left, 100))
 
 
-if __name__ == "__main__":
-    unittest.main()
 
     def test_locked_aim(self):
         from last_echo_game import Game

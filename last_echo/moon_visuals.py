@@ -49,8 +49,9 @@ def tower_frame(size, frame, palette="cold"):
     return pygame.transform.scale(palette_sprite(cell, palette), (size, round(size * 1.5)))
 
 
-def draw_tower(surface, x, foot_y, zoom, palette="cold"):
-    frame = TOWER_IDLE[(pygame.time.get_ticks() // 160) % len(TOWER_IDLE)]
+def draw_tower(surface, x, foot_y, zoom, palette="cold",frame=None):
+    if frame is None:
+        frame = TOWER_IDLE[(pygame.time.get_ticks() // 160) % len(TOWER_IDLE)]
     image = tower_frame(max(2, round(38 * zoom)), frame, palette)
     if image is None:
         return False

@@ -47,7 +47,7 @@ from last_echo.npc_states import (npc_goal, update_attack_state, clear_view, ATT
 from last_echo.character_sprites import draw_hunter, draw_hunter_ghost, hunter_state, hunter_frame, CLIPS
 from last_echo.audio import Audio
 from last_echo.asset_visuals import scenery, islands, wood
-from last_echo.assets_config import STAIRS, ACTORS, VARIANTS, REGIONS, PAVING
+from last_echo.assets_config import TOWER_RUIN, TOWER_ATTACK, STAIRS, ACTORS, VARIANTS, REGIONS, PAVING
 from last_echo.camera import Camera
 from last_echo.collision import can_stand, cell_half_size, slide_move
 from last_echo.gate_visuals import draw_gate
@@ -155,6 +155,40 @@ class Enemy:
         self.elite = False
         self.pattern = 1
         self.aura = 0
+
+
+class Tower:
+    """Stationary, destructible mortar. Lock the target before the warning."""
+    def __init__(self,x,y):
+        self.x, self.y = x,y
+        self.hp = 2
+        self.timer = 1.5 + (x+y)%3*.4
+        self.target = None
+
+    def frame(self):
+        if not self.hp:
+            return TOWER_RUIN
+        if self.target:
+            return TOWER_ATTACK[min(7,int(8*(1-self.timer)))]
+        return None
+
+    def update(self,g,dt):
+        p = g.player
+        if not self.hp or not g.enemies:
+            self.target = None
+            return
+        self.timer = max(0,self.timer-dt)
+        if self.timer:
+            return
+        if self.target:
+            if math.dist((p.x,p.y),self.target)<.72 and not p.dash_time:
+                g.take_hit("turret",6)
+            g.effects.append(Effect(*self.target,(255,150,60),.72))
+            self.target = None
+            self.timer = 3.5
+        elif math.dist((self.x,self.y),(p.x,p.y)) < 4:
+            self.target = (p.x,p.y)
+            self.timer = 1.
 
 
 class Effect:
@@ -268,6 +302,8 @@ class Game:
         self.explored = set()
         self.traps = []
         self.broken = set()
+        self.towers = {c: Tower(*c) for c in self.grid.blocked
+                       if self.grid.flag_at(*c).kind=="pillar"}
         self.trap_cycle = -1
         for room in self.rooms:
             cells = sorted(c for c in room.cells() if self.grid.is_traversable(*c)
@@ -351,7 +387,7 @@ class Game:
         self.numbers = [(x,y,n,t-dt) for x,y,n,t in self.numbers if t>dt]
         self.update_player(dt, move, attack, aim, dash)
         self.update_enemies(dt)
-        self.update_floor()
+        self.update_floor(dt)
         self.update_effects(dt)
         self.rewards.collect(self.player)
         self.check_wave(dt)
@@ -453,6 +489,16 @@ class Game:
         dx, dy = player.attack_direction
         for x,y in tuple(self.grid.blocked):
             flag = self.grid.flag_at(x,y)
+            tower = self.towers.get((x,y))
+            if tower and tower.hp and tower not in player.slash_hits and slash_contains(
+                    player.x,player.y,dx,dy,x,y,.3,player.reach,player.arc):
+                player.slash_hits.add(tower)
+                tower.hp -= 1
+                tower.target = None
+                tower.timer = 1.5
+                if not tower.hp:
+                    self.grid.set_flag(x,y,None)
+                continue
             if (flag.kind.startswith("destructible") and
                     slash_contains(player.x,player.y,dx,dy,x,y,.3,player.reach,player.arc)):
                 self.grid.set_flag(x,y,None)
@@ -492,7 +538,27 @@ class Game:
     def trap_time(self):
         return (self.player.clock-self.started)/(3.0-.45*((self.wave-1)//5))
 
-    def update_floor(self):
+    def take_hit(self,source,damage):
+        p = self.player
+        if p.dash_time or self.state!="playing":
+            return
+        self.last_hit = source
+        p.health = max(0,p.health-max(1,damage-p.armor))
+        self.clean = False
+        self.streak = 0
+        p.visual_hurt = .15
+        p.attack_time = p.combo_timer = 0
+        self.effects.append(Effect(p.x,p.y,(255,80,80),.35,.3))
+        if not p.health:
+            if p.revive:
+                p.revive -= 1
+                p.health = p.max_health//2
+            else:
+                self.state = "gameover"
+
+    def update_floor(self,dt=1/60):
+        for tower in self.towers.values():
+            tower.update(self,dt)
         p = self.player
         for i,room in enumerate(self.rooms):
             if room.contains(round(p.x),round(p.y)):
@@ -503,6 +569,7 @@ class Game:
             self.trap_cycle = int(time)
             self.clean = False
             self.streak = 0
+            self.last_hit = "trap"
             p.health = max(0,p.health-8)
             p.visual_hurt = .15
             p.attack_time = 0
@@ -547,18 +614,7 @@ class Game:
                 if (hit and player.dash_time <= 0
                         and attack_contains(enemy.kind, player.x - enemy.x,
                                             player.y - enemy.y, (vx, vy), enemy.pattern)):
-                    player.health = max(0, player.health - max(1,enemy.damage-player.armor))
-                    self.clean = False
-                    self.streak = 0
-                    player.visual_hurt = 0.15
-                    player.attack_time = player.combo_timer = 0
-                    self.effects.append(Effect(player.x, player.y, (255, 80, 80), 0.35, 0.3))
-                    if player.health <= 0:
-                        if player.revive:
-                            player.revive -= 1
-                            player.health = player.max_health//2
-                        else:
-                            self.state = "gameover"
+                    self.take_hit(enemy.kind,enemy.damage)
                 continue
 
             goal = npc_goal(self.grid, enemy, player, dt)
@@ -985,7 +1041,10 @@ def build_render_queue(render_map, game, cam, debug=False):
             continue
         sx, sy = projected_world(wx, wy, cam)
         if on_screen(sx, sy, margin=max(120, math.ceil(70 * cam.zoom))):
-            add(depth, PROP_LAYER, "prop", (wx, wy, kind, render_map.room_palettes.get((wx, wy), "cold")),
+            tower = game.towers.get((round((wx/HALF_WIDTH+wy/HALF_HEIGHT)/2),
+                                     round((wy/HALF_HEIGHT-wx/HALF_WIDTH)/2)))
+            add(depth, PROP_LAYER, "prop", (wx, wy, kind, render_map.room_palettes.get((wx, wy), "cold"),
+                                           tower.frame() if tower else None),
                 (sx, sy + cam.zoomed_half_height))
 
     exits = []
@@ -1033,7 +1092,7 @@ def draw_render_item(item, cam, animations=None):
         palette = item.data[3] if len(item.data) > 3 else "cold"
         sx, sy = projected_world(wx, wy, cam)
         if on_screen(sx, sy, margin=max(120, math.ceil(70 * cam.zoom))):
-            if kind == "pillar" and draw_tower(screen, round(sx), round(sy + cam.zoomed_half_height), cam.zoom, palette):
+            if kind == "pillar" and draw_tower(screen, round(sx), round(sy + cam.zoomed_half_height), cam.zoom, palette, item.data[4]):
                 return
             if kind != "pillar" and draw_moon_prop(screen, kind, sx, sy + cam.zoomed_half_height, cam.zoom, palette):
                 return
@@ -1168,7 +1227,7 @@ class RenderMap:
             prop_sprite(index, max(1, round((20 if index == 33 else 40) * zoom)), self.biome)
         for index in PAVING:
             prop_sprite(index, max(1, round(22 * zoom)), self.biome)
-        for frame in TOWER_IDLE:
+        for frame in (*TOWER_IDLE,*TOWER_ATTACK,TOWER_RUIN):
             tower_frame(max(2, round(38 * zoom)), frame, self.biome)
         self.prepared_zoom = zoom
 

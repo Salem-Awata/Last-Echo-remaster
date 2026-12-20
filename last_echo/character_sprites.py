@@ -187,58 +187,55 @@ def action_image(kind, pose, progress, facing_left, height):
     return action_frame(kind, pose, step, facing_left, height)
 
 
-def hunter_pose(player, now):
+CLIPS = {"Idle": ("idle", 12), "Run": ("walk", 8), "Dash": ("dash", 4),
+         "Attack1": ("attack", 3), "Attack3": ("alternate", 5),
+         "DashAttack": ("dash_attack", 3), "Hit": ("hurt", 1), "Death": ("die", 10)}
+
+
+def hunter_state(player):
     if player.health <= 0:
+        return "Death"
+    if getattr(player, "visual_hurt", 0) > 0:
+        return "Hit"
+    if getattr(player, "attack_time", 0) > 0:
+        return player.swing
+    if player.dash_time > 0:
+        return "Dash"
+    return "Run" if any(player.visual_motion) else "Idle"
+
+
+def hunter_pose(player, now):
+    state = hunter_state(player)
+    clip, count = CLIPS[state]
+    if state == "Death":
         if not hasattr(player, "sprite_death_start"):
             player.sprite_death_start = now
-        return "die", min(1.0, (now - player.sprite_death_start) / 0.8)
-    if getattr(player, "visual_hurt", 0) > 0:
-        return "hurt", 1 - player.visual_hurt / 0.15
-    if player.dash_time > 0:
-        attack_time = getattr(player, "attack_time", 0.0)
-        attack_pose = getattr(player, "attack_pose", "")
-        if attack_time > 0 and attack_pose in ("dash_attack", "special_dash"):
-            duration = max(0.001, getattr(player, "attack_duration", 0.3))
-            return attack_pose, 1 - attack_time / duration
-        duration = max(0.001, getattr(player, "dash_duration", 0.15))
-        elapsed = duration - player.dash_time
-        if elapsed < duration * 0.18:
-            return "jump", elapsed / max(duration * 0.18, 0.001)
-        if elapsed < duration * 0.36:
-            return "mid_air", (elapsed - duration * 0.18) / max(duration * 0.18, 0.001)
-        if elapsed > duration * 0.82:
-            return "fall", (elapsed - duration * 0.82) / max(duration * 0.18, 0.001)
-        return "dash", (elapsed - duration * 0.36) / max(duration * 0.46, 0.001)
-    attack_time = getattr(player, "attack_time", 0.0)
-    if attack_time > 0:
-        duration = max(0.001, getattr(player, "attack_duration", 0.3))
-        return getattr(player, "attack_pose", "attack"), 1 - attack_time / duration
-    dx, dy = getattr(player, "visual_motion", (0, 0))
-    return ("walk" if abs(dx) + abs(dy) > 0.00001 else "idle"), now
+        progress = min(1, (now - player.sprite_death_start) / 0.8)
+    elif state == "Hit":
+        progress = 1 - player.visual_hurt / 0.15
+    elif state == "Dash":
+        progress = 1 - player.dash_time / player.dash_duration
+    elif state in ("Run", "Idle"):
+        progress = (getattr(player, "clock", now) * (11 if state == "Run" else 7) / count) % 1
+    else:
+        progress = player.attack_elapsed / player.attack_duration
+    return clip, progress
+
+
+def hunter_frame(player):
+    clip, progress = hunter_pose(player, pygame.time.get_ticks() / 1000)
+    count = CLIPS[hunter_state(player)][1]
+    return clip, min(count - 1, int(progress * count))
 
 
 def draw_hunter(surface, player, x, foot_y, zoom):
-    now = pygame.time.get_ticks() / 1000
-    state, progress = hunter_pose(player, now)
-    dx, dy = getattr(player, "visual_motion", (0, 0))
-    if state in ("dash", "jump", "mid_air", "fall"):
-        dx, dy = player.dash_direction
-    elif getattr(player, "attack_time", 0.0) > 0:
-        dx, dy = player.attack_direction
-    if abs(dx) + abs(dy) < 0.00001:
-        dx, dy = player.aim_x, player.aim_y
-    left = dx - dy < 0
-    height = round(45 * zoom)
-    if state in ("dash", "dash_attack", "special_dash", "jump_up_attack",
-                 "jump_down_attack", "idle_up_attack", "attack", "alternate",
-                 "hurt", "die"):
-        image = action_image("hunter", state, max(0, progress), left, height)
-    else:
-        image = sprite_image("hunter", state, progress, left, height)
-    if image is None:
-        return False
-    surface.blit(image, (round(x - image.get_width() / 2), round(foot_y - image.get_height())))
-    return True
+    clip, step = hunter_frame(player)
+    image = action_frame("hunter", clip, step, player.left, max(1, round(32 * zoom)))
+    pygame.draw.ellipse(surface, (28, 33, 45), (x-round(8*zoom), foot_y-round(3*zoom),
+                                               round(16*zoom), round(6*zoom)))
+    if image:
+        surface.blit(image, image.get_rect(midbottom=(x, foot_y)))
+    return image is not None
 
 
 @lru_cache(maxsize=128)
@@ -254,7 +251,7 @@ def hunter_ghost(left, height, opacity):
 def draw_hunter_ghost(surface, x, foot_y, zoom, direction, life):
     left = direction[0] - direction[1] < 0
     opacity = max(0, min(160, round(life / 0.15 * 160 / 20) * 20))
-    image = hunter_ghost(left, max(1, round(45 * zoom)), opacity)
+    image = hunter_ghost(left, max(1, round(32 * zoom)), opacity)
     if image:
         surface.blit(image, (round(x - image.get_width() / 2), round(foot_y - image.get_height())))
 

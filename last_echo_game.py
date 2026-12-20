@@ -42,7 +42,7 @@ from last_echo.constants import (
 )
 from last_echo.npc_states import (npc_goal, update_attack_state, clear_view, ATTACK_PROFILES,
                         attack_contains, attack_outline)
-from last_echo.character_sprites import draw_hunter, draw_hunter_ghost
+from last_echo.character_sprites import draw_hunter, draw_hunter_ghost, hunter_state, hunter_frame, CLIPS
 from last_echo.camera import Camera
 from last_echo.collision import can_stand, cell_half_size, slide_move
 from last_echo.gate_visuals import draw_gate
@@ -126,7 +126,10 @@ class Player:
         self.slash_hits = set()
         self.combo_step = 0
         self.combo_timer = 0.0
-        self.dash_count = 0
+        self.swing = "Attack1"
+        self.clock = 0.0
+        self.visual_motion = (0, 0)
+        self.left = False
 
 
 class Enemy:
@@ -316,7 +319,7 @@ class Game:
                 player.dash_direction = ((sx + 2 * sy) / 2, (2 * sy - sx) / 2)
                 player.dash_time = DASH_DURATION
                 player.dash_cooldown = DASH_COOLDOWN * self.rewards.dash_multiplier
-                player.dash_count += 1
+                player.attack_time = 0
 
         speed = player.speed * (1.5 if getattr(player, "visual_running", False) else 1.0)
         if player.dash_time > 0:
@@ -332,6 +335,7 @@ class Game:
                 self.grid, player.x, player.y, mc * speed * dt, mr * speed * dt,
                 player.radius)
 
+        player.clock += dt
         player.visual_motion = (player.x - old_x, player.y - old_y)
 
         # Aim toward the mouse position in grid space.
@@ -343,21 +347,10 @@ class Game:
         pressed = bool(shoot)
         new_press = pressed and not player.attack_button_down
         player.attack_button_down = pressed
-        if new_press and player.attack_cooldown <= 0:
-            screen_aim_y = (player.aim_x + player.aim_y) * 0.5
-            attacking_during_dash = player.dash_time > 0
-            if attacking_during_dash:
-                player.attack_pose = ("special_dash" if player.dash_count % 3 == 0
-                                      else "dash_attack")
-            elif player.combo_step and player.combo_timer > 0:
-                player.attack_pose = "alternate"
-            elif screen_aim_y < -0.3:
-                player.attack_pose = "idle_up_attack" if not any(move) else "jump_up_attack"
-            elif screen_aim_y > 0.3:
-                player.attack_pose = "jump_down_attack"
-            else:
-                player.attack_pose = "attack"
-
+        if new_press and player.attack_cooldown <= 0 and not player.visual_hurt:
+            player.swing = ("DashAttack" if player.dash_time > 0 else
+                            "Attack3" if player.combo_timer > 0 else "Attack1")
+            player.attack_pose = CLIPS[player.swing][0]
             player.attack_time = SLASH_DURATION
             player.attack_cooldown = PLAYER_ATTACK_COOLDOWN
             player.attack_elapsed = 0.0
@@ -366,6 +359,9 @@ class Game:
             player.combo_step = 1 if player.attack_pose == "attack" else 0
             player.combo_timer = COMBO_WINDOW if player.combo_step else 0.0
 
+        facing = player.attack_direction if player.attack_time else player.visual_motion
+        if abs(facing[0] - facing[1]) > 1e-6:
+            player.left = facing[0] < facing[1]
         if player.attack_time > 0:
             player.attack_elapsed = SLASH_DURATION - player.attack_time
             if SLASH_DAMAGE_START <= player.attack_elapsed / SLASH_DURATION <= SLASH_DAMAGE_END:
@@ -419,6 +415,7 @@ class Game:
                                             player.y - enemy.y, (vx, vy))):
                     player.health = max(0, player.health - enemy.damage)
                     player.visual_hurt = 0.15
+                    player.attack_time = player.combo_timer = 0
                     self.effects.append(Effect(player.x, player.y, (255, 80, 80), 0.35, 0.3))
                     if player.health <= 0:
                         self.state = "gameover"
@@ -1319,7 +1316,7 @@ async def main():
         mc = (screen_dx + 2 * screen_dy) / 2
         mr = (2 * screen_dy - screen_dx) / 2
         mouse_x, mouse_y = pygame.mouse.get_pos()
-        aim = cam.screen_to_map(mouse_x, mouse_y)
+        aim = cam.screen_to_map(mouse_x, mouse_y - cam.zoomed_half_height)
         game.player.visual_running = keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]
 
         if menu is None:
@@ -1390,9 +1387,8 @@ async def main():
         if menu is not None:
             draw_menu(menu, game)
         if camera_debug:
-            text = (f"CAM {cam.x:.2f}, {cam.y:.2f}  "
-                    f"VIEW {view.x:.0f}, {view.y:.0f}  "
-                    f"DT {dt * 1000:.1f} ms  RAW {raw_dt * 1000:.1f} ms")
+            text = (f"{hunter_state(player)}   FRAME {hunter_frame(player)[1]+1}   "
+                    f"{'LEFT' if player.left else 'RIGHT'}   COMBO {player.combo_step}")
             label = small_font.render(text, True, (213, 242, 248), (13, 30, 46))
             screen.blit(label, (22, SCREEN_HEIGHT - 82))
         pygame.display.flip()

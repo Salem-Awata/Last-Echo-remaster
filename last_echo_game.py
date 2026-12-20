@@ -44,9 +44,11 @@ from mapgen import (
 from templates import TEMPLATES
 
 PLAYER_RADIUS = 0.18
-PLAYER_SPRITE_PATH = os.path.join(
-    os.path.dirname(__file__), "assets", "player", "blind_huntress_sheet.png")
-PLAYER_SPRITE_CELL_SIZE = 64
+PLAYER_SPRITE_PATH = "assets/player/blind_huntress_sheet.png"
+PLAYER_SPRITE_CELL_SIZE = 96
+PLAYER_SPRITE_ZOOM_BUCKETS = (
+    0.15, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 2.6, 3.0, 4.0, 5.0,
+)
 PLAYER_SPRITE_SOURCE_HEIGHT = 39
 PLAYER_SPRITE_HEIGHT_TILES = 1.5
 PLAYER_SPRITE_ANIMATIONS = {
@@ -511,7 +513,7 @@ def get_player_sprite(player, zoom):
     if not frames:
         return None
     frame_index = player_sprite_frame_index(player, state)
-    zoom_key = round(zoom, 2)
+    zoom_key = min(PLAYER_SPRITE_ZOOM_BUCKETS, key=lambda value: abs(value - zoom))
     key = (state, frame_index, zoom_key)
     if key not in player_sprite_cache:
         scale = (

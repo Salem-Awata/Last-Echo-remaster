@@ -668,8 +668,9 @@ failures.
 
 1. Replaced the unverified 15x39 crop with a compact sheet derived from the
    user-supplied `SHADOW Series - The Blind Huntress.png` artwork.
-2. The sheet contains 12 idle, 8 walk, and 10 death frames in fixed 64x64
-   cells; the loader extracts each frame once at display initialization.
+2. The sheet contains 12 idle, 8 walk, and 10 death frames in fixed 96x96
+   cells with a preserved foot anchor; the loader extracts each frame once
+   at display initialization.
 3. The renderer selects idle/walk/death from player state and uses visual-only
    timers; collision, combat, waves, and map generation are unchanged.
 4. Scaling uses the visible source height and a bottom-center foot anchor,

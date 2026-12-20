@@ -539,21 +539,88 @@ class NoSideEffectsTest(unittest.TestCase):
 
 
 class PlayerSpriteTests(unittest.TestCase):
-    def test_draw_player_uses_cached_hunter_sprite(self):
+    def test_draw_player_blits_hunter_at_foot_position(self):
         from unittest.mock import MagicMock
         old_screen = lg.screen
-        old_cache = lg.player_sprite_cache
+        old_get_sprite = lg.get_player_sprite
         old_pygame = lg.pygame
         try:
             lg.screen = MagicMock()
             lg.pygame = MagicMock()
             sprite = MagicMock()
-            lg.player_sprite_cache = {2.6: (sprite, 39, 101)}
-            lg.draw_player(lg.Player(1, 1), Camera(zoom=2.6))
-            lg.screen.blit.assert_called_once()
-            self.assertIs(lg.screen.blit.call_args[0][0], sprite)
+            lg.get_player_sprite = lambda player, zoom: (sprite, 64, 96)
+            player = lg.Player(1, 1)
+            cam = Camera(zoom=2.6)
+            lg.draw_player(player, cam)
+            sx, sy = cam.world_to_screen(player.x, player.y)
+            expected = (
+                round(sx) - 32,
+                round(sy + cam.zoomed_half_height) - 96,
+            )
+            lg.screen.blit.assert_called_once_with(sprite, expected)
         finally:
             lg.screen = old_screen
+            lg.get_player_sprite = old_get_sprite
+            lg.pygame = old_pygame
+
+    def test_sprite_state_and_death_frame(self):
+        player = lg.Player(1, 1)
+        player.moving = True
+        self.assertEqual(lg.player_sprite_state(player), "walk")
+        player.health = 0
+        player.death_time = 100
+        self.assertEqual(lg.player_sprite_state(player), "death")
+        self.assertEqual(
+            lg.player_sprite_frame_index(player, "death"), 9)
+
+    def test_sprite_scale_preserves_visible_hunter_height(self):
+        from unittest.mock import MagicMock
+        old_frames = lg.player_sprite_frames
+        old_cache = lg.player_sprite_cache
+        old_pygame = lg.pygame
+        try:
+            frame = MagicMock()
+            lg.player_sprite_frames = {"idle": [frame]}
+            lg.player_sprite_cache = {}
+            lg.pygame = MagicMock()
+            player = lg.Player(1, 1)
+            zoom = 2.6
+            lg.get_player_sprite(player, zoom)
+            scale = (
+                lg.PLAYER_SPRITE_HEIGHT_TILES * lg.TILE_HEIGHT * zoom
+                / lg.PLAYER_SPRITE_SOURCE_HEIGHT
+            )
+            expected_size = (
+                round(lg.PLAYER_SPRITE_CELL_SIZE * scale),
+                round(lg.PLAYER_SPRITE_CELL_SIZE * scale),
+            )
+            lg.pygame.transform.scale.assert_called_once_with(
+                frame, expected_size)
+        finally:
+            lg.player_sprite_frames = old_frames
+            lg.player_sprite_cache = old_cache
+            lg.pygame = old_pygame
+
+    def test_load_player_sprite_extracts_all_animation_frames(self):
+        from unittest.mock import MagicMock
+        old_sheet = lg.player_sprite_sheet
+        old_frames = lg.player_sprite_frames
+        old_cache = lg.player_sprite_cache
+        old_pygame = lg.pygame
+        try:
+            sheet = MagicMock()
+            lg.pygame = MagicMock()
+            lg.pygame.image.load.return_value.convert_alpha.return_value = sheet
+            lg.load_player_sprite()
+            self.assertEqual(
+                {state: len(frames)
+                 for state, frames in lg.player_sprite_frames.items()},
+                {"idle": 12, "walk": 8, "death": 10},
+            )
+            lg.pygame.image.load.assert_called_once_with(lg.PLAYER_SPRITE_PATH)
+        finally:
+            lg.player_sprite_sheet = old_sheet
+            lg.player_sprite_frames = old_frames
             lg.player_sprite_cache = old_cache
             lg.pygame = old_pygame
 

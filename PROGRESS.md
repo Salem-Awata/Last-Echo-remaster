@@ -664,14 +664,18 @@ failures.
   produce that fallback. New tests cover native minimums, iterator equality
   and next-wave adoption.
 
-## Hunter player sprite
+## Hunter player sprite fix
 
-- Added the cropped idle frame from the user-supplied `SHADOW Series - The
-  Blind Huntress.png` as `assets/player/blind_huntress_idle.png`.
-- `init_display()` loads the image once and caches scaled versions for camera
-  zoom buckets. `draw_player()` blits the hunter frame at the player's foot
-  position and retains the geometric renderer as a fallback.
-- This is a static player sprite only. The complete SHADOW Series asset pack,
-  animation frames, and enemy FSM were not included.
-- Verification: 38 unit tests and all 395 mapgen checks pass. Desktop and
-  Pygbag execution were not run because those packages are unavailable here.
+1. Replaced the unverified 15x39 crop with a compact sheet derived from the
+   user-supplied `SHADOW Series - The Blind Huntress.png` artwork.
+2. The sheet contains 12 idle, 8 walk, and 10 death frames in fixed 64x64
+   cells; the loader extracts each frame once at display initialization.
+3. The renderer selects idle/walk/death from player state and uses visual-only
+   timers; collision, combat, waves, and map generation are unchanged.
+4. Scaling uses the visible source height and a bottom-center foot anchor,
+   preventing transparent padding from making the hunter tiny or misaligned.
+5. Verification: 41 unit tests and all 395 mapgen checks pass; compile and
+   diff checks pass. Desktop and Pygbag execution were not run because those
+   packages are unavailable here, so browser asset packaging still needs
+   user verification. The separate enemy FSM and remaining asset packs are
+   not included in this fix.

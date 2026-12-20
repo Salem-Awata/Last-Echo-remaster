@@ -27,13 +27,16 @@ Usage:
 
 import asyncio
 import math
+import os
 import random
 import sys
 
 import pygame
 
 from camera import Camera
-from iso_projection import HALF_HEIGHT, HALF_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH
+from iso_projection import (
+    HALF_HEIGHT, HALF_WIDTH, SCREEN_HEIGHT, SCREEN_WIDTH, TILE_HEIGHT,
+)
 from mapgen import (
     CORRIDOR, EMPTY, ROOM, SPECIAL, WALKABLE,
     GeneratorConfig, MapGenerator, astar_path, rooms_for_wave,
@@ -41,11 +44,21 @@ from mapgen import (
 from templates import TEMPLATES
 
 PLAYER_RADIUS = 0.18
-PLAYER_SPRITE_PATH = "assets/player/blind_huntress_idle.png"
-PLAYER_SPRITE_SIZE = (15, 39)
-PLAYER_SPRITE_ZOOM_BUCKETS = (
-    0.15, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 2.6, 3.0, 4.0, 5.0,
-)
+PLAYER_SPRITE_PATH = os.path.join(
+    os.path.dirname(__file__), "assets", "player", "blind_huntress_sheet.png")
+PLAYER_SPRITE_CELL_SIZE = 64
+PLAYER_SPRITE_SOURCE_HEIGHT = 39
+PLAYER_SPRITE_HEIGHT_TILES = 1.5
+PLAYER_SPRITE_ANIMATIONS = {
+    "idle": (0, 12),
+    "walk": (1, 8),
+    "death": (2, 10),
+}
+PLAYER_SPRITE_FRAME_SECONDS = {
+    "idle": 0.12,
+    "walk": 0.08,
+    "death": 0.12,
+}
 
 PROJECTILE_SPEED = 14.0
 PROJECTILE_LIFE = 1.2
@@ -96,6 +109,9 @@ class Player:
         self.shoot_timer = 0.0
         self.damage = 12
         self.aim_x, self.aim_y = 1.0, 0.0
+        self.moving = False
+        self.animation_time = 0.0
+        self.death_time = 0.0
 
 
 class Enemy:
@@ -218,7 +234,9 @@ class Game:
         return True
 
     def update(self, dt, move, shoot, aim):
+        self.player.animation_time += dt
         if self.state != "playing":
+            self.player.death_time += dt
             return
         self.update_player(dt, move, shoot, aim)
         self.update_enemies(dt)
@@ -228,6 +246,7 @@ class Game:
 
     def update_player(self, dt, move, shoot, aim):
         player = self.player
+        old_x, old_y = player.x, player.y
         mc, mr = move
         if mc and mr:
             inv = 0.70710678
@@ -239,6 +258,7 @@ class Game:
         ny = player.y + mr * player.speed * dt
         if self.walkable_at(player.x, ny):
             player.y = ny
+        player.moving = math.hypot(player.x - old_x, player.y - old_y) > 0.0001
 
         # Aim toward the mouse position in grid space.
         ax, ay = aim[0] - player.x, aim[1] - player.y
@@ -408,7 +428,8 @@ font = None
 small_font = None
 big_font = None
 background = None
-player_sprite = None
+player_sprite_sheet = None
+player_sprite_frames = {}
 player_sprite_cache = {}
 
 cyan = (71, 221, 242)
@@ -446,26 +467,62 @@ def make_background():
 
 
 def load_player_sprite():
-    global player_sprite, player_sprite_cache
-    player_sprite = None
+    global player_sprite_sheet, player_sprite_frames, player_sprite_cache
+    player_sprite_sheet = None
+    player_sprite_frames = {}
     player_sprite_cache = {}
     try:
-        sprite = pygame.image.load(PLAYER_SPRITE_PATH).convert_alpha()
+        sheet = pygame.image.load(PLAYER_SPRITE_PATH).convert_alpha()
     except (OSError, pygame.error):
         return
-    player_sprite = sprite
-    for zoom in PLAYER_SPRITE_ZOOM_BUCKETS:
-        width = max(1, round(PLAYER_SPRITE_SIZE[0] * zoom))
-        height = max(1, round(PLAYER_SPRITE_SIZE[1] * zoom))
-        scaled = pygame.transform.scale(sprite, (width, height))
-        player_sprite_cache[zoom] = (scaled, width, height)
+    player_sprite_sheet = sheet
+    for state, (row, count) in PLAYER_SPRITE_ANIMATIONS.items():
+        frames = []
+        for column in range(count):
+            rect = pygame.Rect(
+                column * PLAYER_SPRITE_CELL_SIZE,
+                row * PLAYER_SPRITE_CELL_SIZE,
+                PLAYER_SPRITE_CELL_SIZE,
+                PLAYER_SPRITE_CELL_SIZE,
+            )
+            frames.append(sheet.subsurface(rect).copy())
+        player_sprite_frames[state] = frames
 
 
-def get_player_sprite(zoom):
-    if not player_sprite_cache:
+def player_sprite_state(player):
+    if player.health <= 0:
+        return "death"
+    if player.moving:
+        return "walk"
+    return "idle"
+
+
+def player_sprite_frame_index(player, state):
+    _, count = PLAYER_SPRITE_ANIMATIONS[state]
+    duration = PLAYER_SPRITE_FRAME_SECONDS[state]
+    if state == "death":
+        return min(int(player.death_time / duration), count - 1)
+    return int(player.animation_time / duration) % count
+
+
+def get_player_sprite(player, zoom):
+    state = player_sprite_state(player)
+    frames = player_sprite_frames.get(state)
+    if not frames:
         return None
-    bucket = min(player_sprite_cache, key=lambda value: abs(value - zoom))
-    return player_sprite_cache[bucket]
+    frame_index = player_sprite_frame_index(player, state)
+    zoom_key = round(zoom, 2)
+    key = (state, frame_index, zoom_key)
+    if key not in player_sprite_cache:
+        scale = (
+            PLAYER_SPRITE_HEIGHT_TILES * TILE_HEIGHT * zoom_key
+            / PLAYER_SPRITE_SOURCE_HEIGHT
+        )
+        width = max(1, round(PLAYER_SPRITE_CELL_SIZE * scale))
+        height = max(1, round(PLAYER_SPRITE_CELL_SIZE * scale))
+        scaled = pygame.transform.scale(frames[frame_index], (width, height))
+        player_sprite_cache[key] = (scaled, width, height)
+    return player_sprite_cache[key]
 
 
 def init_display():
@@ -566,7 +623,7 @@ def draw_player(player, cam):
                         (x - round(13 * s), y - round(5 * s), round(26 * s), round(10 * s)))
     pygame.draw.ellipse(screen, gold,
                         (x - round(12 * s), y - round(4 * s), round(24 * s), round(8 * s)), 3)
-    sprite = get_player_sprite(s)
+    sprite = get_player_sprite(player, s)
     if sprite is not None:
         image, width, height = sprite
         screen.blit(image, (x - width // 2, y - height))

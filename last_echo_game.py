@@ -258,6 +258,17 @@ class Game:
         if number > FINAL_WAVE:
             self.state = "won"
             return
+        self.explored = set()
+        self.traps = []
+        self.broken = set()
+        self.trap_cycle = -1
+        for room in self.rooms:
+            cells = sorted(c for c in room.cells() if self.grid.is_traversable(*c)
+                           and math.dist(c,self.generator.spawn)>3)
+            if cells and number > 1:
+                self.traps.extend(random.Random(self.seed+room.x+number).sample(cells,min(len(cells),1+number//6)))
+            if room.room_type == "treasure" and cells:
+                self.rewards.drop(*cells[0])
         self.started = self.player.clock
         self.clean = True
         self.wave = max(1, number)
@@ -275,6 +286,8 @@ class Game:
                 if number >= 3 and index and number < 15:
                     pool = ("stalker","brute","phantom","ranger","ravager")
                     enemy.kind = pool[(index+number) % min(5,number)]
+                if number >= 6 and index == 2:
+                    enemy.kind = "brute" if number <= 10 else "ravager"
                 enemy.elite = number >= 4 and index == 1
                 enemy.damage = (16 if enemy.kind in ("architect","brute") else 7) + self.threat
                 enemy.speed *= ENEMY_SPEED_SCALE[enemy.kind] * (1.45 if enemy.elite else 1)
@@ -326,6 +339,7 @@ class Game:
         self.numbers = [(x,y,n,t-dt) for x,y,n,t in self.numbers if t>dt]
         self.update_player(dt, move, attack, aim, dash)
         self.update_enemies(dt)
+        self.update_floor()
         self.update_effects(dt)
         self.rewards.collect(self.player)
         self.check_wave(dt)
@@ -423,6 +437,13 @@ class Game:
     def apply_player_slash(self, ghost=None):
         player = ghost or self.player
         dx, dy = player.attack_direction
+        for x,y in tuple(self.grid.blocked):
+            flag = self.grid.flag_at(x,y)
+            if (flag.kind.startswith("destructible") and
+                    slash_contains(player.x,player.y,dx,dy,x,y,.3,player.reach,player.arc)):
+                self.grid.set_flag(x,y,None)
+                self.broken.add(((x-y)*HALF_WIDTH,(x+y)*HALF_HEIGHT))
+                self.rewards.drop(x,y)
         for enemy in self.enemies[:]:
             if enemy in player.slash_hits:
                 continue
@@ -453,6 +474,30 @@ class Game:
                 self.rewards.coins += player.bounty
                 self.rewards.drop(enemy.x, enemy.y)
                 self.effects.append(Effect(enemy.x, enemy.y, (255, 120, 60), 0.5, 0.4, 2.5))
+
+    def trap_time(self):
+        return (self.player.clock-self.started)/(3.0-.45*((self.wave-1)//5))
+
+    def update_floor(self):
+        p = self.player
+        for i,room in enumerate(self.rooms):
+            if room.contains(round(p.x),round(p.y)):
+                self.explored.add(i)
+        time = self.trap_time()
+        if (time%1 > .86 and self.trap_cycle != int(time) and not p.dash_time
+                and any(math.dist((p.x,p.y),c)<.5 for c in self.traps)):
+            self.trap_cycle = int(time)
+            self.clean = False
+            self.streak = 0
+            p.health = max(0,p.health-8)
+            p.visual_hurt = .15
+            p.attack_time = 0
+            if not p.health:
+                if p.revive:
+                    p.revive -= 1
+                    p.health = p.max_health//2
+                else:
+                    self.state = "gameover"
 
     def update_enemies(self, dt):
         player = self.player
@@ -910,6 +955,8 @@ def build_render_queue(render_map, game, cam, debug=False):
                 (sx, sy + cam.zoomed_half_height))
 
     for wx, wy, depth, kind in render_map.visible_static(cam, 'blocks'):
+        if (wx,wy) in game.broken:
+            continue
         sx, sy = projected_world(wx, wy, cam)
         if on_screen(sx, sy, margin=max(120, math.ceil(70 * cam.zoom))):
             add(depth, PROP_LAYER, "prop", (wx, wy, kind, render_map.room_palettes.get((wx, wy), "cold")),
@@ -1540,6 +1587,15 @@ async def main():
         background.draw(screen, view, pygame.time.get_ticks() / 1000)
         render_map.draw_cached_floor(view, debug)
 
+        phase = game.trap_time()%1
+        for x,y in game.traps:
+            u,v = render_world_to_screen(x,y,view)
+            color = (255,65,58) if phase>.86 else GOLD if phase>.56 else (92,75,92)
+            pygame.draw.polygon(screen,color,diamond_points(u,v,view),0 if phase>.86 else 2)
+        if overview:
+            for i,room in enumerate(game.rooms):
+                u,v = render_world_to_screen(*room.center,view)
+                pygame.draw.circle(screen,CYAN if i in game.explored else (75,72,92),(u,v),7)
         for item in build_render_queue(render_map, game, view, debug):
             draw_render_item(item, view, render_map.enemy_animations)
 

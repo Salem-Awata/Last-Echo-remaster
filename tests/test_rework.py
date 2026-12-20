@@ -47,3 +47,12 @@ class Rework(unittest.TestCase):
     def test_light(self):
         self.assertEqual(g.vignette().get_size(),(1280,800))
         self.assertGreater(g.light(20,(80,80,80)).get_at((20,20)).r,50)
+
+    def test_500_maps(self):
+        from last_echo.mapgen import MapValidator
+        for seed in range(500):
+            game = g.Game(seed,1+seed%15)
+            self.assertFalse(MapValidator(game.grid,game.rooms,game.generator.spawn).validate(),seed)
+            self.assertTrue(game.enemies,seed)
+            for e in game.enemies:
+                self.assertTrue(game.walkable_at(e.x,e.y,e.radius),seed)

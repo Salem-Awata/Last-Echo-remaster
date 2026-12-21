@@ -1007,6 +1007,7 @@ def init_display(seed=0):
     if os.environ.get("LAST_ECHO_ART") == "steel":
         from last_echo.steel_art import SteelArt
         steel = SteelArt()
+        pygame.mouse.set_visible(False)
     clock = pygame.time.Clock()
     title_font = PixelFont(2)
     font = PixelFont(2)
@@ -1699,7 +1700,9 @@ def draw_shop(game):
     draw_button = steel.button if steel else button
     face = steel.fonts[1] if steel else small_font
     draw_panel(screen,pygame.Rect(48,64,544,284))
-    label("CHOOSE ONE",144,86,CYAN,font)
+    if steel:
+        steel.blit(screen,"ui/menu_plates",(320,151),i=5,area=(0,0,320,36))
+    label("CHOOSE ONE",320 if steel else 144,86,CYAN,font)
     label(f"{game.rewards.coins} COINS",520,85,(255,213,121) if steel else GOLD)
     label("SECTOR UPGRADES",111,106)
     label("SERVICE BAY",98,225)
@@ -1908,16 +1911,24 @@ def menu_buttons(kind):
 
 
 def draw_menu(kind, game):
-    panel(screen, pygame.Rect(165, 102, 310, 161))
+    if steel:
+        steel.marker(screen,"ui/menu_plates",{"gameover":"defeat","win":"victory"}.get(kind,kind),(320,184))
+    else:
+        panel(screen, pygame.Rect(165, 102, 310, 161))
     title = {"title": "LAST ECHO", "pause": "PAUSED", "gameover": "GAME OVER",
              "win": "VICTORY"}[kind]
-    image = text_image(big_font, title, TEXT)
-    screen.blit(image, image.get_rect(center=(320, 123)))
+    if steel and kind=="title":
+        steel.blit(screen,"ui/title_logo",(320,122))
+    elif steel:
+        label(title,320,123,TEXT,font)
+    else:
+        image = text_image(big_font, title, TEXT)
+        screen.blit(image, image.get_rect(center=(320, 123)))
     detail = {"title": "ENTER  Random    D  Daily    F  Fixed 42", "pause": f"SEED {game.seed}",
               "gameover": f"WAVE {game.wave}   SCORE {game.score}   SEED {game.seed}",
               "win": f"WAVE {game.wave} COMPLETE   SCORE {game.score}   COINS {game.rewards.coins}"}[kind]
     image = text_image(small_font, detail, CYAN)
-    screen.blit(image, image.get_rect(center=(320, 149)))
+    screen.blit(image, image.get_rect(center=(320, 159 if steel else 149)))
     if kind in ("win","gameover"):
         for i,(name,value) in enumerate(game.breakdown.items()):
             screen.blit(text_image(small_font,f"{name.upper()}   {value}",GUARD),(6,110+i*17))
@@ -1971,14 +1982,25 @@ class MapGenerationJob:
         return False
 
 
+def draw_loading(wave):
+    steel.marker(screen,"ui/menu_plates","loading",(320,200))
+    steel.blit(screen,"ui/title_logo",(320,151))
+    label("LOADING SECTOR",320,204,TEXT,font)
+    label(f"WAVE {wave or 1}",320,230)
+    steel.cursor(screen,pointer(),"pointer")
+
+
 async def load_game_with_intro(seed, wave, template_override=None):
     """Paint a loading screen and generate cooperatively between steps."""
     if steel:
-        background.draw(screen,biome=biome_for_wave(wave))
+        background.draw(screen,biome=biome_for_wave(wave or 1))
     else:
         background.draw(screen)
-    loading = big_font.render("LOADING LAST ECHO", True, cyan)
-    screen.blit(loading, (SCREEN_WIDTH // 2 - 150, SCREEN_HEIGHT // 2 - 30))
+    if steel:
+        draw_loading(wave)
+    else:
+        loading = big_font.render("LOADING LAST ECHO", True, cyan)
+        screen.blit(loading, (SCREEN_WIDTH // 2 - 150, SCREEN_HEIGHT // 2 - 30))
     present()
     await asyncio.sleep(0)
     generator = MapGenerator(make_generator_config(wave, template_override))
@@ -2055,7 +2077,7 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
     if game.state == "shop" and menu is None:
         draw_shop(game)
     if steel and menu is None and game.state=="playing":
-        steel.blit(screen,"ui/reticle",pointer(),i=2 if player.attack_cooldown else 1)
+        steel.cursor(screen,pointer(),"busy" if player.attack_cooldown else "ready")
 
 
 async def main():
@@ -2319,9 +2341,8 @@ async def main():
             text = f"UNIT   COOLDOWN {player.attack_cooldown:.2f}   BURST {player.combo_step}"
             text_surface = small_font.render(text, True, (213, 242, 248), (13, 30, 46))
             screen.blit(text_surface, (22, SCREEN_HEIGHT - 82))
-        if steel:
-            gameplay = menu is None and game.state=="playing"
-            pygame.mouse.set_visible(not gameplay)
+        if steel and (menu is not None or game.state!="playing"):
+            steel.cursor(screen,pointer(),"pointer")
         present()
         # Yield to the event loop every frame so the loop stays
         # async-compatible (needed for web builds such as Pygbag).

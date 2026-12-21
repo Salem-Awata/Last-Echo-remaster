@@ -61,9 +61,15 @@ def render(scene, clean=False, overlay=None):
           patch.object(pg.time, "get_ticks", return_value=1000)):
         game.draw_playfield(g, rm, cam, DT, scene.menu, scene.overview, not clean, False, 1.0)
         if scene.menu:
-            game.draw_menu(scene.menu,g)
+            if scene.menu=="loading":
+                game.background.draw(game.screen,biome="cold")
+                game.draw_loading(scene.wave)
+            else:
+                game.draw_menu(scene.menu,g)
             if scene.menu=="pause":
                 game.draw_steel_options(.6,True,True)
+        if game.steel and scene.menu!="loading" and (scene.menu or g.state!="playing"):
+            game.steel.cursor(game.screen,cursor,"pointer")
     if overlay is not None:
         boss = next(e for e in g.enemies if e.kind=="architect")
         key,index,_,_ = game.steel.enemy_frame(rm.enemy_animations.pose_for(boss),boss)

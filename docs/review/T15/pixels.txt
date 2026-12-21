@@ -1,0 +1,35 @@
+title: 0 unexpected, 19 outside palette in full composite
+pause: 0 unexpected, 19 outside palette in full composite
+gameover: 0 unexpected, 19 outside palette in full composite
+win: 0 unexpected, 19 outside palette in full composite
+loading: 0 unexpected, 0 outside palette in full composite
+sold: 0 unexpected, 0 outside palette in full composite
+cursor_ready: 0 unexpected, 27 outside palette in full composite
+cursor_busy: 0 unexpected, 27 outside palette in full composite
+Direct steel blits
+enemies/fork_scout_move
+icons/edge
+icons/guard
+icons/overclock
+icons/phoenix
+icons/repair
+player/service_unit_cut_1
+player/service_unit_spawn
+sky/archive_shaft
+sky/cables
+sky/gantry
+sky/vignette
+ui/commands
+ui/hud_symbols
+ui/input_caps
+ui/menu_plates
+ui/reticle
+ui/status_chips
+ui/title_logo
+weapons/capacitor_blade
+weapons/cut_1
+weapons/energized
+weapons/forearm
+world/bulkhead
+world/contact_shadow
+world/tread

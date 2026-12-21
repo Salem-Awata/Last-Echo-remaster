@@ -91,6 +91,7 @@ for name in ("repair_kit","charge_cell","access_key"):
 for name in ("resonance","laminate","slipstream","magnet","health","speed","dash"):
     P2["icons/"+name] = (16,16,1,1,8,8)
 EXPECTED.update(P2)
+EXPECTED.update({"ui/title_logo":(216,40,1,1,108,20),"ui/menu_plates":(320,168,6,1,160,84)})
 HUD = {
     "ui/card": (24,24,0,"idle hover locked sold denied"),
     "ui/rarity_trim": (24,24,0,"common rare legendary"),

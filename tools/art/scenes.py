@@ -407,6 +407,7 @@ def card_scene(name):
 
 
 TASKS = {
+    "T15": Task(tuple(Scene(name,menu=name,cursor=(250,170)) for name in ("title","pause","gameover","win","loading"))+(card_scene("sold"),Scene("cursor_ready"),Scene("cursor_busy",attack=True)),("ui/title_logo","ui/menu_plates","ui/reticle","ui/button")),
     "T14": Task(tuple(card_scene(name) for name in ("rarities","sold","locked","hover","denied"))+
                 (Scene("controls",ticks=42),)+tuple(Scene(name,menu=name) for name in
                                                     ("title","pause","gameover","win")),

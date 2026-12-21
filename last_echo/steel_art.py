@@ -526,6 +526,14 @@ class SteelArt:
     def panel(self,dst,rect):
         dst.blit(self.nine("ui/panel",rect.size,0),rect)
 
+    def cursor(self,dst,pos,state):
+        key = "ui/reticle"
+        entry = self.entries[key]
+        i = entry["states"].index(state)
+        px,py = entry["pivot"]
+        hx,hy = entry["hotspots"][i]
+        self.blit(dst,key,(pos[0]+px-hx,pos[1]+py-hy),i=i)
+
     def card(self,dst,rect,state,rarity=None):
         for key,name in (("ui/card",state),("ui/rarity_trim",rarity)):
             if name:

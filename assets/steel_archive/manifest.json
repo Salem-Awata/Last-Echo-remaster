@@ -21823,6 +21823,84 @@
       "wired": true,
       "priority": "P1"
     },
+    "ui/title_logo": {
+      "path": "ui/title_logo.png",
+      "cell": [
+        216,
+        40
+      ],
+      "pivot": [
+        108,
+        20
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "static",
+      "loop": false,
+      "wired": true,
+      "priority": "P1"
+    },
+    "ui/menu_plates": {
+      "path": "ui/menu_plates.png",
+      "cell": [
+        320,
+        168
+      ],
+      "pivot": [
+        160,
+        84
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "states": [
+        "title",
+        "pause",
+        "defeat",
+        "victory",
+        "loading",
+        "shop"
+      ],
+      "state": "static",
+      "loop": false,
+      "wired": true,
+      "priority": "P1"
+    },
     "world/shutter": {
       "path": "world/shutter.png",
       "cell": [

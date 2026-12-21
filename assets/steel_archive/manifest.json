@@ -22143,6 +22143,364 @@
       "priority": "P0",
       "double": "fx/dash_wake_2x.png"
     },
+    "fx/electrical_arc": {
+      "path": "fx/electrical_arc.png",
+      "cell": [
+        24,
+        24
+      ],
+      "pivot": [
+        12,
+        12
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        45,
+        45,
+        45,
+        45
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "effect",
+      "loop": false,
+      "wired": true,
+      "priority": "P1",
+      "double": "fx/electrical_arc_2x.png"
+    },
+    "fx/oil_dust": {
+      "path": "fx/oil_dust.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        50,
+        50,
+        50,
+        50,
+        50
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "effect",
+      "loop": false,
+      "wired": true,
+      "priority": "P1",
+      "double": "fx/oil_dust_2x.png"
+    },
+    "fx/hot_sparks": {
+      "path": "fx/hot_sparks.png",
+      "cell": [
+        12,
+        12
+      ],
+      "pivot": [
+        6,
+        6
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        60,
+        60,
+        60,
+        60
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "effect",
+      "loop": false,
+      "wired": true,
+      "priority": "P1",
+      "double": "fx/hot_sparks_2x.png"
+    },
+    "fx/steam": {
+      "path": "fx/steam.png",
+      "cell": [
+        32,
+        48
+      ],
+      "pivot": [
+        16,
+        44
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        70,
+        70,
+        70,
+        70,
+        70,
+        70
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "effect",
+      "loop": false,
+      "wired": true,
+      "priority": "P1",
+      "double": "fx/steam_2x.png"
+    },
+    "fx/pickup_glint": {
+      "path": "fx/pickup_glint.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        45,
+        45,
+        45,
+        45,
+        45
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "effect",
+      "loop": false,
+      "wired": true,
+      "priority": "P1",
+      "double": "fx/pickup_glint_2x.png"
+    },
+    "fx/repair_cross": {
+      "path": "fx/repair_cross.png",
+      "cell": [
+        24,
+        24
+      ],
+      "pivot": [
+        12,
+        12
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        50,
+        50,
+        50,
+        50,
+        50
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "effect",
+      "loop": false,
+      "wired": true,
+      "priority": "P1",
+      "double": "fx/repair_cross_2x.png"
+    },
+    "fx/ambient_motes": {
+      "path": "fx/ambient_motes.png",
+      "cell": [
+        8,
+        8
+      ],
+      "pivot": [
+        4,
+        4
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 3,
+      "durations_ms": [
+        0,
+        0,
+        0
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "static",
+      "loop": false,
+      "wired": true,
+      "priority": "P1",
+      "states": [
+        "dust",
+        "cinder",
+        "droplet"
+      ],
+      "double": "fx/ambient_motes_2x.png"
+    },
+    "fx/phase_shock": {
+      "path": "fx/phase_shock.png",
+      "cell": [
+        128,
+        64
+      ],
+      "pivot": [
+        64,
+        32
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 8,
+      "durations_ms": [
+        75,
+        75,
+        75,
+        75,
+        75,
+        75,
+        75,
+        75
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "effect",
+      "loop": false,
+      "wired": true,
+      "priority": "P1",
+      "double": "fx/phase_shock_2x.png"
+    },
+    "fx/arrival": {
+      "path": "fx/arrival.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        36
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        70,
+        70,
+        70,
+        70,
+        70,
+        70
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "effect",
+      "loop": false,
+      "wired": true,
+      "priority": "P1",
+      "double": "fx/arrival_2x.png"
+    },
     "world/shutter": {
       "path": "world/shutter.png",
       "cell": [

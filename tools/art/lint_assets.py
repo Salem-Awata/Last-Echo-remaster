@@ -91,6 +91,15 @@ for name in ("repair_kit","charge_cell","access_key"):
 for name in ("resonance","laminate","slipstream","magnet","health","speed","dash"):
     P2["icons/"+name] = (16,16,1,1,8,8)
 EXPECTED.update(P2)
+ENVIRONMENT = {
+    "electrical_arc":(24,24,4,12,12,45), "oil_dust":(16,16,5,8,8,50),
+    "hot_sparks":(12,12,4,6,6,60), "steam":(32,48,6,16,44,70),
+    "pickup_glint":(16,16,5,8,8,45), "repair_cross":(24,24,5,12,12,50),
+    "ambient_motes":(8,8,3,4,4,0), "phase_shock":(128,64,8,64,32,75),
+    "arrival":(48,48,6,24,36,70),
+}
+for name,(w,h,n,x,y,ms) in ENVIRONMENT.items():
+    EXPECTED["fx/"+name]=(w,h,n,1,x,y)
 EXPECTED.update({
     "fx/warning_patterns":(8,8,4,1,0,0),
     "fx/sentry_beam":(16,8,4,1,0,4),
@@ -140,7 +149,14 @@ def main():
         require(a["path"]==key+".png" and a["cell"]==[w,h],key+" path/cell")
         require(a["pivot"]==[x,y] and 0<=x<w and 0<=y<h,key+" pivot")
         require(a["frames"]==n and len(a["rows"])==m,key+" layout")
-        if key.startswith("fx/"):
+        if key.removeprefix("fx/") in ENVIRONMENT:
+            duration = ENVIRONMENT[key[3:]][-1]
+            require(a["durations_ms"]==[duration]*n and a["priority"]=="P1" and a["wired"]
+                    and not a["loop"] and a["rows"]==["fixed"] and "double" in a
+                    and a["state"]==("effect" if duration else "static"),key+" environment metadata")
+            if not duration:
+                require(a["states"]==["dust","cinder","droplet"],key+" biome order")
+        elif key.startswith("fx/"):
             require(a["state"]=="effect" and a["wired"] and all(t>0 for t in a["durations_ms"]),key+" FX timing")
         if key in HUD:
             priority = "P0" if key in ("ui/instrument_bezels","ui/meter_strips","ui/hud_symbols","ui/card") else "P1"

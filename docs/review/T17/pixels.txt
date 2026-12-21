@@ -1,0 +1,65 @@
+dust: 0 unexpected, 27 outside palette in full composite
+cinder: 0 unexpected, 1003 outside palette in full composite
+droplet: 0 unexpected, 693 outside palette in full composite
+footfall: 0 unexpected, 27 outside palette in full composite
+glint: 0 unexpected, 27 outside palette in full composite
+weld: 0 unexpected, 4685 outside palette in full composite
+heal_cross: 0 unexpected, 27 outside palette in full composite
+shock: 0 unexpected, 147 outside palette in full composite
+deployment: 0 unexpected, 147 outside palette in full composite
+active_2: 0 unexpected, 27 outside palette in full composite
+atmosphere_warning: 0 unexpected, 27 outside palette in full composite
+Direct steel blits
+boss/architect_idle
+boss/core_open_2
+enemies/core_drill_move
+enemies/dispatch_unit_move
+enemies/elite_badge
+enemies/fork_scout_idle
+enemies/fork_scout_move
+enemies/indexer_idle
+enemies/mortar_column_idle
+enemies/mortar_column_ruin
+enemies/optic_sentry_windup
+enemies/rail_plow_idle
+enemies/relay_heal
+enemies/stack_press_idle
+fx/ambient_motes
+fx/arrival
+fx/electrical_arc
+fx/hot_sparks
+fx/oil_dust
+fx/phase_shock
+fx/pickup_glint
+fx/repair_cross
+fx/steam
+fx/warning_patterns
+player/service_unit_idle
+player/service_unit_run
+player/service_unit_spawn
+sky/archive_shaft
+sky/cables
+sky/coolant_well
+sky/furnace_well
+sky/gantry
+sky/vignette
+traps/electric_panel_active
+traps/electric_panel_inactive
+traps/laser_pair_active
+traps/laser_pair_inactive
+traps/pressure_plate_active
+traps/pressure_plate_inactive
+traps/spike_cassette_active
+traps/spike_cassette_inactive
+traps/steam_vent_active
+traps/steam_vent_inactive
+ui/commands
+ui/hud_symbols
+ui/input_caps
+ui/reticle
+ui/status_chips
+weapons/capacitor_blade
+weapons/forearm
+world/bulkhead
+world/contact_shadow
+world/tread

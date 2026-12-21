@@ -434,7 +434,10 @@ class Game:
             self.room_profiles.setdefault(room,Profile()).observe(
                 p,self.enemies,dt,p.dash_cooldown>before[1],before[0]-p.health)
         self.update_effects(dt)
+        coins = self.rewards.coins
         self.rewards.collect(self.player)
+        if steel and self.rewards.coins>coins:
+            self.player.salvage_time = self.player.clock
         self.check_wave(dt)
 
     def update_player(self, dt, move, attack, aim, dash=False):
@@ -658,6 +661,8 @@ class Game:
                 add.speed *= ENEMY_SPEED_SCALE["drone"]
                 add.base_speed = add.speed
                 add.summoned = True
+                if steel:
+                    add.deployed_at = self.player.clock
                 self.enemies.append(add)
                 made += 1
                 if made == count:
@@ -733,6 +738,7 @@ class Game:
                     self.shake = .3
                     self.effects.append(Effect(enemy.x, enemy.y, DANGER, 1.0, .6, 4))
                     if steel:
+                        self.effects[-1].art_kind = "phase_shock"
                         steel.shifts[enemy] = phase,self.effects[-1]
                     self.summon_adds(enemy, 2)
             enemy.attack_timer = max(0.0, enemy.attack_timer - dt)
@@ -781,6 +787,7 @@ class Game:
                             drone.summoned = True
                             self.enemies.append(drone)
                             if steel:
+                                drone.deployed_at = player.clock
                                 steel.split_attacks[enemy] = enemy.attack_count
                             break
                 if enemy.kind=="ram":
@@ -2060,6 +2067,15 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
         background.draw(screen, view, seconds)
     render_map.draw_cached_floor(view, debug)
 
+    if steel:
+        if quality:
+            steel.ambient(screen,view,render_map.biome,player.clock,game.towers.values())
+        steel.track_environment(game)
+        steel.floor_fx(screen,game,view)
+        for enemy in game.enemies:
+            if hasattr(enemy,"deployed_at"):
+                steel.transient(screen,"arrival",actor_foot_anchor(enemy,view),
+                                player.clock-enemy.deployed_at,int(view.zoom))
     draw_traps(screen,game,view,render_map.biome,steel)
     if overview and not steel:
         for i,room in enumerate(game.rooms):
@@ -2068,7 +2084,13 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
     draw_scene(render_map, game, view, debug)
 
     for effect in game.effects:
+        if steel and getattr(effect,"art_kind",None)=="phase_shock":
+            continue
         if steel and hasattr(effect,"repair_pair"):
+            ally = effect.repair_pair[1]
+            x,y = actor_foot_anchor(ally,view)
+            steel.transient(screen,"repair_cross",(x+16*view.zoom,y-32*view.zoom),
+                            effect.max_life-effect.life,int(view.zoom))
             continue
         if steel and (effect.color==GUARD or (effect.color==DANGER and effect.max_life==.2)):
             at = steel.ricochets.get(effect) or render_world_to_screen(effect.x,effect.y,view)
@@ -2087,6 +2109,12 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
         pygame.draw.circle(screen, GOLD, (sx, sy + round(view.zoomed_half_height)),
                            max(2, round(3 * view.zoom)))
 
+    if steel:
+        x,y = actor_foot_anchor(player,view)
+        steel.transient(screen,"pickup_glint",(x+21*view.zoom,y-26*view.zoom),
+                        player.clock-steel.last_glint,int(view.zoom))
+        steel.transient(screen,"repair_cross",(x,y-38*view.zoom),
+                        player.clock-steel.last_repair,int(view.zoom))
     if quality and not steel:
         atmosphere(game,view,render_map.biome)
     if debug:

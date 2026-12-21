@@ -327,6 +327,8 @@ def chassis_scene(name,phase=1,elapsed=None):
             game.update_enemies(.001)
             assert boss.last_phase==phase and len(game.enemies)==3
             game.update_effects(elapsed)
+            if name in ("shock","deployment"):
+                game.player.clock += elapsed
             boss.sprite_direction = 0
         if name=="rear":
             boss.sprite_direction = 2
@@ -424,7 +426,35 @@ def fx_scene(name):
     return Scene(name,setup=stage)
 
 
+def footfall(module,game,camera):
+    module.steel.track_environment(game)
+    for i in range(16):
+        game.update(1/60,(1,0),False,(game.player.x+1,game.player.y),False)
+        module.steel.track_environment(game)
+
+
+def salvage(module,game,camera):
+    p = game.player
+    game.rewards.drop(p.x,p.y)
+    game.update(1/60,(0,0),False,(p.x+1,p.y),False)
+    p.clock += .1
+
+
+def weld(module,game,camera):
+    tower, = game.towers.values()
+    tower.hp = 0
+    camera.center_on(tower.x,tower.y)
+    game.player.clock += (.085-game.player.clock-tower.x*.17-tower.y*.31)%1.6
+
+
 TASKS = {
+    "T17": Task((Scene("dust",ticks=55),Scene("cinder",wave=6),Scene("droplet",wave=11),
+                 Scene("footfall",ticks=50,setup=footfall),Scene("glint",ticks=45,setup=salvage),
+                 Scene("weld",wave=2,setup=weld),support_scene("heal_cross",.11),
+                 chassis_scene("shock",2,.34),chassis_scene("deployment",2,.22),trap_scene("active",.86,.14,1),
+                 machine_scene("ranger","warning",.78,name="atmosphere_warning")),
+                tuple("fx/"+k for k in ("electrical_arc","oil_dust","hot_sparks","steam",
+                      "pickup_glint","repair_cross","ambient_motes","phase_shock","arrival"))),
     "T16": Task((machine_scene("brute","warning",.77,name="arc_warning"),
                  machine_scene("ranger","warning",.81,name="lane_warning"),
                  machine_scene("sentinel","warning",.84,name="circle_warning"),

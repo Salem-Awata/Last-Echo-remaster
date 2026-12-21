@@ -102,6 +102,11 @@ def draw(surface,g,cam,steel=None):
             key,i=steel.trap_frame(g.trap_types.get(c,"plate"),phase)
             pos = x,y+cam.zoomed_half_height
             steel.trap_tile(surface,pos,int(cam.zoom),key,i)
+            if phase>.86:
+                kind = g.trap_types.get(c)
+                if kind in ("steam","electric"):
+                    name = "steam" if kind=="steam" else "electrical_arc"
+                    steel.effect(surface,"fx/"+name,pos,(phase-.86)/.14,int(cam.zoom))
         return
     state,t=((0,phase/.56) if phase<.56 else (1,(phase-.56)/.3)
              if phase<.86 else (2,(phase-.86)/.14))

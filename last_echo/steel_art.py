@@ -160,6 +160,55 @@ class SteelArt:
         rows = self.entries[key]["rows"]
         return min(range(len(rows)),key=lambda i:abs((bearing-rows[i]+180)%360-180))
 
+    def ambient(self,dst,cam,biome,clock,towers):
+        from last_echo.iso_projection import render_world_to_screen
+        index,speed = {"cold":(0,7),"ash":(1,-16),"dusk":(2,26)}[biome]
+        for i in range(24):
+            drift = 0 if index==2 else 6*math.sin(clock*.6+i)
+            x = round(137*i+drift-cam.x*.25)%640
+            y = round(71*i+clock*speed-cam.y*.25)%400
+            self.blit(dst,"fx/ambient_motes",(x,y),i=index)
+        for tower in towers:
+            if tower.hp:
+                continue
+            t = (clock+tower.x*.17+tower.y*.31)%1.6
+            x,y = render_world_to_screen(tower.x,tower.y,cam)
+            self.transient(dst,"hot_sparks",(x+19*cam.zoom,y-3*cam.zoom),t,int(cam.zoom))
+
+    def transient(self,dst,name,pos,elapsed,z):
+        key = "fx/"+name
+        if 0 <= elapsed*1000 < sum(self.entries[key]["durations_ms"]):
+            self.blit(dst,key,pos,z,self.frame(key,elapsed))
+
+    def track_environment(self,game):
+        p = game.player
+        if getattr(self,"sector",None) is not game.generator:
+            self.sector = game.generator
+            self.floor_events = []
+            self.last_step = p.clock
+            self.last_hp = p.health
+            self.last_glint = self.last_repair = -100
+        self.floor_events = [event for event in self.floor_events if p.clock-event[3]<.42]
+        if any(p.visual_motion) and not p.dash_time and p.clock-self.last_step>=.16:
+            self.floor_events.append(("oil_dust",p.x-3*p.visual_motion[0],p.y-3*p.visual_motion[1],p.clock))
+            self.last_step = p.clock
+        if p.health>self.last_hp:
+            self.last_repair = p.clock
+        self.last_hp = p.health
+        self.last_glint = getattr(p,"salvage_time",-100)
+
+    def floor_fx(self,dst,game,cam):
+        from last_echo.iso_projection import render_world_to_screen
+        p = game.player
+        z = int(cam.zoom)
+        for name,x,y,start in self.floor_events:
+            u,v = render_world_to_screen(x,y,cam)
+            self.transient(dst,name,(u,v+12*z),p.clock-start,z)
+        for fx in game.effects:
+            if getattr(fx,"art_kind",None)=="phase_shock":
+                u,v = render_world_to_screen(fx.x,fx.y,cam)
+                self.effect(dst,"fx/phase_shock",(u,v+12*z),1-fx.life/fx.max_life,z)
+
     def observe(self,game,dt):
         """Track visual transitions even when game over freezes the simulation."""
         p = game.player

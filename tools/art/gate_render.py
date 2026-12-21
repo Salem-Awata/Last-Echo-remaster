@@ -108,6 +108,7 @@ def screenshots(out, task, keys):
     initialize(True)
     art = game.steel
     seen = set()
+    motes = set()
     original = art.blit
     pattern = art.patterned_shape
 
@@ -136,6 +137,8 @@ def screenshots(out, task, keys):
     def trace(dst, key, pos, z=1, i=0, r=0, **options):
         check(z == 1, f"Wrong source scale for {key}")
         seen.add(key)
+        if key=="fx/ambient_motes":
+            motes.add(i)
         if key in ("ui/input_caps","ui/commands"):
             cards.add((key,art.entries[key]["states"][i]))
         if key in ("ui/hud_symbols","ui/map_pins","ui/status_chips"):
@@ -190,6 +193,9 @@ def screenshots(out, task, keys):
         changed = sum(a != b and a not in PALETTE for a, b in zip(samples(clean), samples(legacy)))
         full = sum(n for n, rgb in native.getcolors(640 * 400) if rgb not in PALETTE)
         counts.append(f"{scene.name}: {changed} unexpected, {full} outside palette in full composite")
+    if task is scenes.TASKS["T17"]:
+        check(motes=={0,1,2},"Missing sector motes")
+        check(set(keys)<=seen,f"Environment FX missing {set(keys)-seen}")
     if task is scenes.TASKS["T16"]:
         check(set(keys)<={k for k in seen},f"FX draw coverage {set(keys)-seen}")
     if task is scenes.TASKS["T14"]:

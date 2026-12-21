@@ -1,5 +1,6 @@
 """Generate the review kit with Pillow and integer pixel primitives."""
 from pathlib import Path
+from sprites.blade import ANGLES as BLADE_CELS
 from sprites.service import body, arm, TIMES
 import math
 import json
@@ -190,53 +191,14 @@ def blade(c,f,r):
 
 
 def angled(c,f,r):
-    # Four pixel templates in projected world order. Opposites reflect both axes.
+    # Opposite bearings reflect the authored grid through the hand pivot.
     sign = -1 if r>=4 else 1
-    def points(xy):
-        return [28+sign*v for v in xy]
-    def fill(color,*xy):
-        c.poly(color,*points(xy))
-    def stroke(color,*xy):
-        c.line(color,*points(xy))
-    if r%4==0:
-        tip = (19,10)
-        fill(0,-5,-1,-4,-4,17,6,19,10,13,11)
-        fill(5,4,0,16,6,18,9,13,10,3,5)
-        stroke(15,5,1,16,7,17,8)
-        stroke(3,5,4,13,8)
-        fill(0,0,5,4,-4,7,-2,3,7)
-        stroke(13,1,5,5,-3)
-        stroke(6,-4,-2,1,0)
-    elif r%4==1:
-        tip = (0,14)
-        c.poly(0,*points((-2,-5,2,-5,2,2,4,3,3,11,0,14,-3,11,-4,3,-2,2)))
-        fill(5,-3,4,3,4,2,11,0,13,-2,11)
-        stroke(15,-2,4,-2,10,0,12)
-        stroke(3,1,5,1,10)
-        fill(0,-6,1,6,1,5,4,-5,4)
-        stroke(13,-5,2,5,2)
-        stroke(6,0,-4,0,0)
-    elif r%4==2:
-        tip = (-19,10)
-        fill(0,5,-1,4,-4,-17,6,-19,10,-13,11)
-        fill(5,-4,0,-16,6,-18,9,-13,10,-3,5)
-        stroke(15,-5,1,-16,7,-17,8)
-        stroke(3,-5,4,-13,8)
-        fill(0,0,5,-4,-4,-7,-2,-3,7)
-        stroke(13,-1,5,-5,-3)
-        stroke(6,4,-2,-1,0)
-    else:
-        tip = (-26,0)
-        fill(0,5,-2,5,2,-20,4,-26,0,-20,-4)
-        fill(5,-5,-3,-19,-3,-25,0,-19,3,-5,3)
-        stroke(15,-6,-2,-19,-2,-23,0)
-        stroke(3,-6,1,-18,1)
-        fill(0,-6,-5,-2,-6,-2,6,-6,5)
-        stroke(13,-4,-5,-4,5)
-        stroke(6,4,0,-1,0)
-    c.box(27,27,3,3,12)
-    c.box(28,28,1,1,15)
-    return {"grip":(28,28),"tip":points(tip)}
+    x,y,tip,grid = BLADE_CELS[r%4]
+    for j,line in enumerate(grid.strip().splitlines()):
+        for i,ch in enumerate(line):
+            if ch!=".":
+                c.im.putpixel((28+sign*(x+i),28+sign*(y+j)),P[int(ch,16)])
+    return {"grip":(28,28),"tip":[28+sign*v for v in tip]}
 
 
 def cut(c,f,r,kind="cut_1"):

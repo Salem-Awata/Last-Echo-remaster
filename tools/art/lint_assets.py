@@ -40,6 +40,14 @@ EXPECTED.update({
 })
 
 
+P2 = {"world/shutter":(48,72,8,2,24,60)}
+for name in ("repair_kit","charge_cell","access_key"):
+    P2["loot/"+name] = (16,16,4,1,8,8)
+for name in ("resonance","laminate","slipstream","magnet","health","speed","dash"):
+    P2["icons/"+name] = (16,16,1,1,8,8)
+EXPECTED.update(P2)
+
+
 def require(ok,msg):
     if not ok:
         raise SystemExit("FAIL "+msg)
@@ -60,10 +68,20 @@ def main():
         require(a["path"]==key+".png" and a["cell"]==[w,h],key+" path/cell")
         require(a["pivot"]==[x,y] and 0<=x<w and 0<=y<h,key+" pivot")
         require(a["frames"]==n and len(a["rows"])==m,key+" layout")
+        if key in P2:
+            require(a.get("wired") is False and a.get("priority")=="P2",key+" wiring")
+            if key=="world/shutter":
+                require(a["rows"]==["col","row"] and a["states"]==["closed"]+["opening"]*6+["open"],key+" states")
+                require(all(t>0 for t in a["durations_ms"][1:-1]) and
+                        a["durations_ms"][::7]==[0,0],key+" holds")
+            else:
+                state = "icon" if n==1 else "blink" if key.endswith("key") else "pulse"
+                require(a["state"]==state and (n==1 or a["loop"]),key+" state")
         if m in (4,8,16):
             require(a["rows"]==(VIEWS if m==4 else ANGLES[::16//m]),key+" direction order")
         timed = m==4 or key in ("player/halo","loot/salvage_coin") or key.startswith("weapons/") and n>1
-        require(a["palette_version"]==1 and a["mirror_allowed"]==(m in (2,4)),key+" metadata")
+        timed = timed or key in P2 and n==4
+        require(a["palette_version"]==1 and a["mirror_allowed"]==(m==4 or key=="weapons/forearm"),key+" metadata")
         require(all(0<=idx<n for idx in a["hit_markers"]),key+" markers")
         require(len(a["durations_ms"])==n and all(isinstance(t,int) and t>=int(timed)
                 for t in a["durations_ms"]),key+" duration")
@@ -83,7 +101,7 @@ def main():
                 for i,points in enumerate(row):
                     require(all(0<=u<w and 0<=v<h for u,v in points.values()),key+" socket bounds")
                     crop = im.crop((i*w,j*h,(i+1)*w,(j+1)*h))
-                    if timed:
+                    if timed or key=="world/shutter":
                         raw = crop.tobytes()
                         require(raw not in seen,f"{key} row {j} duplicate {i} and {seen.get(raw)}")
                         seen[raw] = i
@@ -92,7 +110,7 @@ def main():
                             for k in range(1,40):
                                 a1 = crop.getpixel((u,12+k))
                                 require(a1[3] and a1==crop.getpixel((v,23+k)),f"wall seam {i}/{u}/{k}")
-                    if m==2 and j:
+                    if key=="weapons/forearm" and j:
                         require(points["joint"]==[16-a["sockets"][0][i]["joint"][0],6],"arm mirror")
                     if m==4 and j>=2:
                         right = im.crop((i*w,(j-2)*h,(i+1)*w,(j-1)*h))

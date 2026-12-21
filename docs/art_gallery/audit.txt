@@ -1,0 +1,9 @@
+35 loader cells identical to exports | gallery 2x exact | outside palette 0
+Closest grayscale pair slipstream / Reach, 64 of 256 pixels differ by at least 40 levels
+wave_0000 2x exact | isolated player outside palette 0 | full scene outside palette 120209
+wave_0116 2x exact | isolated player outside palette 0 | full scene outside palette 145969
+wave_0164 2x exact | isolated player outside palette 0 | full scene outside palette 140820
+wave_0188 2x exact | isolated player outside palette 0 | full scene outside palette 139314
+wave_0372 2x exact | isolated player outside palette 0 | full scene outside palette 69304
+Wave 1 cleared at tick 372, HP 92
+All wave frames match the Batch 1 captures pixel for pixel

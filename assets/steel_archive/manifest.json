@@ -5640,6 +5640,384 @@
       "palette_version": 1,
       "mirror_allowed": false,
       "hit_markers": []
+    },
+    "world/shutter": {
+      "path": "world/shutter.png",
+      "cell": [
+        48,
+        72
+      ],
+      "pivot": [
+        24,
+        60
+      ],
+      "rows": [
+        "col",
+        "row"
+      ],
+      "frames": 8,
+      "durations_ms": [
+        0,
+        90,
+        75,
+        60,
+        60,
+        75,
+        90,
+        0
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "states": [
+        "closed",
+        "opening",
+        "opening",
+        "opening",
+        "opening",
+        "opening",
+        "opening",
+        "open"
+      ],
+      "wired": false,
+      "priority": "P2",
+      "double": "world/shutter_2x.png"
+    },
+    "loot/repair_kit": {
+      "path": "loot/repair_kit.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        180,
+        110,
+        150,
+        110
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "pulse",
+      "loop": true,
+      "wired": false,
+      "priority": "P2",
+      "double": "loot/repair_kit_2x.png"
+    },
+    "loot/charge_cell": {
+      "path": "loot/charge_cell.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        180,
+        110,
+        150,
+        110
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "pulse",
+      "loop": true,
+      "wired": false,
+      "priority": "P2",
+      "double": "loot/charge_cell_2x.png"
+    },
+    "loot/access_key": {
+      "path": "loot/access_key.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        180,
+        110,
+        150,
+        110
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "blink",
+      "loop": true,
+      "wired": false,
+      "priority": "P2",
+      "double": "loot/access_key_2x.png"
+    },
+    "icons/resonance": {
+      "path": "icons/resonance.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "wired": false,
+      "priority": "P2"
+    },
+    "icons/laminate": {
+      "path": "icons/laminate.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "wired": false,
+      "priority": "P2"
+    },
+    "icons/slipstream": {
+      "path": "icons/slipstream.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "wired": false,
+      "priority": "P2"
+    },
+    "icons/magnet": {
+      "path": "icons/magnet.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "wired": false,
+      "priority": "P2"
+    },
+    "icons/health": {
+      "path": "icons/health.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "wired": false,
+      "priority": "P2"
+    },
+    "icons/speed": {
+      "path": "icons/speed.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "wired": false,
+      "priority": "P2"
+    },
+    "icons/dash": {
+      "path": "icons/dash.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "wired": false,
+      "priority": "P2"
     }
   }
 }

@@ -1,6 +1,7 @@
 """Generate the review kit with Pillow and integer pixel primitives."""
 from pathlib import Path
 from sprites.blade import ANGLES as BLADE_CELS
+from sprites import p2
 from sprites.service import body, arm, TIMES
 import math
 import json
@@ -451,6 +452,7 @@ def main():
          states=["pointer","ready","busy"],hotspots=[[1,1],[8,8],[8,8]])
     emit("ui/font",(6,8),(0,0),[0]*16,glyph,list(range(6)),ascii_start=32,fallback_index=95)
     emit("icons/edge",(16,16),(8,8),[0],edge)
+    p2.export(emit,P)
     data = dict(palette=HEX,screen=[640,400],diamond=[48,24],
                 layout="Columns per row. Zero ms holds a static cell. Sockets indexed [row][frame].",
                 angles="World degrees from +column toward +row. Project (24*(dx-dy),12*(dx+dy)).",

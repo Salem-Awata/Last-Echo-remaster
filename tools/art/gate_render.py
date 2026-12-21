@@ -24,7 +24,7 @@ def initialize(steel):
     check(bool(game.steel) == steel, "Unexpected renderer")
 
 
-def render(scene, clean=False):
+def render(scene, clean=False, overlay=None):
     random.seed(scene.seed)
     g = game.Game(scene.seed, scene.wave)
     p = g.player
@@ -52,6 +52,16 @@ def render(scene, clean=False):
     # Legacy tower animation reads SDL uptime even when simulation time is fixed.
     with patch.object(game, "pointer", return_value=cursor), patch.object(pg.time, "get_ticks", return_value=1000):
         game.draw_playfield(g, rm, cam, DT, None, False, not clean, False, 1.0)
+    if overlay is not None:
+        boss = next(e for e in g.enemies if e.kind=="architect")
+        key,index,_,_ = game.steel.enemy_frame(rm.enemy_animations.pose_for(boss),boss)
+        check(scene.name.removesuffix("_rear")==f"{key.split('/')[-1]}_{index+1}",scene.name+" exposure mismatch")
+        # Diagnostic copy only. Never extend the live danger cue into recovery.
+        layer = game.screen.copy()
+        game.warning(layer,game.enemy_warning_points(boss,cam),0)
+        diagnostic = pixels(layer)
+        diagnostic.save(overlay/(scene.name+"_outline.png"))
+        diagnostic.convert("L").save(overlay/(scene.name+"_outline_gray.png"))
     return pixels(game.screen)
 
 
@@ -98,7 +108,7 @@ def screenshots(out, task, keys):
     counts = []
     for scene in task.scenes:
         with patch.object(art, "blit", trace):
-            native = render(scene)
+            native = render(scene,overlay=out if task is scenes.TASKS["T10"] else None)
         presented(native)
         native.save(out / (scene.name + ".png"))
         native.convert("L").save(out / (scene.name + "_gray.png"))
@@ -275,6 +285,11 @@ def boards(out, keys):
         for p in (2,3):
             boss_strip(out,f"transition_{p}",[f"shift_{p}_{j}" for j in range(8)],4)
         boss_strip(out,"shutdown",[f"shutdown_{j}" for j in range(16)],4,104)
+    if "boss/clamp_wind" in keys and (out/"clamp_wind_1_outline.png").exists():
+        for key in keys:
+            label = key.split("/")[-1]
+            names = [f"{label}_{i+1}_outline" for i in range(preview.INFO[key]["frames"])]
+            boss_strip(out,label+"_geometry",names,4 if len(names)==8 else 3,240)
     if "enemies/core_drill_idle" in keys and (out/"sink_1.png").exists():
         excavation_boards(out)
     if "enemies/relay_idle" in keys and (out/"heal_1.png").exists():

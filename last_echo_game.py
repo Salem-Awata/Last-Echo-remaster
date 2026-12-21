@@ -1160,24 +1160,36 @@ def draw_player(player, cam):
     player.aim_x, player.aim_y = aim
 
 
+def enemy_warning_points(enemy,cam):
+    points = []
+    facing = getattr(enemy, "attack_facing", (1.0, 0.0))
+    for dx,dy in attack_outline(enemy.kind,facing,enemy.pattern):
+        sx,sy = render_world_to_screen(enemy.x+dx,enemy.y+dy,cam)
+        points.append((sx,sy+round(cam.zoomed_half_height)))
+    return points
+
+
 def draw_enemy(enemy, cam, pose=None):
     s = cam.zoom
     x, y = actor_foot_anchor(enemy, cam)
+    rear_edge = None
     if getattr(enemy, "attack_phase", "ready") == "windup":
         windup = ATTACK_PROFILES.get(enemy.kind, ATTACK_PROFILES["stalker"])[0]
         progress = min(1.0, enemy.phase_time / windup)
-        facing = getattr(enemy, "attack_facing", (1.0, 0.0))
-        points = []
         if enemy.kind=="borer":
             u,v = render_world_to_screen(*enemy.target,cam)
             warning_ring(screen,(u,v+cam.zoomed_half_height),26*s,progress)
         if enemy.kind=="ram":
             pygame.draw.circle(screen,DANGER,(x,y),round(4*s*(1+math.sin(30*progress))),2)
-        for dx, dy in ([] if enemy.kind in ("borer","courier") else attack_outline(enemy.kind, facing, enemy.pattern)):
-            sx, sy = render_world_to_screen(enemy.x + dx, enemy.y + dy, cam)
-            points.append((sx, sy + round(cam.zoomed_half_height)))
+        points = [] if enemy.kind in ("borer","courier") else enemy_warning_points(enemy,cam)
         if len(points) > 2:
             warning(screen,points,progress)
+            if steel and enemy.kind=="architect" and enemy.pattern!=3 and pose and pose.direction>=2:
+                rear_edge = points+[points[0]]
+    elif steel and enemy.kind=="architect" and pose and pose.state=="attack":
+        trace = steel.boss_impact(screen,(x,y),pose,enemy_warning_points(enemy,cam),int(s))
+        if pose.direction>=2 and pose.phase!=3:
+            rear_edge = trace
     if enemy.kind=="ravager" and enemy.aura<.8 and not steel:
         pygame.draw.ellipse(screen,HEAL,(x-102*s,y-51*s,204*s,102*s),3)
         pygame.draw.line(screen,HEAL,(x-6*s,y-45*s),(x+6*s,y-45*s),3)
@@ -1216,6 +1228,11 @@ def draw_enemy(enemy, cam, pose=None):
             from last_echo.enemy_visuals import EnemyPose
             pose = EnemyPose(enemy.x,enemy.y,enemy.kind,getattr(enemy,"sprite_direction",0),"idle",0)
         lens = steel.draw_enemy(screen,(x,y),int(s),pose,enemy)
+        if rear_edge:
+            # Near-vertical rear shots can be wholly covered by the chassis.
+            # Keep the outline legible without repainting the solid fill.
+            pygame.draw.lines(screen,DANGER,False,rear_edge,3*int(s))
+            pygame.draw.lines(screen,(204,228,232),False,rear_edge,int(s))
         if enemy.kind=="ravager":
             steel.repair_pulse(screen,(x,y),int(s),pose,enemy,lambda ally: actor_foot_anchor(ally,cam))
     else:

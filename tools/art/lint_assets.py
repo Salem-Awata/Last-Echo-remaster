@@ -30,6 +30,10 @@ EXPECTED = {
 
 
 PAINTED = ["front_right","front_left","rear_right","rear_left"]
+WEAPONS = ("clamp","piston","overload")
+for weapon,n in zip(WEAPONS,(5,5,6)):
+    for stage,count in (("wind",8),("active",n),("recover",5)):
+        EXPECTED[f"boss/{weapon}_{stage}"]=(96,96,count,4,48,80)
 for name,n in dict(architect_idle=6,architect_move=8,architect_hurt=3,architect_death=16,
                    core_plates=3,core_open_2=8,core_open_3=8).items():
     EXPECTED["boss/"+name]=(96,96,n,4,48,80)
@@ -125,8 +129,11 @@ def main():
             timed = state!="plates"
             require(a["state"]==state and a["loop"]==(state in ("idle","move")),key+" state")
             require(a["wired"] is True and a["priority"]=="P0" and "double" in a,key+" wiring")
-            require(a["hit_markers"]==[],key+" no damage")
-            clock = dict(hurt=150,death=3300,plates=0,open_2=600,open_3=600).get(state)
+            require(a["hit_markers"]==([0] if state=="active" else []),key+" impact")
+            clock = dict(hurt=150,death=3300,plates=0,open_2=600,open_3=600,
+                         wind=1050,active=250,recover=1000).get(state)
+            if state in ("wind","active","recover"):
+                require(a["phase"]==WEAPONS.index(key[5:].split("_")[0])+1,key+" phase")
             if clock is not None:
                 require(sum(a["durations_ms"])==clock,key+" clock")
         trap = key.startswith("traps/")
@@ -202,6 +209,9 @@ def main():
                     crop = im.crop((i*w,j*h,(i+1)*w,(j+1)*h))
                     if key.startswith("boss/"):
                         require("core" in points,key+" alignment")
+                        if state in ("wind","active","recover"):
+                            u,v = points["emitter"]
+                            require((u-x)*(1 if j<2 else -1)>16,key+" emitter side")
                         if key.startswith("boss/core_"):
                             require(points["core"]==[48,48] and "port_a" in points and
                                     "port_b" in points,key+" ports")

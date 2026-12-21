@@ -330,7 +330,31 @@ def chassis_scene(name,phase=1,elapsed=None):
     return Scene(name,wave=5,setup=stage)
 
 
+ATTACKS = ("clamp","piston","overload")
+STAGES = ("wind","active","recover")
+
+
+def attack_scene(pattern,slot,i,rear=False):
+    """Sample the midpoint of each exposure on the AI's locked action."""
+    name = f"{ATTACKS[pattern-1]}_{STAGES[slot]}"
+    def stage(module, game, camera):
+        boss = boss_stage(game,camera,pattern)
+        key = "boss/"+name
+        times = module.steel.entries[key]["durations_ms"]
+        boss.pattern = boss.last_phase = pattern
+        boss.attack_phase = ("windup","attack","recover")[slot]
+        boss.phase_time = (sum(times[:i])+times[i]/2)/sum(times)*module.ATTACK_PROFILES["architect"][slot]
+        boss.attack_facing = (-.8,-.6) if rear else (3/10**.5,-1/10**.5)
+        boss.sprite_direction = module.screen_facing(*boss.attack_facing)
+        game.player.x,game.player.y = boss.x+3.1,boss.y-.8
+    return Scene(f"{name}_{i+1}"+("_rear" if rear else ""),wave=5,setup=stage)
+
+
 TASKS = {
+    "T10": Task(tuple(attack_scene(p,s,i) for p in (1,2,3)
+                      for s,n in enumerate((8,6 if p==3 else 5,5)) for i in range(n))+
+                tuple(attack_scene(p,s,i,True) for p in (1,2) for s,i in ((0,7),(1,2))),
+                tuple(f"boss/{name}_{stage}" for name in ATTACKS for stage in STAGES)),
     "T09": Task((machine_scene("architect","idle",.2),machine_scene("architect","walk",.25,3),
                  machine_scene("architect","hurt",0,1,"flash"),machine_scene("architect","hurt",.065),
                  machine_scene("architect","hurt",.125,2,"settle"),chassis_scene("rear",3),

@@ -20,6 +20,7 @@ ENEMY_CLIPS = {"idle":"idle", "walk":"move", "windup":"windup", "attack":"attack
 BADGE = "enemies/elite_badge"
 ARCHITECT = "boss/architect_"
 CORE = "boss/core_"
+ATTACK_KITS = ("clamp","piston","overload")
 TRAP_KITS = {"spikes":"spike_cassette","steam":"steam_vent","plate":"pressure_plate",
              "electric":"electric_panel","laser":"laser_pair"}
 
@@ -268,7 +269,7 @@ class SteelArt:
 
     @lru_cache(32)
     def enemy_height(self,kind):
-        key = ARCHITECT+"idle" if kind=="architect" else ENEMY_KITS[kind]+"windup"
+        key = "boss/overload_wind" if kind=="architect" else ENEMY_KITS[kind]+"windup"
         a = self.entries[key]
         top = min(self.cells[key,1,r,i].get_bounding_rect().top
                   for r in range(len(a["rows"])) for i in range(a["frames"]))
@@ -283,9 +284,12 @@ class SteelArt:
         clip = ENEMY_CLIPS[state]
         phase = None
         if boss and state in ("windup","attack","recover"):
-            # Keep the existing attack geometry and use a grounded chassis
-            # until the separate phase attack clips are available.
-            clip = "idle"
+            # The AI snapshots the phase at lock. HP may cross a threshold
+            # before impact, so only the shutters consult current health.
+            slot = ("windup","attack","recover").index(state)
+            prefix = "boss/"+ATTACK_KITS[pose.phase-1]+"_"
+            clip = ("wind","active","recover")[slot]
+            phase = t/ATTACK_PROFILES["architect"][slot]
         elif state in ("windup","attack","recover"):
             wind,active,recovery,_ = ATTACK_PROFILES[pose.kind]
             if state=="recover":
@@ -353,6 +357,39 @@ class SteelArt:
             for j in range(1,step*2):
                 pg.draw.rect(dst,green,(x+round(dx*j/10)*z,y+round(dy*j/10)*z,2*z,2*z))
             cross(x+round(dx*step/5)*z,y+round(dy*step/5)*z)
+
+    def boss_impact(self,dst,pos,pose,points,z):
+        """Ground trace on the existing projected attack outline, keyed by cel."""
+        key,i,row,_ = self.enemy_frame(pose)
+        entry = self.entries[key]
+        n = entry["frames"]
+        u,v = entry["sockets"][row][i]["emitter"]
+        x,y = origin(pos,entry["pivot"],z)
+        start = x+u*z,y+v*z
+        if pose.phase==1:
+            # The first point is the sector origin, followed by its curved rim.
+            rim = points[1:]
+            if pose.direction in (1,2):
+                rim = rim[::-1]
+            lo,hi = i*(len(rim)-1)//n,(i+1)*(len(rim)-1)//n
+            trace = rim[lo:hi+1]
+            for point in (trace[0],trace[-1]):
+                pg.draw.line(dst,(144,45,66),start,point,3*z)
+                pg.draw.line(dst,(231,66,74),start,point,z)
+        elif pose.phase==2:
+            # Parallel sled edges terminate at the same cap as the telegraph.
+            a,b,c,d = points
+            trace = (a,b,c,d) if i<3 else (b,c)
+            cap = ((b[0]+c[0])//2,(b[1]+c[1])//2)
+            for width,color in ((7,(12,20,33)),(5,(103,137,160)),(2,(204,228,232))):
+                pg.draw.line(dst,color,start,cap,width*z)
+        else:
+            trace = points
+        pg.draw.lines(dst,(144,45,66),False,trace,4*z)
+        pg.draw.lines(dst,(231,66,74),False,trace,3*z)
+        if i<n-1:
+            pg.draw.lines(dst,(204,228,232),False,trace,z)
+        return trace
 
     def track_shadows(self,dst,pos,z):
         for offset in (-20,19):

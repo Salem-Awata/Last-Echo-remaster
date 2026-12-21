@@ -2,6 +2,7 @@
 from pathlib import Path
 from sprites.blade import ANGLES as BLADE_CELS
 from sprites import architect, excavators, guard, hazards, interceptors, p2, press, ranged, scout, support
+from sprites import architect_attacks as attacks
 from sprites.service import body, arm, TIMES
 import math
 import json
@@ -438,6 +439,12 @@ def main():
         emit("enemies/stack_press_"+action,(56,56),(28,48),times,press.paint(action,P),
              VIEWS,loop=action in ("move","idle"),state=action,priority="P0",wired=True,
              hit_markers=[0] if action=="attack" else [])
+    for phase,weapon in enumerate(attacks.POSES,1):
+        strike = attacks.RING if phase==3 else attacks.STRIKE
+        for stage,times in (("wind",attacks.WIND),("active",strike),("recover",attacks.SETTLE)):
+            emit("boss/"+weapon+"_"+stage,(96,96),(48,80),times,attacks.action(weapon,stage,P),
+                 VIEWS,loop=False,state=stage,phase=phase,priority="P0",wired=True,
+                 hit_markers=[0] if stage=="active" else [])
     for action,times in architect.TIMES.items():
         emit("boss/architect_"+action,(96,96),(48,80),times,architect.chassis(action,P),
              VIEWS,loop=action in ("idle","move"),state=action,priority="P0",wired=True)

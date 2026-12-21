@@ -5,6 +5,8 @@ from weakref import WeakKeyDictionary
 
 from last_echo.assets_config import DEATH_TIME
 from last_echo.enemy_visuals import EnemyPose
+from last_echo.npc_states import ATTACK_PROFILES, update_attack_state
+from types import SimpleNamespace
 from last_echo.steel_art import SteelArt, ROOT
 
 
@@ -48,3 +50,34 @@ class SteelArchitect(unittest.TestCase):
                 self.assertEqual(self.art.core_frame(boss,1),(key,i))
                 g.update_effects(ms/1000+.00001)
             self.assertEqual(self.art.core_frame(boss,1),("boss/core_plates",phase-1))
+
+    def test_locked_attack_exposures(self):
+        from last_echo.enemy_visuals import EnemyAnimations
+        wind,active,recovery,reach = ATTACK_PROFILES["architect"]
+        self.assertEqual(reach,2.1)
+        for pattern,name in enumerate(("clamp","piston","overload"),1):
+            # HP has crossed into phase III while the old attack is locked.
+            enemy = SimpleNamespace(kind="architect",health=5,max_health=100,
+                                    hit_flash=0,attack_timer=0,x=0,y=0,pattern=pattern)
+            animations = EnemyAnimations()
+            hit_count = 0
+            seen = set()
+            for tick in range(2400):
+                hit = update_attack_state(enemy,1,.001)
+                if enemy.attack_phase=="ready":
+                    break
+                hit_count += int(hit)
+                animations.update([enemy],.001)
+                pose = animations.pose_for(enemy)
+                key,i,_,_ = self.art.enemy_frame(pose,enemy)
+                if hit:
+                    self.assertEqual((key,i),("boss/"+name+"_active",0))
+                seen.add((key,i))
+            self.assertEqual(hit_count,1)
+            expected = set()
+            for state,clock in (("wind",wind),("active",active),("recover",recovery)):
+                key = "boss/"+name+"_"+state
+                a = self.art.entries[key]
+                self.assertEqual(sum(a["durations_ms"]),round(clock*1000))
+                expected.update((key,i) for i in range(a["frames"]))
+            self.assertEqual(seen,expected)

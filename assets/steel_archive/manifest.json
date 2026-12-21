@@ -5342,6 +5342,2618 @@
       "wired": true,
       "double": "enemies/stack_press_death_2x.png"
     },
+    "boss/clamp_wind": {
+      "path": "boss/clamp_wind.png",
+      "cell": [
+        96,
+        96
+      ],
+      "pivot": [
+        48,
+        80
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 8,
+      "durations_ms": [
+        150,
+        130,
+        120,
+        110,
+        110,
+        110,
+        130,
+        190
+      ],
+      "sockets": [
+        [
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              81,
+              49
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              82,
+              46
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              83,
+              41
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              85,
+              37
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              87,
+              33
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              88,
+              30
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              89,
+              27
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              89,
+              26
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              81,
+              45
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              82,
+              42
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              83,
+              37
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              85,
+              33
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              87,
+              29
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              88,
+              26
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              89,
+              23
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              89,
+              22
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              15,
+              49
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              14,
+              46
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              13,
+              41
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              11,
+              37
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              9,
+              33
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              8,
+              30
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              7,
+              27
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              7,
+              26
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              15,
+              45
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              14,
+              42
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              13,
+              37
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              11,
+              33
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              9,
+              29
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              8,
+              26
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              7,
+              23
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              7,
+              22
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "wind",
+      "phase": 1,
+      "priority": "P0",
+      "wired": true,
+      "double": "boss/clamp_wind_2x.png"
+    },
+    "boss/clamp_active": {
+      "path": "boss/clamp_active.png",
+      "cell": [
+        96,
+        96
+      ],
+      "pivot": [
+        48,
+        80
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        45,
+        45,
+        50,
+        50,
+        60
+      ],
+      "sockets": [
+        [
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              90,
+              32
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              91,
+              40
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              92,
+              49
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              90,
+              58
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              88,
+              61
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              90,
+              28
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              91,
+              36
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              92,
+              45
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              90,
+              54
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              88,
+              57
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              6,
+              32
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              5,
+              40
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              4,
+              49
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              6,
+              58
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              8,
+              61
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              6,
+              28
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              5,
+              36
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              4,
+              45
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              6,
+              54
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              8,
+              57
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [
+        0
+      ],
+      "loop": false,
+      "state": "active",
+      "phase": 1,
+      "priority": "P0",
+      "wired": true,
+      "double": "boss/clamp_active_2x.png"
+    },
+    "boss/clamp_recover": {
+      "path": "boss/clamp_recover.png",
+      "cell": [
+        96,
+        96
+      ],
+      "pivot": [
+        48,
+        80
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        125,
+        145,
+        185,
+        235,
+        310
+      ],
+      "sockets": [
+        [
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              87,
+              61
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              85,
+              59
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              83,
+              56
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              81,
+              53
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              80,
+              50
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              87,
+              57
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              85,
+              55
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              83,
+              52
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              81,
+              49
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              80,
+              46
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              9,
+              61
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              11,
+              59
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              13,
+              56
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              15,
+              53
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              16,
+              50
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              9,
+              57
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              11,
+              55
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              13,
+              52
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              15,
+              49
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              16,
+              46
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "recover",
+      "phase": 1,
+      "priority": "P0",
+      "wired": true,
+      "double": "boss/clamp_recover_2x.png"
+    },
+    "boss/piston_wind": {
+      "path": "boss/piston_wind.png",
+      "cell": [
+        96,
+        96
+      ],
+      "pivot": [
+        48,
+        80
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 8,
+      "durations_ms": [
+        150,
+        130,
+        120,
+        110,
+        110,
+        110,
+        130,
+        190
+      ],
+      "sockets": [
+        [
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              78,
+              54
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              81,
+              52
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              84,
+              50
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              88,
+              48
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              91,
+              47
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              90,
+              46
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              89,
+              45
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              88,
+              44
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              78,
+              48
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              81,
+              46
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              84,
+              44
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              88,
+              42
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              91,
+              41
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              90,
+              40
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              89,
+              39
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              88,
+              38
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              18,
+              54
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              15,
+              52
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              12,
+              50
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              8,
+              48
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              5,
+              47
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              6,
+              46
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              7,
+              45
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              8,
+              44
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              18,
+              48
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              15,
+              46
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              12,
+              44
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              8,
+              42
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              5,
+              41
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              6,
+              40
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              7,
+              39
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              8,
+              38
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "wind",
+      "phase": 2,
+      "priority": "P0",
+      "wired": true,
+      "double": "boss/piston_wind_2x.png"
+    },
+    "boss/piston_active": {
+      "path": "boss/piston_active.png",
+      "cell": [
+        96,
+        96
+      ],
+      "pivot": [
+        48,
+        80
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        45,
+        45,
+        50,
+        50,
+        60
+      ],
+      "sockets": [
+        [
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              88,
+              45
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              92,
+              47
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              93,
+              48
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              91,
+              49
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              90,
+              50
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              88,
+              39
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              92,
+              41
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              93,
+              42
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              91,
+              43
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              90,
+              44
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              8,
+              45
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              4,
+              47
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              3,
+              48
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              5,
+              49
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              6,
+              50
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              8,
+              39
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              4,
+              41
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              3,
+              42
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              5,
+              43
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              6,
+              44
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [
+        0
+      ],
+      "loop": false,
+      "state": "active",
+      "phase": 2,
+      "priority": "P0",
+      "wired": true,
+      "double": "boss/piston_active_2x.png"
+    },
+    "boss/piston_recover": {
+      "path": "boss/piston_recover.png",
+      "cell": [
+        96,
+        96
+      ],
+      "pivot": [
+        48,
+        80
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        125,
+        145,
+        185,
+        235,
+        310
+      ],
+      "sockets": [
+        [
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              90,
+              51
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              86,
+              52
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              82,
+              53
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              78,
+              54
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              75,
+              55
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              90,
+              45
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              86,
+              46
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              82,
+              47
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              78,
+              48
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              75,
+              49
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              6,
+              51
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              10,
+              52
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              14,
+              53
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              18,
+              54
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              21,
+              55
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              6,
+              45
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              10,
+              46
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              14,
+              47
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              18,
+              48
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              21,
+              49
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "recover",
+      "phase": 2,
+      "priority": "P0",
+      "wired": true,
+      "double": "boss/piston_recover_2x.png"
+    },
+    "boss/overload_wind": {
+      "path": "boss/overload_wind.png",
+      "cell": [
+        96,
+        96
+      ],
+      "pivot": [
+        48,
+        80
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 8,
+      "durations_ms": [
+        150,
+        130,
+        120,
+        110,
+        110,
+        110,
+        130,
+        190
+      ],
+      "sockets": [
+        [
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              72,
+              38
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              74,
+              34
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              77,
+              29
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              79,
+              24
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              81,
+              20
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              82,
+              16
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              84,
+              13
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              85,
+              10
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              72,
+              38
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              74,
+              34
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              77,
+              29
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              79,
+              24
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              81,
+              20
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              82,
+              16
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              84,
+              13
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              85,
+              10
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              24,
+              38
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              22,
+              34
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              19,
+              29
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              17,
+              24
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              15,
+              20
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              14,
+              16
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              12,
+              13
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              11,
+              10
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              24,
+              38
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              22,
+              34
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              19,
+              29
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              17,
+              24
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              15,
+              20
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              14,
+              16
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              12,
+              13
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              11,
+              10
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "wind",
+      "phase": 3,
+      "priority": "P0",
+      "wired": true,
+      "double": "boss/overload_wind_2x.png"
+    },
+    "boss/overload_active": {
+      "path": "boss/overload_active.png",
+      "cell": [
+        96,
+        96
+      ],
+      "pivot": [
+        48,
+        80
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        40,
+        40,
+        40,
+        40,
+        40,
+        50
+      ],
+      "sockets": [
+        [
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              86,
+              11
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              87,
+              14
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              87,
+              19
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              86,
+              23
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              84,
+              29
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              83,
+              32
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              86,
+              11
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              87,
+              14
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              87,
+              19
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              86,
+              23
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              84,
+              29
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              83,
+              32
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              10,
+              11
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              9,
+              14
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              9,
+              19
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              10,
+              23
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              12,
+              29
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              13,
+              32
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              10,
+              11
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              9,
+              14
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              9,
+              19
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              10,
+              23
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              12,
+              29
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              13,
+              32
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [
+        0
+      ],
+      "loop": false,
+      "state": "active",
+      "phase": 3,
+      "priority": "P0",
+      "wired": true,
+      "double": "boss/overload_active_2x.png"
+    },
+    "boss/overload_recover": {
+      "path": "boss/overload_recover.png",
+      "cell": [
+        96,
+        96
+      ],
+      "pivot": [
+        48,
+        80
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        125,
+        145,
+        185,
+        235,
+        310
+      ],
+      "sockets": [
+        [
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              83,
+              33
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              81,
+              35
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              79,
+              36
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              77,
+              38
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              74,
+              40
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              83,
+              33
+            ]
+          },
+          {
+            "core": [
+              50,
+              46
+            ],
+            "emitter": [
+              81,
+              35
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              79,
+              36
+            ]
+          },
+          {
+            "core": [
+              50,
+              45
+            ],
+            "emitter": [
+              77,
+              38
+            ]
+          },
+          {
+            "core": [
+              50,
+              47
+            ],
+            "emitter": [
+              74,
+              40
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              13,
+              33
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              15,
+              35
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              17,
+              36
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              19,
+              38
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              22,
+              40
+            ]
+          }
+        ],
+        [
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              13,
+              33
+            ]
+          },
+          {
+            "core": [
+              46,
+              46
+            ],
+            "emitter": [
+              15,
+              35
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              17,
+              36
+            ]
+          },
+          {
+            "core": [
+              46,
+              45
+            ],
+            "emitter": [
+              19,
+              38
+            ]
+          },
+          {
+            "core": [
+              46,
+              47
+            ],
+            "emitter": [
+              22,
+              40
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "recover",
+      "phase": 3,
+      "priority": "P0",
+      "wired": true,
+      "double": "boss/overload_recover_2x.png"
+    },
     "boss/architect_idle": {
       "path": "boss/architect_idle.png",
       "cell": [

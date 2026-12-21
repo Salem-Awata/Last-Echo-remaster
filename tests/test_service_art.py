@@ -76,7 +76,7 @@ class ServiceArt(unittest.TestCase):
         self.assertEqual(self.keys()[1],"player/halo")
 
     def test_guard(self):
-        self.art.impact(None,(10,10),2,True,.08,0,-1)
+        self.art.impact(None,(10,10),2,True,.13,0,-1)
         self.art.blit.assert_called_once_with(None,"weapons/guard",(10,10),2,2,12)
 
     def test_hurt(self):

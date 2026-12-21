@@ -1,0 +1,19 @@
+idle 2x exact | batch outside palette 0 | full scene outside palette 120201
+run 2x exact | batch outside palette 0 | full scene outside palette 120201
+dash 2x exact | batch outside palette 0 | full scene outside palette 120201
+cut_1 2x exact | batch outside palette 0 | full scene outside palette 120201
+cut_2 2x exact | batch outside palette 0 | full scene outside palette 120201
+dash_strike 2x exact | batch outside palette 0 | full scene outside palette 120201
+hurt 2x exact | batch outside palette 0 | full scene outside palette 120201
+death 2x exact | batch outside palette 0 | full scene outside palette 120201
+spawn 2x exact | batch outside palette 0 | full scene outside palette 120208
+revive 2x exact | batch outside palette 0 | full scene outside palette 120200
+halo 2x exact | batch outside palette 0 | full scene outside palette 120201
+guard 2x exact | batch outside palette 0 | full scene outside palette 120201
+Isolated player and sword lineup 2x exact | outside palette 0
+wave_0000 2x exact | batch outside palette 0 | full scene outside palette 120209
+wave_0116 2x exact | batch outside palette 0 | full scene outside palette 145969
+wave_0164 2x exact | batch outside palette 0 | full scene outside palette 140820
+wave_0188 2x exact | batch outside palette 0 | full scene outside palette 139314
+wave_0372 2x exact | batch outside palette 0 | full scene outside palette 69304
+Wave 1 cleared at tick 372, HP 92

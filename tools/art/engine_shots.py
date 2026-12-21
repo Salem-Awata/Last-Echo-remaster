@@ -81,7 +81,7 @@ def capture(name,angle=0,z=None,attack=False,shop=False):
         return pixels(game.screen)
 
     checked = set()
-    def trace(dst,key,pos,z=1,i=0,r=0):
+    def trace(dst,key,pos,z=1,i=0,r=0,**options):
         seen.add((key,r))
         if key.startswith(("world/","weapons/","player/","enemies/","loot/")):
             assert z==cam.zoom
@@ -91,7 +91,7 @@ def capture(name,angle=0,z=None,attack=False,shop=False):
                 if pixels(art.cells[key,z,r,i]).tobytes()!=expected.tobytes():
                     raise ValueError(f"{name}: bad world cell {key}")
                 checked.add((key,i,r))
-        return original(dst,key,pos,z,i,r)
+        return original(dst,key,pos,z,i,r,**options)
     original = art.blit
     with patch.object(art,"blit",trace):
         native = render(True)

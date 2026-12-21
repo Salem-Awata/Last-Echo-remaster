@@ -1,0 +1,40 @@
+title: 0 unexpected, 19 outside palette in full composite
+play: 0 unexpected, 27 outside palette in full composite
+boss: 0 unexpected, 6635 outside palette in full composite
+hover: 0 unexpected, 0 outside palette in full composite
+Direct steel blits
+boss/architect_idle
+boss/core_plates
+enemies/elite_badge
+enemies/fork_scout_move
+enemies/gate_guard_idle
+enemies/mortar_column_idle
+enemies/relay_idle
+enemies/stack_press_idle
+fx/ambient_motes
+icons/edge
+icons/guard
+icons/overclock
+icons/phoenix
+icons/repair
+player/service_unit_idle
+player/service_unit_spawn
+sky/archive_shaft
+sky/cables
+sky/gantry
+sky/vignette
+traps/electric_panel_inactive
+traps/spike_cassette_inactive
+traps/steam_vent_inactive
+ui/commands
+ui/hud_symbols
+ui/input_caps
+ui/menu_plates
+ui/reticle
+ui/status_chips
+ui/title_logo
+weapons/capacitor_blade
+weapons/forearm
+world/bulkhead
+world/contact_shadow
+world/tread

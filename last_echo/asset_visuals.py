@@ -269,13 +269,13 @@ def warning(surface, points, progress):
     pygame.draw.lines(surface,BORDER,True,points,2)
 
 
-def warning_ring(surface,center,r,progress):
+def warning_ring(surface,center,r,progress,steel=None):
     x,y = center
-    warning(surface,[(x+r*math.cos(i*math.pi/16),y+.5*r*math.sin(i*math.pi/16))
+    (steel.warning if steel else warning)(surface,[(x+r*math.cos(i*math.pi/16),y+.5*r*math.sin(i*math.pi/16))
                      for i in range(32)],progress)
 
 
-def draw_traps(surface,game,view,biome):
+def draw_traps(surface,game,view,biome,steel=None):
     from last_echo.iso_projection import render_world_to_screen
     for tower in game.towers.values():
         if tower.target:
@@ -283,9 +283,9 @@ def draw_traps(surface,game,view,biome):
             w = 49*view.zoom
             rect = pygame.Rect(0,0,w,w/2)
             rect.center = u,v+view.zoomed_half_height
-            warning_ring(surface,rect.center,w/2,1-tower.timer)
+            warning_ring(surface,rect.center,w/2,1-tower.timer,steel)
     from last_echo.traps import draw
-    draw(surface,game,view)
+    draw(surface,game,view,steel)
 
 @lru_cache(64)
 def wood(kind, width):

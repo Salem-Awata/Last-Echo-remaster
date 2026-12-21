@@ -1,0 +1,41 @@
+arc_warning: 0 unexpected, 27 outside palette in full composite
+lane_warning: 0 unexpected, 27 outside palette in full composite
+circle_warning: 0 unexpected, 27 outside palette in full composite
+sentry_lane: 0 unexpected, 27 outside palette in full composite
+mortar_mortar_fire: 0 unexpected, 5171 outside palette in full composite
+boss_death: 0 unexpected, 27 outside palette in full composite
+mortar_impact: 0 unexpected, 27 outside palette in full composite
+kill_burst: 0 unexpected, 27 outside palette in full composite
+dash_wake: 0 unexpected, 27 outside palette in full composite
+Direct steel blits
+boss/architect_death
+enemies/elite_badge
+enemies/fork_scout_move
+enemies/gate_guard_windup
+enemies/mortar_column_fire
+enemies/optic_sentry_attack
+enemies/optic_sentry_windup
+enemies/stack_press_windup
+fx/dash_wake
+fx/mortar_impact
+fx/sentry_beam
+fx/shutdown_core
+fx/shutdown_small
+fx/warning_patterns
+player/service_unit_idle
+player/service_unit_spawn
+sky/archive_shaft
+sky/cables
+sky/gantry
+sky/vignette
+traps/electric_panel_inactive
+ui/commands
+ui/hud_symbols
+ui/input_caps
+ui/reticle
+ui/status_chips
+weapons/capacitor_blade
+weapons/forearm
+world/bulkhead
+world/contact_shadow
+world/tread

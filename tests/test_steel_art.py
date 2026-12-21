@@ -35,6 +35,13 @@ class SteelTest(unittest.TestCase):
         for key,a in self.entries.items():
             if not key.startswith(("enemies/","player/")):
                 continue
+            if key.startswith("enemies/gate_guard_"):
+                self.assertFalse(a["mirror_allowed"])
+                self.assertEqual(a["rows"],["front_right","front_left","rear_right","rear_left"])
+                for direction,row in enumerate(a["sockets"]):
+                    for frame in row:
+                        self.assertEqual(frame["shield"][0]>a["pivot"][0],direction in (0,2))
+                continue
             x = a["pivot"][0]
             for right,left in zip(a["sockets"][:2],a["sockets"][2:]):
                 for frame,mirror in zip(right,left):

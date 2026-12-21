@@ -1,0 +1,23 @@
+idle: 0 unexpected, 120049 outside palette in full composite
+swing: 0 unexpected, 120217 outside palette in full composite
+dash: 0 unexpected, 123227 outside palette in full composite
+shop: 0 unexpected, 67343 outside palette in full composite
+warning: 0 unexpected, 144816 outside palette in full composite
+boss: 0 unexpected, 124315 outside palette in full composite
+coin: 0 unexpected, 120083 outside palette in full composite
+architect: 0 unexpected, 150993 outside palette in full composite
+Direct steel blits
+enemies/fork_scout_idle
+loot/salvage_coin
+player/service_unit_cut_1
+player/service_unit_dash
+player/service_unit_idle
+player/service_unit_spawn
+ui/reticle
+weapons/capacitor_blade
+weapons/cut_1
+weapons/energized
+weapons/forearm
+world/bulkhead
+world/contact_shadow
+world/tread

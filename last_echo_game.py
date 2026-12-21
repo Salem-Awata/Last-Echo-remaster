@@ -209,7 +209,9 @@ class Tower:
         if self.target:
             if math.dist((p.x,p.y),self.target)<.72 and not p.dash_time:
                 g.take_hit("turret",6)
-            g.effects.append(Effect(*self.target,DANGER,.72))
+            impact = Effect(*self.target,DANGER,.72)
+            impact.art_kind = "mortar_impact"
+            g.effects.append(impact)
             self.target = None
             self.timer = 3.5
         elif math.dist((self.x,self.y),(p.x,p.y)) < 4:
@@ -432,7 +434,10 @@ class Game:
             self.room_profiles.setdefault(room,Profile()).observe(
                 p,self.enemies,dt,p.dash_cooldown>before[1],before[0]-p.health)
         self.update_effects(dt)
+        coins = self.rewards.coins
         self.rewards.collect(self.player)
+        if steel and self.rewards.coins>coins:
+            self.player.salvage_time = self.player.clock
         self.check_wave(dt)
 
     def update_player(self, dt, move, attack, aim, dash=False):
@@ -606,6 +611,8 @@ class Game:
                 rx,ry = player.x-enemy.x,player.y-enemy.y
                 if gx*rx+gy*ry > math.hypot(rx,ry)*.32:
                     self.effects.append(Effect(enemy.x,enemy.y,GUARD,.4))
+                    if steel:
+                        steel.blocks[enemy] = self.effects[-1]
                     continue
             damage = round(player.damage * (2+player.rush if player.special else
                             1.5+player.rush if player.swing == "DashAttack" else
@@ -634,7 +641,9 @@ class Game:
                            elite=500 if enemy.kind=="architect" else 150 if enemy.elite else 0)
                 self.rewards.coins += player.bounty
                 self.rewards.drop(enemy.x, enemy.y)
-                self.effects.append(Effect(enemy.x, enemy.y, DANGER, 0.5, 0.4, 2.5))
+                burst = Effect(enemy.x, enemy.y, DANGER, 0.5, 0.4, 2.5)
+                burst.art_kind = "shutdown_small"
+                self.effects.append(burst)
 
     def trap_time(self):
         return (self.player.clock-self.started)/max(0.8, 3.0-.45*((self.wave-1)//5))
@@ -652,6 +661,8 @@ class Game:
                 add.speed *= ENEMY_SPEED_SCALE["drone"]
                 add.base_speed = add.speed
                 add.summoned = True
+                if steel:
+                    add.deployed_at = self.player.clock
                 self.enemies.append(add)
                 made += 1
                 if made == count:
@@ -715,6 +726,8 @@ class Game:
                         if ally is not enemy and math.hypot(enemy.x-ally.x,enemy.y-ally.y)<3:
                             ally.health = min(ally.max_health, ally.health+5)
                             self.effects.append(Effect(ally.x,ally.y,HEAL))
+                            if steel:
+                                self.effects[-1].repair_pair = enemy,ally
             enemy.trail = [(x,y,t-dt) for x,y,t in enemy.trail if t>dt]
             if enemy.kind == "architect":
                 phase = architect_phase(enemy.health, enemy.max_health)
@@ -724,6 +737,9 @@ class Game:
                     enemy.last_phase = phase
                     self.shake = .3
                     self.effects.append(Effect(enemy.x, enemy.y, DANGER, 1.0, .6, 4))
+                    if steel:
+                        self.effects[-1].art_kind = "phase_shock"
+                        steel.shifts[enemy] = phase,self.effects[-1]
                     self.summon_adds(enemy, 2)
             enemy.attack_timer = max(0.0, enemy.attack_timer - dt)
             enemy.hit_flash = max(0.0, enemy.hit_flash - dt)
@@ -770,6 +786,9 @@ class Game:
                             drone.radius = ACTORS["drone"][2]
                             drone.summoned = True
                             self.enemies.append(drone)
+                            if steel:
+                                drone.deployed_at = player.clock
+                                steel.split_attacks[enemy] = enemy.attack_count
                             break
                 if enemy.kind=="ram":
                     hit = False
@@ -973,6 +992,9 @@ def add_soft_light(surface, center, color, radius):
 
 
 def make_background(seed=0):
+    if steel:
+        from last_echo.steel_art import ArchiveBackground
+        return ArchiveBackground(steel)
     return SpaceBackground(seed)
 
 
@@ -996,6 +1018,7 @@ def init_display(seed=0):
     if os.environ.get("LAST_ECHO_ART") == "steel":
         from last_echo.steel_art import SteelArt
         steel = SteelArt()
+        pygame.mouse.set_visible(False)
     clock = pygame.time.Clock()
     title_font = PixelFont(2)
     font = PixelFont(2)
@@ -1120,7 +1143,10 @@ def draw_player(player, cam):
     x, y = actor_foot_anchor(player, cam)
     for tx, ty, life in player.dash_trail:
         px, py = render_world_to_screen(tx, ty, cam)
-        pygame.draw.line(screen,CYAN,(px,py),(px+3*s,py),2)
+        if steel:
+            steel.effect(screen,"fx/dash_wake",(px,py+cam.zoomed_half_height),1-life/.15,int(s))
+        else:
+            pygame.draw.line(screen,CYAN,(px,py),(px+3*s,py),2)
     if steel:
         phase = player.attack_elapsed / player.attack_duration
         active = None
@@ -1152,29 +1178,48 @@ def draw_player(player, cam):
     player.aim_x, player.aim_y = aim
 
 
+def enemy_warning_points(enemy,cam):
+    points = []
+    facing = getattr(enemy, "attack_facing", (1.0, 0.0))
+    for dx,dy in attack_outline(enemy.kind,facing,enemy.pattern):
+        sx,sy = render_world_to_screen(enemy.x+dx,enemy.y+dy,cam)
+        points.append((sx,sy+round(cam.zoomed_half_height)))
+    return points
+
+
 def draw_enemy(enemy, cam, pose=None):
     s = cam.zoom
     x, y = actor_foot_anchor(enemy, cam)
+    rear_edge = None
     if getattr(enemy, "attack_phase", "ready") == "windup":
         windup = ATTACK_PROFILES.get(enemy.kind, ATTACK_PROFILES["stalker"])[0]
         progress = min(1.0, enemy.phase_time / windup)
-        facing = getattr(enemy, "attack_facing", (1.0, 0.0))
-        points = []
         if enemy.kind=="borer":
             u,v = render_world_to_screen(*enemy.target,cam)
-            warning_ring(screen,(u,v+cam.zoomed_half_height),26*s,progress)
+            warning_ring(screen,(u,v+cam.zoomed_half_height),26*s,progress,steel)
         if enemy.kind=="ram":
             pygame.draw.circle(screen,DANGER,(x,y),round(4*s*(1+math.sin(30*progress))),2)
-        for dx, dy in ([] if enemy.kind in ("borer","courier") else attack_outline(enemy.kind, facing, enemy.pattern)):
-            sx, sy = render_world_to_screen(enemy.x + dx, enemy.y + dy, cam)
-            points.append((sx, sy + round(cam.zoomed_half_height)))
+        points = [] if enemy.kind in ("borer","courier") else enemy_warning_points(enemy,cam)
         if len(points) > 2:
-            warning(screen,points,progress)
-    if enemy.kind=="ravager" and enemy.aura<.8:
+            (steel.warning if steel else warning)(screen,points,progress)
+            if steel and enemy.kind=="architect" and enemy.pattern!=3 and pose and pose.direction>=2:
+                rear_edge = points+[points[0]]
+    elif steel and enemy.kind=="architect" and pose and pose.state=="attack":
+        trace = steel.boss_impact(screen,(x,y),pose,enemy_warning_points(enemy,cam),int(s))
+        if pose.direction>=2 and pose.phase!=3:
+            rear_edge = trace
+    if enemy.kind=="ravager" and enemy.aura<.8 and not steel:
         pygame.draw.ellipse(screen,HEAL,(x-102*s,y-51*s,204*s,102*s),3)
         pygame.draw.line(screen,HEAL,(x-6*s,y-45*s),(x+6*s,y-45*s),3)
         pygame.draw.line(screen,HEAL,(x,y-51*s),(x,y-39*s),3)
-    if enemy.kind=="phantom":
+    if steel and enemy.kind=="phantom":
+        if enemy.trail:
+            path = []
+            for px,py,t in enemy.trail:
+                u,v = render_world_to_screen(px,py,cam)
+                path.append((u,v+cam.zoomed_half_height,t))
+            steel.skid_trail(screen,path+[(x,y,0)],int(s))
+    elif enemy.kind=="phantom":
         if getattr(enemy,"attack_phase","")=="windup":
             glow = light(round(27*s),(151,96,238))
             screen.blit(glow,glow.get_rect(center=(x,y-14*s)),special_flags=pygame.BLEND_RGB_ADD)
@@ -1189,27 +1234,55 @@ def draw_enemy(enemy, cam, pose=None):
     shadow = pygame.Rect(x-radius,y-radius//2,2*radius,radius)
     if steel:
         steel.blit(screen,"world/contact_shadow",(x,y),int(s),int(enemy.radius>.27))
+        if enemy.kind=="architect":
+            steel.track_shadows(screen,(x,y),int(s))
     else:
         pygame.draw.ellipse(screen,(19,23,37),shadow)
-    if enemy.elite:
+    if enemy.elite and not steel:
         pygame.draw.ellipse(screen,GUARD,shadow.inflate(8,4),2)
-    if steel and enemy.kind=="stalker":
-        key,i,row = steel.scout(enemy,pose,int(s))
-        steel.blit(screen,key,(x,y),int(s),i,row)
+    lens = None
+    if steel and steel.has_enemy(enemy.kind):
+        if pose is None:
+            from last_echo.enemy_visuals import EnemyPose
+            pose = EnemyPose(enemy.x,enemy.y,enemy.kind,getattr(enemy,"sprite_direction",0),"idle",0)
+        lens = steel.draw_enemy(screen,(x,y),int(s),pose,enemy)
+        if rear_edge:
+            # Near-vertical rear shots can be wholly covered by the chassis.
+            # Keep the outline legible without repainting the solid fill.
+            pygame.draw.lines(screen,DANGER,False,rear_edge,3*int(s))
+            pygame.draw.lines(screen,(204,228,232),False,rear_edge,int(s))
+        if enemy.kind=="ravager":
+            steel.repair_pulse(screen,(x,y),int(s),pose,enemy,lambda ally: actor_foot_anchor(ally,cam))
     else:
         draw_enemy_sprite(screen, enemy, x, y, s, pose)
+    if enemy.elite or enemy.health < enemy.max_health:
+        body_height = ACTORS[getattr(enemy,"skin",enemy.kind)][1]
+        if steel and steel.has_enemy(enemy.kind):
+            body_height = max(body_height,steel.enemy_height(enemy.kind))
     if enemy.elite:
-        top = y-round((ACTORS[getattr(enemy,"skin",enemy.kind)][1]+10)*s)
-        pygame.draw.polygon(screen,GUARD,[(x-7,top),(x,top-8),(x+7,top),(x,top+8)])
+        top = y-round((body_height+10)*s)
+        if steel:
+            steel.elite_badge(screen,(x,top-6*s),int(s))
+        else:
+            pygame.draw.polygon(screen,GUARD,[(x-7,top),(x,top-8),(x+7,top),(x,top+8)])
     if enemy.kind == "ranger" and getattr(enemy,"attack_phase","") == "attack":
         vx,vy = enemy.attack_facing
         end = render_world_to_screen(enemy.x+4.6*vx,enemy.y+4.6*vy,cam)
-        pygame.draw.line(screen,DANGER,(x,y-round(cam.zoomed_half_height)),end,3)
+        if steel:
+            steel.sentry_beam(screen,lens or (x,y-round(cam.zoomed_half_height)),end,
+                             enemy.phase_time/ATTACK_PROFILES["ranger"][1])
+        else:
+            pygame.draw.line(screen,DANGER,lens or (x,y-round(cam.zoomed_half_height)),end,3)
+            if lens:
+                pygame.draw.line(screen,GUARD,lens,end,1)
     if enemy.health < enemy.max_health or enemy.elite:
         w = max(2, round(24 * s))
         h = max(2, round(3 * s))
         ratio = max(0.0, enemy.health / enemy.max_health)
-        bar = pygame.Rect(x - w // 2, y - round((ACTORS[getattr(enemy,"skin",enemy.kind)][1]+7) * s), w, h)
+        bar = pygame.Rect(x - w // 2, y - round((body_height+7) * s), w, h)
+        if steel:
+            steel.meter(screen,"enemy",bar,ratio)
+            return
         pygame.draw.rect(screen, (40, 20, 25), bar)
         pygame.draw.rect(screen, (255, 90, 90),
                          (bar.x, bar.y, round(w * ratio), h))
@@ -1218,6 +1291,19 @@ def draw_enemy(enemy, cam, pose=None):
 def draw_effect(effect, cam):
     sx, sy = render_world_to_screen(effect.x, effect.y, cam)
     ratio = max(0.0, effect.life / effect.max_life)
+    if steel:
+        name = getattr(effect,"art_kind",None)
+        if name:
+            steel.effect(screen,"fx/"+name,(sx,sy+cam.zoomed_half_height),1-ratio,int(cam.zoom))
+        else:
+            # Existing generic cues retain their role colors in stepped sparks.
+            tone = effect.color if ratio>.5 else (135,167,184)
+            for i in range(4):
+                a = i*math.pi/2
+                d = max(3,round(effect.radius*cam.zoomed_half_width))
+                x,y = round(sx+d*math.cos(a)),round(sy+d*.5*math.sin(a))
+                pygame.draw.rect(screen,tone,(x,y,2,2))
+        return
     color = tuple(round(c * ratio) for c in effect.color)
     r = max(1, round(effect.radius * cam.zoomed_half_width))
     pygame.draw.circle(screen, color, (round(sx), round(sy)), r, 2)
@@ -1246,8 +1332,11 @@ def build_render_queue(render_map, game, cam, debug=False):
         if on_screen(sx, sy, margin=max(120, math.ceil(70 * cam.zoom))):
             tower = game.towers.get((round((wx/HALF_WIDTH+wy/HALF_HEIGHT)/2),
                                      round((wy/HALF_HEIGHT-wx/HALF_WIDTH)/2)))
+            frame = tower.frame() if tower else None
+            if steel and tower:
+                frame = steel.mortar_frame(tower,frame)
             add(depth, PROP_LAYER, "prop", (wx, wy, kind, render_map.room_palettes.get((wx, wy), "cold"),
-                                           tower.frame() if tower else None),
+                                           frame),
                 (sx, sy + cam.zoomed_half_height))
 
     for enemy in game.enemies:
@@ -1276,6 +1365,8 @@ def draw_scene(render, game, cam, debug=False, verify=False):
             foreground.append(pygame.Rect(x-24*cam.zoom,y-height*cam.zoom,48*cam.zoom,(height+10)*cam.zoom))
         elif item.kind=="enemy":
             body = pygame.Rect(x-13*cam.zoom,y-39*cam.zoom,26*cam.zoom,40*cam.zoom)
+            if steel and item.data.kind=="architect":
+                body = pygame.Rect(x-39*cam.zoom,y-72*cam.zoom,78*cam.zoom,72*cam.zoom)
             if body.collidelist(foreground)>=0:
                 obscured.add(item.sequence)
     covered = []
@@ -1290,10 +1381,11 @@ def draw_scene(render, game, cam, debug=False, verify=False):
             if pose is None:
                 continue
             x,y = item.foot_anchor
-            if steel and item.data.kind=="stalker":
+            steel_mask = steel and steel.has_enemy(item.data.kind)
+            if steel_mask:
                 from last_echo.steel_art import origin
                 z = int(cam.zoom)
-                key,i,row = steel.scout(item.data,pose,z)
+                key,i,row,_ = steel.enemy_frame(pose,item.data)
                 image = steel.cells[key,z,row,i]
                 box = image.get_rect(topleft=origin((x,y),steel.entries[key]["pivot"],z))
             else:
@@ -1302,13 +1394,15 @@ def draw_scene(render, game, cam, debug=False, verify=False):
             rect = box.clip(screen.get_rect())
             if rect:
                 covered.append((rect,screen.subsurface(rect).convert_alpha(),
-                                image.subsurface(rect.move(-box.x,-box.y))))
-    for rect,original,mask in covered:
+                                image.subsurface(rect.move(-box.x,-box.y)),steel_mask))
+    for rect,original,mask,steel_mask in covered:
         overlay = pygame.Surface(rect.size,pygame.SRCALPHA)
+        # Use the changed pixels and the sprite alpha as a binary intersection.
+        tint = (135,167,184,255) if steel_mask else (191,205,234,130)
         pygame.transform.threshold(overlay,original,None,(0,0,0,255),
-                                   (191,205,234,130),1,screen.subsurface(rect).convert_alpha())
+                                   tint,1,screen.subsurface(rect).convert_alpha())
         overlay.blit(mask,(0,0),special_flags=pygame.BLEND_RGBA_MIN)
-        overlay.fill((191,205,234),special_flags=pygame.BLEND_RGB_MAX)
+        overlay.fill(tint[:3],special_flags=pygame.BLEND_RGB_MAX)
         screen.blit(overlay,rect)
     if verify:
         x,y = actor_foot_anchor(game.player,cam)
@@ -1331,6 +1425,10 @@ def draw_render_item(item, cam, animations=None):
         palette = item.data[3] if len(item.data) > 3 else "cold"
         sx, sy = projected_world(wx, wy, cam)
         if on_screen(sx, sy, margin=max(120, math.ceil(70 * cam.zoom))):
+            if steel and kind=="pillar" and isinstance(item.data[4],tuple):
+                key,index,flash = item.data[4]
+                steel.blit(screen,key,item.foot_anchor,int(cam.zoom),index,flash=flash)
+                return
             if kind == "pillar" and draw_tower(screen, round(sx), round(sy + cam.zoomed_half_height), cam.zoom, palette, item.data[4]):
                 return
             if kind != "pillar" and draw_moon_prop(screen, kind, sx, sy + cam.zoomed_half_height, cam.zoom, palette):
@@ -1346,7 +1444,18 @@ def draw_render_item(item, cam, animations=None):
         pose = animations.pose_for(item.data) if animations else None
         draw_enemy(item.data, cam, pose)
     elif item.kind == "enemy_ghost":
-        draw_enemy_pose(screen, item.data, *item.foot_anchor, cam.zoom)
+        if steel and steel.has_enemy(item.data.kind):
+            z = int(cam.zoom)
+            if item.data.state!="escape" or item.data.elapsed<.15:
+                steel.blit(screen,"world/contact_shadow",item.foot_anchor,z,int(ACTORS[item.data.kind][2]>.27))
+                if item.data.kind=="architect":
+                    steel.track_shadows(screen,item.foot_anchor,z)
+            steel.draw_enemy(screen,item.foot_anchor,z,item.data)
+            if item.data.kind=="architect" and item.data.state=="die":
+                steel.effect(screen,"fx/shutdown_core",(item.foot_anchor[0],item.foot_anchor[1]-25*z),
+                             item.data.elapsed/DEATH_TIME["architect"],z)
+        else:
+            draw_enemy_pose(screen, item.data, *item.foot_anchor, cam.zoom)
 
 
 class RenderMap:
@@ -1491,7 +1600,7 @@ class RenderMap:
 
     def draw_cached_floor(self, cam, debug):
         """Cache small world-space chunks so walking never rebuilds the whole view."""
-        if self.biome=="dusk" and not debug:
+        if self.biome=="dusk" and not debug and not steel:
             islands(screen,cam)
         chunk_size = 256
         key = (cam.zoom, debug)
@@ -1610,23 +1719,41 @@ def purchase(g,i,audio):
         g.denied=(i,pygame.time.get_ticks())
 
 
+def shop_card_state(sold,locked,hover,denied):
+    if denied:
+        return "denied"
+    if sold:
+        return "sold"
+    if locked:
+        return "locked"
+    return "hover" if hover else "idle"
+
+
 def draw_shop(game):
     draw_panel = steel.panel if steel else panel
     draw_button = steel.button if steel else button
     face = steel.fonts[1] if steel else small_font
     draw_panel(screen,pygame.Rect(48,64,544,284))
-    label("CHOOSE ONE",144,86,CYAN,font)
-    label(f"{game.rewards.coins} COINS",520,85,GOLD)
+    if steel:
+        steel.blit(screen,"ui/menu_plates",(320,151),i=5,area=(0,0,320,36))
+    label("CHOOSE ONE",320 if steel else 144,86,CYAN,font)
+    label(f"{game.rewards.coins} COINS",520,85,(255,213,121) if steel else GOLD)
     label("SECTOR UPGRADES",111,106)
     label("SERVICE BAY",98,225)
     cards=game.shop_options+["Repair","Overclock"]
     for i,rect in enumerate(shop_buttons()):
         denied,when=getattr(game,"denied",(-1,0))
         age=pygame.time.get_ticks()-when
-        if denied==i and age<250:
+        rejecting = denied==i and age<250
+        if rejecting:
             rect.x+=round(3*math.sin(age*.12))
         if i>=5:
-            draw_button(screen,rect,"R  REROLL / 5 COINS" if i==5 else "ENTER  CONTINUE >",face)
+            if steel:
+                disabled = i==5 and (game.shop_bought or game.rewards.coins<5)
+                draw_button(screen,rect,"R  REROLL / 5 COINS" if i==5 else "ENTER  CONTINUE",face,
+                            command="reroll" if i==5 else "continue",disabled=disabled)
+            else:
+                draw_button(screen,rect,"R  REROLL / 5 COINS" if i==5 else "ENTER  CONTINUE >",face)
             continue
         key=cards[i]
         price=(0,0,0,SHOP_PRICES["heal"],20)[i]
@@ -1634,12 +1761,27 @@ def draw_shop(game):
         locked=sold or (i<3 and game.shop_bought) or game.rewards.coins<price or (i==3 and game.player.health>=game.player.max_health)
         accent=STEEL if locked else CYAN
         ink=STEEL if locked else TEXT
-        draw_panel(screen,rect)
-        if not locked and rect.collidepoint(pointer()):
-            pygame.draw.rect(screen,CYAN,rect,1)
+        if steel:
+            state = shop_card_state(sold,locked,rect.collidepoint(pointer()),rejecting)
+            rarity = RARITY[WEIGHTS[key]].lower() if i<3 else None
+            steel.card(screen,rect,state,rarity)
+            cap = (rect.left+16,rect.top+16) if i<3 else (rect.left+44,rect.top+29)
+            steel.keycap(screen,cap,"123HB"[i])
+            if rarity:
+                label(rarity.upper(),rect.right-37,rect.top+18,(170,202,210))
+            if locked:
+                accent = ink = (135,167,184)
+        else:
+            draw_panel(screen,rect)
+            if not locked and rect.collidepoint(pointer()):
+                pygame.draw.rect(screen,CYAN,rect,1)
         x,y=rect.centerx,rect.top
-        screen.blit(icon(key,accent),(x-8 if i<3 else rect.left+14,y+10 if i<3 else y+21))
-        label("123HB"[i]+" / "+key,x,y+(39 if i<3 else 14),accent)
+        pos = (x if i<3 else rect.left+22, y+18 if i<3 else y+29)
+        if steel:
+            steel.blit(screen,"icons/"+key.lower(),pos)
+        else:
+            screen.blit(icon(key,accent),(pos[0]-8,pos[1]-8))
+        label(key.upper() if steel else "123HB"[i]+" / "+key,x,y+(39 if i<3 else 14),accent)
         desc=PERKS[key][2] if i<3 else ("Heal 30 HP" if i==3 else "+6 damage next sector")
         label(desc,x,y+(57 if i<3 else 29),ink)
         status = f"{price} COINS"
@@ -1649,7 +1791,13 @@ def draw_shop(game):
             status += " / FULL HP"
         elif game.rewards.coins<price:
             status += " / NEED "+str(price-game.rewards.coins)
-        label(status,x,y+(77 if i<3 else 46),STEEL if locked else GOLD)
+        if steel:
+            if locked and i<3 and not sold:
+                status = "LOCKED"
+            color = (104,214,161) if sold else (135,167,184) if locked else (255,213,121)
+        else:
+            color = STEEL if locked else GOLD
+        label(status,x,y+(77 if i<3 else 46),color)
 
 
 def pointer():
@@ -1694,9 +1842,73 @@ def draw_hitboxes(render_map, game, cam):
     pygame.draw.line(screen,CYAN,start,(end[0],end[1]+cam.zoomed_half_height),1)
 
 
+def draw_instruments(game,render_map):
+    p = game.player
+    def symbol(name,x,y):
+        steel.marker(screen,"ui/hud_symbols",name,(x,y))
+
+    steel.bezel(screen,(8,8,194,58),"vitals")
+    symbol("hp",22,21)
+    symbol("dash",22,37)
+    steel.meter(screen,"hp",(34,16,94,10),p.health/p.max_health)
+    ready = 1-p.dash_cooldown/(DASH_COOLDOWN*game.rewards.dash_multiplier)
+    steel.meter(screen,"dash",(34,32,94,10),ready)
+    label(f"{p.health}/{p.max_health}",164,21)
+    if 0 < p.health <= p.max_health*.2:
+        pygame.draw.rect(screen,ALARM,(32,14,98,14),1)
+    label("READY" if ready>=1 else f"{math.ceil(p.dash_cooldown*10)/10:.1f}s",164,37,CYAN)
+    symbol("coin",22,53)
+    label(game.rewards.coins,53,53,(255,213,121))
+    symbol("threat",110,53)
+    label(f"THREAT {game.threat}",152,53)
+
+    steel.bezel(screen,(211,8,218,43),"wave")
+    symbol("wave",224,22)
+    label(f"WAVE {game.wave}",277,22,TEXT,font)
+    symbol("remaining",330,22)
+    count = len(game.enemies)
+    label(f"{count} LEFT",381,22,TEXT,font if count<100 else small_font)
+    if render_map:
+        label(BIOMES[render_map.biome]["name"],320,41,TEXT)
+
+    steel.bezel(screen,(438,8,194,43),"score")
+    symbol("score",452,20)
+    label(f"SCORE {game.score}",503,20)
+    symbol("streak",563,20)
+    label(f"X{1+max(0,game.streak-1)/10:.1f}",599,20)
+    chips = [name for name,active in (("boost",game.boost),("revival",p.revive),
+             ("shield",p.armor),("flawless",game.clean)) if active]
+    if p.combo_step in (1,2) and (p.attack_time or p.combo_timer):
+        chips.append(f"combo_{p.combo_step}")
+    for i,name in enumerate(chips):
+        steel.marker(screen,"ui/status_chips",name,(452+i*18,38))
+
+    boss = next((e for e in game.enemies if e.kind=="architect"),None)
+    if boss:
+        steel.bezel(screen,(197,352,246,40),"boss")
+        symbol("boss",215,364)
+        label(f"ARCHITECT / PHASE {architect_phase(boss.health,boss.max_health)}",320,364)
+        steel.meter(screen,"boss",(208,375,224,10),boss.health/boss.max_health)
+    elif game.wave==1:
+        steel.bezel(screen,(8,366,460,26),"hint")
+        for cap,x in (("group",24),("mouse_l",115),("mouse_r",218)):
+            steel.marker(screen,"ui/input_caps",cap,(x,379))
+        label("WASD MOVE",65,379)
+        label("HOLD TO FIRE" if LEGACY_PULSE_ENABLED else "HOLD TO SLASH",168,379)
+        label("/ SPACE DASH",268,379)
+        steel.marker(screen,"ui/commands","map",(325,379))
+        label("M MAP",355,379)
+        steel.marker(screen,"ui/commands","pause",(391,379))
+        label("ESC PAUSE",431,379)
+    if game.wave_break and game.state=="playing":
+        label("WAVE CLEARED",320,60,CYAN)
+
+
 def draw_hud(game,render_map=None,cam=None):
+    if steel:
+        return draw_instruments(game,render_map)
     p=game.player
-    draw_panel = steel.panel if steel else panel
+    draw_panel = panel
     draw_panel(screen,pygame.Rect(8,8,183,58))
     for i,(name,ratio,color) in enumerate((("HP",p.health/p.max_health,ALARM),
             ("DASH",1-p.dash_cooldown/(DASH_COOLDOWN*game.rewards.dash_multiplier),CYAN))):
@@ -1733,24 +1945,46 @@ def menu_buttons(kind):
 
 
 def draw_menu(kind, game):
-    panel(screen, pygame.Rect(165, 102, 310, 161))
+    if steel:
+        steel.marker(screen,"ui/menu_plates",{"gameover":"defeat","win":"victory"}.get(kind,kind),(320,184))
+    else:
+        panel(screen, pygame.Rect(165, 102, 310, 161))
     title = {"title": "LAST ECHO", "pause": "PAUSED", "gameover": "GAME OVER",
              "win": "VICTORY"}[kind]
-    image = text_image(big_font, title, TEXT)
-    screen.blit(image, image.get_rect(center=(320, 123)))
+    if steel and kind=="title":
+        steel.blit(screen,"ui/title_logo",(320,122))
+    elif steel:
+        label(title,320,123,TEXT,font)
+    else:
+        image = text_image(big_font, title, TEXT)
+        screen.blit(image, image.get_rect(center=(320, 123)))
     detail = {"title": "ENTER  Random    D  Daily    F  Fixed 42", "pause": f"SEED {game.seed}",
               "gameover": f"WAVE {game.wave}   SCORE {game.score}   SEED {game.seed}",
               "win": f"WAVE {game.wave} COMPLETE   SCORE {game.score}   COINS {game.rewards.coins}"}[kind]
     image = text_image(small_font, detail, CYAN)
-    screen.blit(image, image.get_rect(center=(320, 149)))
+    screen.blit(image, image.get_rect(center=(320, 159 if steel else 149)))
     if kind in ("win","gameover"):
         for i,(name,value) in enumerate(game.breakdown.items()):
             screen.blit(text_image(small_font,f"{name.upper()}   {value}",GUARD),(6,110+i*17))
         screen.blit(text_image(small_font,"LOCAL BEST    /    SEED",CYAN),(480,90))
         for i,(score,seed) in enumerate(game.board):
             screen.blit(text_image(small_font,f"{i+1}.   {score}    /    {seed}",TEXT),(480,110+i*15))
-    for rect, label in menu_buttons(kind):
-        button(screen, rect, label, font)
+    for rect, name in menu_buttons(kind):
+        if steel:
+            command = "menu" if name=="MAIN MENU" else name.lower()
+            steel.button(screen,rect,name,steel.fonts[1],command=command)
+        else:
+            button(screen,rect,name,font)
+
+
+def draw_steel_options(volume,shake,quality):
+    steel.panel(screen,pygame.Rect(142,275,356,48))
+    for x,command,text in ((158,"sound",f"V VOL {volume:.0%}"),
+                           (264,"shake","S SHAKE "+("ON" if shake else "OFF")),
+                           (374,"effects","F3 EFFECTS "+("ON" if quality else "OFF"))):
+        steel.marker(screen,"ui/commands",command,(x,289))
+        label(text,x+14+3*len(text),289)
+    label("LMB Slash    RMB Dash    M Map    F1 Range    F2 State",320,309)
 
 
 # ===========================================================================
@@ -1782,11 +2016,25 @@ class MapGenerationJob:
         return False
 
 
+def draw_loading(wave):
+    steel.marker(screen,"ui/menu_plates","loading",(320,200))
+    steel.blit(screen,"ui/title_logo",(320,151))
+    label("LOADING SECTOR",320,204,TEXT,font)
+    label(f"WAVE {wave or 1}",320,230)
+    steel.cursor(screen,pointer(),"pointer")
+
+
 async def load_game_with_intro(seed, wave, template_override=None):
     """Paint a loading screen and generate cooperatively between steps."""
-    background.draw(screen)
-    loading = big_font.render("LOADING LAST ECHO", True, cyan)
-    screen.blit(loading, (SCREEN_WIDTH // 2 - 150, SCREEN_HEIGHT // 2 - 30))
+    if steel:
+        background.draw(screen,biome=biome_for_wave(wave or 1))
+    else:
+        background.draw(screen)
+    if steel:
+        draw_loading(wave)
+    else:
+        loading = big_font.render("LOADING LAST ECHO", True, cyan)
+        screen.blit(loading, (SCREEN_WIDTH // 2 - 150, SCREEN_HEIGHT // 2 - 30))
     present()
     await asyncio.sleep(0)
     generator = MapGenerator(make_generator_config(wave, template_override))
@@ -1806,20 +2054,46 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
     if steel:
         steel.observe(game,dt)
     render_map.prepare(game.enemies, view.zoom)
-    render_map.enemy_animations.update(game.enemies, dt if menu is None else 0)
-    background.draw(screen, view, seconds)
+    render_map.enemy_animations.update(game.enemies, dt if menu is None else 0,steel=bool(steel))
+    if steel:
+        # The protected side follows the guard vector even while sidestepping.
+        # Save it on the visual snapshot so a fatal hit preserves the facing.
+        for enemy in game.enemies:
+            if enemy.kind=="sentinel" and getattr(enemy,"attack_phase","ready") in ("ready","windup"):
+                render_map.enemy_animations.pose_for(enemy).direction = screen_facing(*enemy.guard)
+    if steel:
+        background.draw(screen,view,seconds,render_map.biome)
+    else:
+        background.draw(screen, view, seconds)
     render_map.draw_cached_floor(view, debug)
 
-    draw_traps(screen,game,view,render_map.biome)
-    if overview:
+    if steel:
+        if quality:
+            steel.ambient(screen,view,render_map.biome,player.clock,game.towers.values())
+        steel.track_environment(game)
+        steel.floor_fx(screen,game,view)
+        for enemy in game.enemies:
+            if hasattr(enemy,"deployed_at"):
+                steel.transient(screen,"arrival",actor_foot_anchor(enemy,view),
+                                player.clock-enemy.deployed_at,int(view.zoom))
+    draw_traps(screen,game,view,render_map.biome,steel)
+    if overview and not steel:
         for i,room in enumerate(game.rooms):
             u,v = render_world_to_screen(*room.center,view)
             pygame.draw.circle(screen,CYAN if i in game.explored else (75,72,92),(u,v),7)
     draw_scene(render_map, game, view, debug)
 
     for effect in game.effects:
+        if steel and getattr(effect,"art_kind",None)=="phase_shock":
+            continue
+        if steel and hasattr(effect,"repair_pair"):
+            ally = effect.repair_pair[1]
+            x,y = actor_foot_anchor(ally,view)
+            steel.transient(screen,"repair_cross",(x+16*view.zoom,y-32*view.zoom),
+                            effect.max_life-effect.life,int(view.zoom))
+            continue
         if steel and (effect.color==GUARD or (effect.color==DANGER and effect.max_life==.2)):
-            at = render_world_to_screen(effect.x,effect.y,view)
+            at = steel.ricochets.get(effect) or render_world_to_screen(effect.x,effect.y,view)
             steel.impact(screen,at,int(view.zoom),effect.color==GUARD,effect.max_life-effect.life,
                          effect.x-player.x,effect.y-player.y)
         else:
@@ -1835,7 +2109,13 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
         pygame.draw.circle(screen, GOLD, (sx, sy + round(view.zoomed_half_height)),
                            max(2, round(3 * view.zoom)))
 
-    if quality:
+    if steel:
+        x,y = actor_foot_anchor(player,view)
+        steel.transient(screen,"pickup_glint",(x+21*view.zoom,y-26*view.zoom),
+                        player.clock-steel.last_glint,int(view.zoom))
+        steel.transient(screen,"repair_cross",(x,y-38*view.zoom),
+                        player.clock-steel.last_repair,int(view.zoom))
+    if quality and not steel:
         atmosphere(game,view,render_map.biome)
     if debug:
         draw_hitboxes(render_map, game, view)
@@ -1846,11 +2126,13 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
         for i in range(6):
             d = 60*(.45-t)
             pygame.draw.circle(screen,GUARD,(u+d*math.cos(i),v+d*math.sin(i)),max(1,int(t*7)))
+    if steel and overview:
+        steel.overview(screen,render_map,game)
     draw_hud(game, render_map, view)
     if game.state == "shop" and menu is None:
         draw_shop(game)
     if steel and menu is None and game.state=="playing":
-        steel.blit(screen,"ui/reticle",pointer(),i=2 if player.attack_cooldown else 1)
+        steel.cursor(screen,pointer(),"busy" if player.attack_cooldown else "ready")
 
 
 async def main():
@@ -2103,7 +2385,9 @@ async def main():
             death_start = (steel.death_start or 0) if steel else getattr(player,"sprite_death_start",0)
             if menu != "gameover" or pygame.time.get_ticks()/1000-death_start >= .8:
                 draw_menu(menu, game)
-            if menu == "pause":
+            if menu == "pause" and steel:
+                draw_steel_options(audio.volume,shake_enabled,quality)
+            elif menu == "pause":
                 panel(screen,pygame.Rect(164,275,312,48))
                 options = f"V  Volume {audio.volume:.0%}    S  Shake {shake_enabled}    F3  Atmosphere {quality}"
                 screen.blit(text_image(small_font,options,CYAN),(175,283))
@@ -2112,9 +2396,8 @@ async def main():
             text = f"UNIT   COOLDOWN {player.attack_cooldown:.2f}   BURST {player.combo_step}"
             text_surface = small_font.render(text, True, (213, 242, 248), (13, 30, 46))
             screen.blit(text_surface, (22, SCREEN_HEIGHT - 82))
-        if steel:
-            gameplay = menu is None and game.state=="playing"
-            pygame.mouse.set_visible(not gameplay)
+        if steel and (menu is not None or game.state!="playing"):
+            steel.cursor(screen,pointer(),"pointer")
         present()
         # Yield to the event loop every frame so the loop stays
         # async-compatible (needed for web builds such as Pygbag).

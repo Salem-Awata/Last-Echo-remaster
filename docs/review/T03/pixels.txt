@@ -1,0 +1,41 @@
+idle: 0 unexpected, 120049 outside palette in full composite
+walk: 0 unexpected, 120049 outside palette in full composite
+windup: 0 unexpected, 120049 outside palette in full composite
+attack: 0 unexpected, 120049 outside palette in full composite
+recover: 0 unexpected, 120049 outside palette in full composite
+flash: 0 unexpected, 120049 outside palette in full composite
+hurt: 0 unexpected, 120049 outside palette in full composite
+settle: 0 unexpected, 120049 outside palette in full composite
+collapse: 0 unexpected, 120049 outside palette in full composite
+die: 0 unexpected, 120049 outside palette in full composite
+lane: 0 unexpected, 120121 outside palette in full composite
+line_shot: 0 unexpected, 120049 outside palette in full composite
+rear_lock: 0 unexpected, 120049 outside palette in full composite
+mortar_idle: 0 unexpected, 144273 outside palette in full composite
+mortar_lock: 0 unexpected, 144228 outside palette in full composite
+mortar_fire: 0 unexpected, 144239 outside palette in full composite
+mortar_recoil: 0 unexpected, 144254 outside palette in full composite
+mortar_hurt: 0 unexpected, 144233 outside palette in full composite
+mortar_break: 0 unexpected, 144365 outside palette in full composite
+mortar_ruin: 0 unexpected, 144449 outside palette in full composite
+Direct steel blits
+enemies/elite_badge
+enemies/mortar_column_break
+enemies/mortar_column_fire
+enemies/mortar_column_hurt
+enemies/mortar_column_idle
+enemies/mortar_column_lock
+enemies/mortar_column_ruin
+enemies/optic_sentry_attack
+enemies/optic_sentry_death
+enemies/optic_sentry_hurt
+enemies/optic_sentry_idle
+enemies/optic_sentry_move
+enemies/optic_sentry_windup
+player/service_unit_idle
+ui/reticle
+weapons/capacitor_blade
+weapons/forearm
+world/bulkhead
+world/contact_shadow
+world/tread

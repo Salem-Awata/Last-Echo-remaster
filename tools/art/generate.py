@@ -1,5 +1,9 @@
 """Generate the review kit with Pillow and integer pixel primitives."""
 from pathlib import Path
+from sprites.blade import ANGLES as BLADE_CELS
+from sprites import architect, excavators, guard, hazards, interceptors, p2, press, ranged, scout, support
+from sprites import architect_attacks as attacks
+from sprites import shaft, shop_icons, instruments, cards, menus, combat_fx, environment_fx
 from sprites.service import body, arm, TIMES
 import math
 import json
@@ -58,7 +62,7 @@ def emit(key,size,pivot,times,paint,rows=("fixed",),**extras):
     path = OUT/(key+".png")
     path.parent.mkdir(parents=True,exist_ok=True)
     sheet.save(path)
-    if key=="ui/font" or key.split("/")[0] in ("world","player","enemies","weapons","loot") and not key.endswith("_master"):
+    if key=="ui/font" or key.split("/")[0] in ("world","player","enemies","weapons","loot","traps","boss","fx") and not key.endswith("_master"):
         target = path.with_name(path.stem+"_2x.png")
         sheet.resize((sheet.width*2,sheet.height*2),Image.Resampling.NEAREST).save(target)
         extras["double"] = target.relative_to(OUT).as_posix()
@@ -190,53 +194,14 @@ def blade(c,f,r):
 
 
 def angled(c,f,r):
-    # Four pixel templates in projected world order. Opposites reflect both axes.
+    # Opposite bearings reflect the authored grid through the hand pivot.
     sign = -1 if r>=4 else 1
-    def points(xy):
-        return [28+sign*v for v in xy]
-    def fill(color,*xy):
-        c.poly(color,*points(xy))
-    def stroke(color,*xy):
-        c.line(color,*points(xy))
-    if r%4==0:
-        tip = (19,10)
-        fill(0,-5,-1,-4,-4,17,6,19,10,13,11)
-        fill(5,4,0,16,6,18,9,13,10,3,5)
-        stroke(15,5,1,16,7,17,8)
-        stroke(3,5,4,13,8)
-        fill(0,0,5,4,-4,7,-2,3,7)
-        stroke(13,1,5,5,-3)
-        stroke(6,-4,-2,1,0)
-    elif r%4==1:
-        tip = (0,14)
-        c.poly(0,*points((-2,-5,2,-5,2,2,4,3,3,11,0,14,-3,11,-4,3,-2,2)))
-        fill(5,-3,4,3,4,2,11,0,13,-2,11)
-        stroke(15,-2,4,-2,10,0,12)
-        stroke(3,1,5,1,10)
-        fill(0,-6,1,6,1,5,4,-5,4)
-        stroke(13,-5,2,5,2)
-        stroke(6,0,-4,0,0)
-    elif r%4==2:
-        tip = (-19,10)
-        fill(0,5,-1,4,-4,-17,6,-19,10,-13,11)
-        fill(5,-4,0,-16,6,-18,9,-13,10,-3,5)
-        stroke(15,-5,1,-16,7,-17,8)
-        stroke(3,-5,4,-13,8)
-        fill(0,0,5,-4,-4,-7,-2,-3,7)
-        stroke(13,-1,5,-5,-3)
-        stroke(6,4,-2,-1,0)
-    else:
-        tip = (-26,0)
-        fill(0,5,-2,5,2,-20,4,-26,0,-20,-4)
-        fill(5,-5,-3,-19,-3,-25,0,-19,3,-5,3)
-        stroke(15,-6,-2,-19,-2,-23,0)
-        stroke(3,-6,1,-18,1)
-        fill(0,-6,-5,-2,-6,-2,6,-6,5)
-        stroke(13,-4,-5,-4,5)
-        stroke(6,4,0,-1,0)
-    c.box(27,27,3,3,12)
-    c.box(28,28,1,1,15)
-    return {"grip":(28,28),"tip":points(tip)}
+    x,y,tip,grid = BLADE_CELS[r%4]
+    for j,line in enumerate(grid.strip().splitlines()):
+        for i,ch in enumerate(line):
+            if ch!=".":
+                c.im.putpixel((28+sign*(x+i),28+sign*(y+j)),P[int(ch,16)])
+    return {"grip":(28,28),"tip":[28+sign*v for v in tip]}
 
 
 def cut(c,f,r,kind="cut_1"):
@@ -464,7 +429,76 @@ def main():
     emit("player/halo",(32,16),(16,8),[120]*4,halo,loop=True)
     for action,times in [("idle",[220,170,210,180]),("windup",[100,90,70,60])]:
         emit("enemies/fork_scout_"+action,(40,40),(20,36),times,actor("scout",action),
-             VIEWS,loop=action=="idle")
+             VIEWS,loop=action=="idle",state=action,priority="P0",wired=True)
+    for action,times in scout.TIMES.items():
+        emit("enemies/fork_scout_"+action,(40,40),(20,36),times,scout.paint(action,P),
+             VIEWS,loop=action=="move",state=action,priority="P0",wired=True,
+             hit_markers=[0] if action=="attack" else [])
+    emit("enemies/elite_badge",(16,16),(8,8),[180,95,115,180],scout.badge(P),
+         loop=True,state="pulse",priority="P0",wired=True)
+    for action,times in press.TIMES.items():
+        emit("enemies/stack_press_"+action,(56,56),(28,48),times,press.paint(action,P),
+             VIEWS,loop=action in ("move","idle"),state=action,priority="P0",wired=True,
+             hit_markers=[0] if action=="attack" else [])
+    for name in shaft.BASES:
+        emit("sky/"+name,(640,400),(0,0),[0],shaft.vault(name,P),state="static",loop=False,
+             priority="P0" if name=="archive_shaft" else "P1",wired=True)
+    for name,paint in (("gantry",shaft.gantry),("cables",shaft.cables)):
+        emit("sky/"+name,(320,200),(0,0),[0],paint,state="static",loop=True,
+             parallax_divisor=shaft.LOOPS[name],priority="P1",wired=True)
+    emit("sky/vignette",(160,100),(0,0),[0],shaft.vignette,state="static",loop=False,corner=[80,50],
+         priority="P1",wired=True)
+    for phase,weapon in enumerate(attacks.POSES,1):
+        strike = attacks.RING if phase==3 else attacks.STRIKE
+        for stage,times in (("wind",attacks.WIND),("active",strike),("recover",attacks.SETTLE)):
+            emit("boss/"+weapon+"_"+stage,(96,96),(48,80),times,attacks.action(weapon,stage,P),
+                 VIEWS,loop=False,state=stage,phase=phase,priority="P0",wired=True,
+                 hit_markers=[0] if stage=="active" else [])
+    for action,times in architect.TIMES.items():
+        emit("boss/architect_"+action,(96,96),(48,80),times,architect.chassis(action,P),
+             VIEWS,loop=action in ("idle","move"),state=action,priority="P0",wired=True)
+    for action,times in architect.SHUTTERS.items():
+        emit("boss/core_"+action,(96,96),(48,80),times,architect.shutters(action,P),
+             VIEWS,loop=False,state=action,priority="P0",wired=True)
+    for label,machine in hazards.MACHINES.items():
+        for state,duration in hazards.TIMES.items():
+            emit("traps/"+label+"_"+state,(48,48),(24,36),[duration]*4,
+                 hazards.paint(machine,state,P),loop=False,state=state,priority="P0",wired=True,
+                 hit_markers=[0,1,2,3] if state=="active" else [])
+    for unit,clips,paint in (("relay",support.RELAY,support.relay),
+                             ("dispatch_unit",support.DISPATCH,support.dispatch)):
+        for action,times in clips.items():
+            emit("enemies/"+unit+"_"+action,(48,48),(24,40),times,paint(action,P),
+                 VIEWS,loop=action in ("move","idle"),state=action,priority="P1",wired=True,
+                 hit_markers=[0] if unit=="relay" and action=="attack" else [])
+    for action,times in excavators.PLOW.items():
+        emit("enemies/rail_plow_"+action,(56,48),(28,40),times,excavators.plow(action,P),
+             VIEWS,loop=action in ("move","idle"),state=action,priority="P1",wired=True,
+             hit_markers=list(range(4)) if action=="attack" else [])
+    for action,times in excavators.DRILL.items():
+        emit("enemies/core_drill_"+action,(48,48),(24,40),times,excavators.drill(action,P),
+             VIEWS,loop=action in ("move","idle"),state=action,priority="P1",wired=True,
+             hit_markers=[0] if action=="attack" else [])
+    for action,times in interceptors.INDEXER.items():
+        emit("enemies/indexer_"+action,(40,40),(20,36),times,interceptors.indexer(action,P),
+             VIEWS,loop=action in ("move","idle"),state=action,priority="P0",wired=True,
+             hit_markers=[0] if action in ("attack","split") else [])
+    for action,times in interceptors.SKID.items():
+        emit("enemies/phase_skid_"+action,(48,48),(24,40),times,interceptors.skid(action,P),
+             VIEWS,loop=action in ("move","idle"),state=action,priority="P1",wired=True,
+             hit_markers=[0] if action=="attack" else [])
+    for action,times in guard.TIMES.items():
+        emit("enemies/gate_guard_"+action,(56,56),(28,48),times,guard.paint(action,P),
+             guard.VIEWS,loop=action in ("move","idle"),state=action,priority="P0",wired=True,
+             hit_markers=[0] if action=="attack" else [])
+    for action,times in ranged.SENTRY.items():
+        emit("enemies/optic_sentry_"+action,(48,48),(24,40),times,ranged.sentry(action,P),
+             VIEWS,loop=action in ("move","idle"),state=action,priority="P0",wired=True,
+             hit_markers=[0] if action=="attack" else [])
+    for action,times in ranged.MORTAR.items():
+        emit("enemies/mortar_column_"+action,(48,72),(24,60),times,ranged.mortar(action,P),
+             loop=action=="idle",state=action,priority="P0",wired=True,
+             hit_markers=[0] if action=="fire" else [])
     emit("weapons/capacitor_blade_master",(32,12),(5,6),[0],blade)
     emit("weapons/capacitor_blade",(56,56),(28,28),[0],angled,ANGLES[::2])
     emit("weapons/energized",(56,56),(28,28),[42,42],charged,ANGLES[::2])
@@ -488,7 +522,15 @@ def main():
     emit("ui/reticle",(17,17),(8,8),[0]*3,reticle,
          states=["pointer","ready","busy"],hotspots=[[1,1],[8,8],[8,8]])
     emit("ui/font",(6,8),(0,0),[0]*16,glyph,list(range(6)),ascii_start=32,fallback_index=95)
-    emit("icons/edge",(16,16),(8,8),[0],edge)
+    for name in ("edge", *shop_icons.GRIDS):
+        emit("icons/"+name,(16,16),(8,8),[0],edge if name=="edge" else shop_icons.stamp(name),
+             state="icon",loop=False,priority="P0",wired=True)
+    instruments.export(emit)
+    cards.export(emit)
+    menus.export(emit)
+    combat_fx.export(emit)
+    environment_fx.export(emit)
+    p2.export(emit,P)
     data = dict(palette=HEX,screen=[640,400],diamond=[48,24],
                 layout="Columns per row. Zero ms holds a static cell. Sockets indexed [row][frame].",
                 angles="World degrees from +column toward +row. Project (24*(dx-dy),12*(dx+dy)).",

@@ -222,6 +222,8 @@ def body(action,palette):
             put("..hh..\n..hh..\nhhhhhh\nhhhhhh\n..hh..\n..hh..",x-3,y+1)
         if action=="hurt" and f==0:
             put("wwwwww\n.wwww",x,y-6)
+        if not rear and action!="death":
+            put(HIP,h-8,v-3)
         if not rear or action=="death":
             put(GLOVE,h-4,v-2)
         shoulder = (h-9,v-1) if rear else (h-10,v-2)

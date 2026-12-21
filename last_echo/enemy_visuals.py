@@ -119,8 +119,9 @@ class EnemyAnimations:
     def __init__(self):
         self.live = {}
         self.departed = []
+        self.couriers = {}
 
-    def update(self, enemies, dt):
+    def update(self, enemies, dt, steel=False):
         current = {}
         for enemy in enemies:
             key = id(enemy)
@@ -144,7 +145,11 @@ class EnemyAnimations:
         ]
         for key, previous in self.live.items():
             if key not in current:
-                self.departed.append(replace(previous,state="die",elapsed=0))
+                courier = self.couriers.get(key)
+                state = "escape" if steel and courier and courier.escape<=0 else "die"
+                self.departed.append(replace(previous,state=state,elapsed=0))
+        if steel:
+            self.couriers = {id(e):e for e in enemies if e.kind=="courier"}
         self.live = current
 
     def pose_for(self, enemy):

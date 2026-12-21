@@ -1,0 +1,231 @@
+..F...........F...........................F.... [ 38%]
+.F..F..................F...........F.F................ [ 82%]
+.....................                                                    [100%]
+================================== FAILURES ===================================
+___________________________ AssetUsage.test_sheets ____________________________
+
+self = <tests.test_asset_usage.AssetUsage testMethod=test_sheets>
+
+    def test_sheets(self):
+        for path in art.RUNTIME_SHEETS:
+            self.assertTrue((art.ROOT / path).is_file(), path)
+        for clips in art.STRIPS.values():
+            for path, w, h, count in clips.values():
+                image = pygame.image.load(art.ROOT / path)
+                self.assertEqual(image.get_size(), (w * count, h), path)
+        for skin, (path, (w,h), rows, clips) in art.DIRECTIONAL.items():
+            cols, lines = art.GRID_SIZE[skin]
+            self.assertEqual(pygame.image.load(path).get_size(), (cols*w, lines*h))
+            self.assertEqual(len(set(rows)), 8 if skin=="ravager" else 4)
+            for start, count in clips.values():
+                self.assertGreater(count, 0)
+                for row in rows:
+                    self.assertLessEqual(row + (start+count-1)//cols, lines-1)
+        w,h,n,rows = art.KNIGHT_GRID
+>       for path, size in [(art.GATE,(160,59)), (art.MOSS,(576,384)), (art.ATLAS,(320,320)), (art.TOWER,(512,384)),
+                            ^^^^^^^^
+                           (art.CASTLE,(2560,416)),
+                           *((p,(w*n,h*rows)) for p in art.KNIGHT_FILES.values())]:
+E                          AttributeError: module 'last_echo.assets_config' has no attribute 'GATE'. Did you mean: 'SLATE'?
+
+tests\test_asset_usage.py:28: AttributeError
+________________________ CueTests.test_hue_separation _________________________
+
+self = <tests.test_cues.CueTests testMethod=test_hue_separation>
+
+    def test_hue_separation(self):
+        for a,b in itertools.combinations(CUES,2):
+            for x,y in itertools.product(CUES[a],CUES[b]):
+                h,s,_ = colorsys.rgb_to_hsv(*x)
+                k,t,_ = colorsys.rgb_to_hsv(*y)
+                if min(s,t) > .05:
+>                   self.assertGreater(min(abs(h-k),1-abs(h-k))*360,9,(a,b,x,y))
+E                   AssertionError: 0.0 not greater than 9 : ('damage', 'protected', (204, 228, 232), (204, 228, 232))
+
+tests\test_cues.py:14: AssertionError
+_____________________ RoomBot.test_roles (role='courier') _____________________
+
+self = <tests.test_echo_mind.RoomBot testMethod=test_roles>
+
+    def test_roles(self):
+        for kind in ACTORS:
+            with self.subTest(role=kind):
+                g = arena(kind)
+                pair = g.enemies[:]
+                warnings = {}
+                recoveries = set()
+                moved = set()
+                hits = 0
+                stacked = 0
+                original = g.take_hit
+                def check_hit(source,damage):
+                    nonlocal hits
+                    self.assertTrue(any(e.kind==source and e.attack_phase=="attack" and
+                                        warnings.get(e,0)>=int(60*ATTACK_PROFILES[source][0])-1
+                                        for e in g.enemies))
+                    hits += 1
+                    original(source,damage)
+                g.take_hit = check_hit
+                for i in range(360):
+                    g.player.health = 100
+                    old = {e:(e.x,e.y) for e in g.enemies}
+                    g.update_enemies(1/60)
+                    for e in old:
+                        self.assertLess(math.dist(old[e],(e.x,e.y)),.23)
+                        if math.dist((e.start_x,e.start_y),(e.x,e.y))>.45:
+                            moved.add(e)
+                        if e.attack_phase=="windup":
+                            warnings[e] = warnings.get(e,0)+1
+                        if e.attack_phase=="recover":
+                            recoveries.add(e)
+                            warnings[e] = 0
+                    a,b = pair
+                    stacked = stacked+1 if math.hypot(a.x-b.x,a.y-b.y)<.2 else 0
+                    self.assertLess(stacked,12)
+                self.assertTrue(all(e in moved for e in pair))
+                if kind!="stag":
+>                   self.assertGreater(hits,0)
+E                   AssertionError: 0 not greater than 0
+
+tests\test_echo_mind.py:61: AssertionError
+___________ TemplateTests.test_each_template_stamps_in_sample_seeds ___________
+
+self = <tests.test_last_echo.TemplateTests testMethod=test_each_template_stamps_in_sample_seeds>
+
+    def test_each_template_stamps_in_sample_seeds(self):
+        template_waves = {"foundry": 3, "reactor": 7, "depot": 13,
+                          "killbox": 17, "boss": 10}
+        seen = set()
+        for key, wave in template_waves.items():
+            for seed in range(5):
+                gen = MapGenerator(GeneratorConfig(
+                    room_count=rooms_for_wave(wave), wave=wave))
+                gen.generate(seed)
+                for (_rid, stamped_key, _ori, _placed) in gen.stamped:
+                    if stamped_key == key:
+                        seen.add(key)
+>       self.assertEqual(seen, set(template_waves))
+E       AssertionError: Items in the second set but not the first:
+E       'depot'
+E       'foundry'
+E       'killbox'
+E       'reactor'
+
+tests\test_last_echo.py:236: AssertionError
+------------------------------ Captured log call ------------------------------
+WARNING  last_echo.mapgen:mapgen.py:1101 seed 0 room 0: template cross failed validation in all orientations; fell back to an EMPTY room
+WARNING  last_echo.mapgen:mapgen.py:1101 seed 0 room 2: template cross failed validation in all orientations; fell back to an EMPTY room
+WARNING  last_echo.mapgen:mapgen.py:1101 seed 2 room 0: template cross failed validation in all orientations; fell back to an EMPTY room
+WARNING  last_echo.mapgen:mapgen.py:1101 seed 2 room 1: template cross failed validation in all orientations; fell back to an EMPTY room
+WARNING  last_echo.mapgen:mapgen.py:1101 seed 2 room 2: template cross failed validation in all orientations; fell back to an EMPTY room
+WARNING  last_echo.mapgen:mapgen.py:1101 seed 4 room 2: template cross failed validation in all orientations; fell back to an EMPTY room
+WARNING  last_echo.mapgen:mapgen.py:1101 seed 0 room 1: template stacks failed validation in all orientations; fell back to an EMPTY room
+WARNING  last_echo.mapgen:mapgen.py:1101 seed 1 room 4: template stacks failed validation in all orientations; fell back to an EMPTY room
+WARNING  last_echo.mapgen:mapgen.py:1101 seed 1 room 6: template stacks failed validation in all orientations; fell back to an EMPTY room
+WARNING  last_echo.mapgen:mapgen.py:1101 seed 2 room 4: template stacks failed validation in all orientations; fell back to an EMPTY room
+WARNING  last_echo.mapgen:mapgen.py:1101 seed 2 room 7: template stacks failed validation in all orientations; fell back to an EMPTY room
+WARNING  last_echo.mapgen:mapgen.py:1101 seed 3 room 1: template stacks failed validation in all orientations; fell back to an EMPTY room
+WARNING  last_echo.mapgen:mapgen.py:1101 seed 3 room 4: template stacks failed validation in all orientations; fell back to an EMPTY room
+WARNING  last_echo.mapgen:mapgen.py:1101 seed 3 room 5: template stacks failed validation in all orientations; fell back to an EMPTY room
+WARNING  last_echo.mapgen:mapgen.py:1101 seed 3 room 6: template stacks failed validation in all orientations; fell back to an EMPTY room
+WARNING  last_echo.mapgen:mapgen.py:1101 seed 4 room 2: template stacks failed validation in all orientations; fell back to an EMPTY room
+WARNING  last_echo.mapgen:mapgen.py:1101 seed 4 room 6: template stacks failed validation in all orientations; fell back to an EMPTY room
+WARNING  last_echo.mapgen:mapgen.py:1101 seed 4 room 7: template stacks failed validation in all orientations; fell back to an EMPTY room
+_______ TemplateTests.test_native_room_minimum_and_iterable_generation ________
+
+self = <tests.test_last_echo.TemplateTests testMethod=test_native_room_minimum_and_iterable_generation>
+
+    def test_native_room_minimum_and_iterable_generation(self):
+        for wave in (3, 7, 13, 17, 10):
+            gen = MapGenerator(GeneratorConfig(
+                room_count=rooms_for_wave(wave), wave=wave))
+            gen.generate(42)
+            for room in gen.rooms:
+                if room.room_type in ("arena", "boss"):
+>                   self.assertGreaterEqual(room.w, 18)
+E                   AssertionError: 12 not greater than or equal to 18
+
+tests\test_last_echo.py:267: AssertionError
+------------------------------ Captured log call ------------------------------
+WARNING  last_echo.mapgen:mapgen.py:1101 seed 42 room 0: template cross failed validation in all orientations; fell back to an EMPTY room
+WARNING  last_echo.mapgen:mapgen.py:1101 seed 42 room 1: template cross failed validation in all orientations; fell back to an EMPTY room
+____________________ TemplateTests.test_template_for_wave _____________________
+
+self = <tests.test_last_echo.TemplateTests testMethod=test_template_for_wave>
+
+    def test_template_for_wave(self):
+        self.assertEqual(template_for_wave(1, "arena"), "foundry")
+        self.assertEqual(template_for_wave(5, "boss"), "boss")
+>       self.assertIsNone(template_for_wave(5, "arena"))
+E       AssertionError: 'stacks' is not None
+
+tests\test_last_echo.py:195: AssertionError
+______________ StepZeroTests.test_boss_template_every_fifth_wave ______________
+
+self = <tests.test_last_echo_step0.StepZeroTests testMethod=test_boss_template_every_fifth_wave>
+
+    def test_boss_template_every_fifth_wave(self):
+        for wave in (5, 10, 15, 20, 25, 30):
+            self.assertEqual(template_for_wave(wave, "boss"), "boss")
+>           self.assertIsNone(template_for_wave(wave, "arena"))
+E           AssertionError: 'stacks' is not None
+
+tests\test_last_echo_step0.py:43: AssertionError
+______________________________ Rework.test_light ______________________________
+
+self = <tests.test_rework.Rework testMethod=test_light>
+
+    def test_light(self):
+>       self.assertEqual(g.vignette().get_size(),(1280,800))
+E       AssertionError: Tuples differ: (640, 400) != (1280, 800)
+E
+E       First differing element 0:
+E       640
+E       1280
+E
+E       - (640, 400)
+E       + (1280, 800)
+
+tests\test_rework.py:48: AssertionError
+_____________________________ Rework.test_replay ______________________________
+
+self = <tests.test_rework.Rework testMethod=test_replay>
+
+    def test_replay(self):
+        game = g.Game(42)
+        def replay():
+            p = game.player = g.Player(*game.generator.spawn)
+            trace = []
+            for i in range(90):
+                game.update_player(1/60, (0, 0), i in (0, 24, 60),
+                                   (p.x-1, p.y-1), i == 60)
+                trace.append((g.hunter_state(p), g.hunter_frame(p), p.left))
+            return trace
+>       baseline = replay()
+                   ^^^^^^^^
+
+tests\test_rework.py:16:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    def replay():
+        p = game.player = g.Player(*game.generator.spawn)
+        trace = []
+        for i in range(90):
+            game.update_player(1/60, (0, 0), i in (0, 24, 60),
+                               (p.x-1, p.y-1), i == 60)
+>           trace.append((g.hunter_state(p), g.hunter_frame(p), p.left))
+                          ^^^^^^^^^^^^^^
+E           AttributeError: module 'last_echo_game' has no attribute 'hunter_state'
+
+tests\test_rework.py:14: AttributeError
+=========================== short test summary info ===========================
+FAILED tests/test_asset_usage.py::AssetUsage::test_sheets - AttributeError: m...
+FAILED tests/test_cues.py::CueTests::test_hue_separation - AssertionError: 0....
+SUBFAILED(role='courier') tests/test_echo_mind.py::RoomBot::test_roles - Asse...
+FAILED tests/test_last_echo.py::TemplateTests::test_each_template_stamps_in_sample_seeds
+FAILED tests/test_last_echo.py::TemplateTests::test_native_room_minimum_and_iterable_generation
+FAILED tests/test_last_echo.py::TemplateTests::test_template_for_wave - Asser...
+FAILED tests/test_last_echo_step0.py::StepZeroTests::test_boss_template_every_fifth_wave
+FAILED tests/test_rework.py::Rework::test_light - AssertionError: Tuples diff...
+FAILED tests/test_rework.py::Rework::test_replay - AttributeError: module 'la...
+9 failed, 114 passed, 114 subtests passed in 44.81s

@@ -1,0 +1,77 @@
+clamp_wind_1: 0 unexpected, 124315 outside palette in full composite
+clamp_wind_2: 0 unexpected, 124315 outside palette in full composite
+clamp_wind_3: 0 unexpected, 124315 outside palette in full composite
+clamp_wind_4: 0 unexpected, 124315 outside palette in full composite
+clamp_wind_5: 0 unexpected, 124315 outside palette in full composite
+clamp_wind_6: 0 unexpected, 124315 outside palette in full composite
+clamp_wind_7: 0 unexpected, 124315 outside palette in full composite
+clamp_wind_8: 0 unexpected, 124315 outside palette in full composite
+clamp_active_1: 0 unexpected, 124315 outside palette in full composite
+clamp_active_2: 0 unexpected, 124315 outside palette in full composite
+clamp_active_3: 0 unexpected, 124315 outside palette in full composite
+clamp_active_4: 0 unexpected, 124315 outside palette in full composite
+clamp_active_5: 0 unexpected, 124315 outside palette in full composite
+clamp_recover_1: 0 unexpected, 124315 outside palette in full composite
+clamp_recover_2: 0 unexpected, 124315 outside palette in full composite
+clamp_recover_3: 0 unexpected, 124315 outside palette in full composite
+clamp_recover_4: 0 unexpected, 124315 outside palette in full composite
+clamp_recover_5: 0 unexpected, 124315 outside palette in full composite
+piston_wind_1: 0 unexpected, 124387 outside palette in full composite
+piston_wind_2: 0 unexpected, 124387 outside palette in full composite
+piston_wind_3: 0 unexpected, 124387 outside palette in full composite
+piston_wind_4: 0 unexpected, 124387 outside palette in full composite
+piston_wind_5: 0 unexpected, 124387 outside palette in full composite
+piston_wind_6: 0 unexpected, 124387 outside palette in full composite
+piston_wind_7: 0 unexpected, 124387 outside palette in full composite
+piston_wind_8: 0 unexpected, 124387 outside palette in full composite
+piston_active_1: 0 unexpected, 124387 outside palette in full composite
+piston_active_2: 0 unexpected, 124387 outside palette in full composite
+piston_active_3: 0 unexpected, 124387 outside palette in full composite
+piston_active_4: 0 unexpected, 124387 outside palette in full composite
+piston_active_5: 0 unexpected, 124387 outside palette in full composite
+piston_recover_1: 0 unexpected, 124387 outside palette in full composite
+piston_recover_2: 0 unexpected, 124387 outside palette in full composite
+piston_recover_3: 0 unexpected, 124387 outside palette in full composite
+piston_recover_4: 0 unexpected, 124387 outside palette in full composite
+piston_recover_5: 0 unexpected, 124387 outside palette in full composite
+overload_wind_1: 0 unexpected, 124387 outside palette in full composite
+overload_wind_2: 0 unexpected, 124387 outside palette in full composite
+overload_wind_3: 0 unexpected, 124387 outside palette in full composite
+overload_wind_4: 0 unexpected, 124387 outside palette in full composite
+overload_wind_5: 0 unexpected, 124387 outside palette in full composite
+overload_wind_6: 0 unexpected, 124387 outside palette in full composite
+overload_wind_7: 0 unexpected, 124387 outside palette in full composite
+overload_wind_8: 0 unexpected, 124387 outside palette in full composite
+overload_active_1: 0 unexpected, 124387 outside palette in full composite
+overload_active_2: 0 unexpected, 124387 outside palette in full composite
+overload_active_3: 0 unexpected, 124387 outside palette in full composite
+overload_active_4: 0 unexpected, 124387 outside palette in full composite
+overload_active_5: 0 unexpected, 124387 outside palette in full composite
+overload_active_6: 0 unexpected, 124387 outside palette in full composite
+overload_recover_1: 0 unexpected, 124387 outside palette in full composite
+overload_recover_2: 0 unexpected, 124387 outside palette in full composite
+overload_recover_3: 0 unexpected, 124387 outside palette in full composite
+overload_recover_4: 0 unexpected, 124387 outside palette in full composite
+overload_recover_5: 0 unexpected, 124387 outside palette in full composite
+clamp_wind_8_rear: 0 unexpected, 124315 outside palette in full composite
+clamp_active_3_rear: 0 unexpected, 124315 outside palette in full composite
+piston_wind_8_rear: 0 unexpected, 124387 outside palette in full composite
+piston_active_3_rear: 0 unexpected, 124387 outside palette in full composite
+Direct steel blits
+boss/clamp_active
+boss/clamp_recover
+boss/clamp_wind
+boss/core_plates
+boss/overload_active
+boss/overload_recover
+boss/overload_wind
+boss/piston_active
+boss/piston_recover
+boss/piston_wind
+player/service_unit_spawn
+ui/reticle
+weapons/capacitor_blade
+weapons/forearm
+world/bulkhead
+world/contact_shadow
+world/tread

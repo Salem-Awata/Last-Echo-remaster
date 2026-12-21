@@ -136,6 +136,10 @@ def silhouettes():
             pic = preview.cell("enemies/optic_sentry_idle")
         elif name=="sentinel" and "enemies/gate_guard_idle" in preview.INFO:
             pic = preview.cell("enemies/gate_guard_idle")
+        elif name=="drone" and "enemies/indexer_idle" in preview.INFO:
+            pic = preview.cell("enemies/indexer_idle")
+        elif name=="phantom" and "enemies/phase_skid_idle" in preview.INFO:
+            pic = preview.cell("enemies/phase_skid_idle")
         else:
             src,_ = sprite(name,"idle",0,False,game.ACTORS[name][1])
             pic = Image.frombytes("RGBA",src.get_size(),pg.image.tobytes(src,"RGBA"))

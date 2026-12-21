@@ -35,6 +35,42 @@ class SteelEnemies(unittest.TestCase):
                              [0,1,2,3] if kind=="sentinel" else [0,2,1,3])
             self.assertEqual(frame("walk",0)[0],prefix+"move")
 
+    def test_rotor_and_skids_are_connected(self):
+        for kind in ("drone","phantom"):
+            for clip in ("idle","windup","hurt"):
+                key = ENEMY_KITS[kind]+clip
+                entry = self.art.entries[key]
+                sheet = pg.image.load(str(ROOT/entry["path"]))
+                w,h = entry["cell"]
+                for j in range(4):
+                    for i in range(entry["frames"]):
+                        mask = pg.mask.from_surface(sheet.subsurface(i*w,j*h,w,h))
+                        self.assertEqual(len(mask.connected_components()),1,(key,j,i))
+
+    def test_split_only_on_successful_replication(self):
+        import last_echo_game as game
+        self.art.split_attacks = {}
+        for blocked in (True,False):
+            g = game.Game(42,1)
+            p = g.player
+            e = game.Enemy(p.x,p.y,1)
+            e.kind = e.skin = "drone"
+            e.attack_phase,e.phase_time,e.attack_count = "windup",.645,0
+            e.attack_facing = (0,1)
+            p.x -= 2
+            g.enemies = [e]
+            with patch.object(game,"steel",self.art), patch.object(g,"walkable_at",return_value=not blocked):
+                g.update_enemies(.01)
+            self.assertEqual(len(g.enemies),1 if blocked else 2)
+            pose = EnemyPose(e.x,e.y,e.kind,0,"attack",0)
+            if not blocked:
+                for i,t in enumerate((0,.07,.15,.23)):
+                    pose.elapsed = t
+                    self.assertEqual(self.art.enemy_frame(pose,e)[:2],("enemies/indexer_split",i))
+                self.assertEqual(self.art.enemy_frame(pose,g.enemies[1])[0],"enemies/indexer_attack")
+                e.attack_count += 1
+            self.assertEqual(self.art.enemy_frame(pose,e)[0],"enemies/indexer_attack")
+
     def test_flash_mask(self):
         for prefix in ENEMY_KITS.values():
             entry = self.art.entries[prefix+"hurt"]

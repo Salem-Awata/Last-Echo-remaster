@@ -1,0 +1,50 @@
+indexer_idle: 0 unexpected, 120049 outside palette in full composite
+indexer_walk: 0 unexpected, 120049 outside palette in full composite
+indexer_windup: 0 unexpected, 120049 outside palette in full composite
+indexer_attack: 0 unexpected, 120049 outside palette in full composite
+indexer_recover: 0 unexpected, 120049 outside palette in full composite
+indexer_flash: 0 unexpected, 120049 outside palette in full composite
+indexer_hurt: 0 unexpected, 120049 outside palette in full composite
+indexer_settle: 0 unexpected, 120049 outside palette in full composite
+indexer_collapse: 0 unexpected, 120049 outside palette in full composite
+indexer_die: 0 unexpected, 120049 outside palette in full composite
+skid_idle: 0 unexpected, 120049 outside palette in full composite
+skid_walk: 0 unexpected, 120049 outside palette in full composite
+skid_windup: 0 unexpected, 120049 outside palette in full composite
+skid_attack: 0 unexpected, 120049 outside palette in full composite
+skid_recover: 0 unexpected, 120049 outside palette in full composite
+skid_flash: 0 unexpected, 120049 outside palette in full composite
+skid_hurt: 0 unexpected, 120049 outside palette in full composite
+skid_settle: 0 unexpected, 120049 outside palette in full composite
+skid_collapse: 0 unexpected, 120049 outside palette in full composite
+skid_die: 0 unexpected, 120049 outside palette in full composite
+indexer_wreck: 0 unexpected, 120049 outside palette in full composite
+swarm: 0 unexpected, 120049 outside palette in full composite
+skid_dash: 0 unexpected, 120049 outside palette in full composite
+split_0: 0 unexpected, 120049 outside palette in full composite
+split_1: 0 unexpected, 120049 outside palette in full composite
+split_2: 0 unexpected, 120049 outside palette in full composite
+split_3: 0 unexpected, 120049 outside palette in full composite
+split_4: 0 unexpected, 120049 outside palette in full composite
+split_5: 0 unexpected, 120049 outside palette in full composite
+Direct steel blits
+enemies/indexer_attack
+enemies/indexer_death
+enemies/indexer_hurt
+enemies/indexer_idle
+enemies/indexer_move
+enemies/indexer_split
+enemies/indexer_windup
+enemies/phase_skid_attack
+enemies/phase_skid_death
+enemies/phase_skid_hurt
+enemies/phase_skid_idle
+enemies/phase_skid_move
+enemies/phase_skid_windup
+player/service_unit_idle
+ui/reticle
+weapons/capacitor_blade
+weapons/forearm
+world/bulkhead
+world/contact_shadow
+world/tread

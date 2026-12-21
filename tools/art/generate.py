@@ -1,7 +1,7 @@
 """Generate the review kit with Pillow and integer pixel primitives."""
 from pathlib import Path
 from sprites.blade import ANGLES as BLADE_CELS
-from sprites import guard, p2, press, ranged, scout
+from sprites import guard, interceptors, p2, press, ranged, scout
 from sprites.service import body, arm, TIMES
 import math
 import json
@@ -437,6 +437,14 @@ def main():
     for action,times in press.TIMES.items():
         emit("enemies/stack_press_"+action,(56,56),(28,48),times,press.paint(action,P),
              VIEWS,loop=action in ("move","idle"),state=action,priority="P0",wired=True,
+             hit_markers=[0] if action=="attack" else [])
+    for action,times in interceptors.INDEXER.items():
+        emit("enemies/indexer_"+action,(40,40),(20,36),times,interceptors.indexer(action,P),
+             VIEWS,loop=action in ("move","idle"),state=action,priority="P0",wired=True,
+             hit_markers=[0] if action in ("attack","split") else [])
+    for action,times in interceptors.SKID.items():
+        emit("enemies/phase_skid_"+action,(48,48),(24,40),times,interceptors.skid(action,P),
+             VIEWS,loop=action in ("move","idle"),state=action,priority="P1",wired=True,
              hit_markers=[0] if action=="attack" else [])
     for action,times in guard.TIMES.items():
         emit("enemies/gate_guard_"+action,(56,56),(28,48),times,guard.paint(action,P),

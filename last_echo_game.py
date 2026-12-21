@@ -772,6 +772,8 @@ class Game:
                             drone.radius = ACTORS["drone"][2]
                             drone.summoned = True
                             self.enemies.append(drone)
+                            if steel:
+                                steel.split_attacks[enemy] = enemy.attack_count
                             break
                 if enemy.kind=="ram":
                     hit = False
@@ -1176,7 +1178,14 @@ def draw_enemy(enemy, cam, pose=None):
         pygame.draw.ellipse(screen,HEAL,(x-102*s,y-51*s,204*s,102*s),3)
         pygame.draw.line(screen,HEAL,(x-6*s,y-45*s),(x+6*s,y-45*s),3)
         pygame.draw.line(screen,HEAL,(x,y-51*s),(x,y-39*s),3)
-    if enemy.kind=="phantom":
+    if steel and enemy.kind=="phantom":
+        if enemy.trail:
+            path = []
+            for px,py,t in enemy.trail:
+                u,v = render_world_to_screen(px,py,cam)
+                path.append((u,v+cam.zoomed_half_height,t))
+            steel.skid_trail(screen,path+[(x,y,0)],int(s))
+    elif enemy.kind=="phantom":
         if getattr(enemy,"attack_phase","")=="windup":
             glow = light(round(27*s),(151,96,238))
             screen.blit(glow,glow.get_rect(center=(x,y-14*s)),special_flags=pygame.BLEND_RGB_ADD)

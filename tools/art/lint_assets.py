@@ -30,6 +30,10 @@ EXPECTED = {
 
 
 PAINTED = ["front_right","front_left","rear_right","rear_left"]
+for name,n in dict(idle=4,move=4,windup=4,attack=3,hurt=2,death=5,split=4).items():
+    EXPECTED["enemies/indexer_"+name]=(40,40,n,4,20,36)
+for name,n in dict(idle=4,move=4,windup=4,attack=5,hurt=2,death=6).items():
+    EXPECTED["enemies/phase_skid_"+name]=(48,48,n,4,24,40)
 for name,n in dict(idle=4,move=6,windup=5,attack=5,hurt=3,death=7,block=3).items():
     EXPECTED["enemies/gate_guard_"+name]=(56,56,n,4,28,48)
 
@@ -102,15 +106,20 @@ def main():
         timed = m==4 or key in ("player/halo","loot/salvage_coin") or key.startswith("weapons/") and n>1
         timed = timed or key in P2 and n==4
         if painted or key.startswith(("enemies/fork_scout_", "enemies/stack_press_", "enemies/optic_sentry_",
-                           "enemies/mortar_column_")) or key=="enemies/elite_badge":
+                           "enemies/mortar_column_", "enemies/indexer_", "enemies/phase_skid_")) or key=="enemies/elite_badge":
             timed = n>1
             state = "pulse" if key=="enemies/elite_badge" else key.split("_")[-1]
-            require(a.get("wired") is True and a.get("priority")=="P0" and "double" in a,key+" wiring")
+            priority = "P1" if key.startswith("enemies/phase_skid_") else "P0"
+            require(a.get("wired") is True and a.get("priority")==priority and "double" in a,key+" wiring")
             require(a["state"]==state and a["loop"]==(state in ("idle","move","pulse")),key+" state")
-            require(a["hit_markers"]==([0] if state in ("attack","fire") else []),key+" impact")
+            require(a["hit_markers"]==([0] if state in ("attack","fire","split") else []),key+" impact")
             clocks = dict(windup=320,attack=120,hurt=150,death=400)
             if painted:
                 clocks.update(windup=880,attack=320,block=250)
+            if key.startswith("enemies/indexer_"):
+                clocks.update(windup=650,attack=270,death=600,split=270)
+            if key.startswith("enemies/phase_skid_"):
+                clocks.update(windup=480,attack=160)
             if key.startswith("enemies/stack_press_"):
                 clocks.update(windup=800,attack=200)
             if key.startswith("enemies/optic_sentry_"):
@@ -142,6 +151,15 @@ def main():
                 for i,points in enumerate(row):
                     require(all(0<=u<w and 0<=v<h for u,v in points.values()),key+" socket bounds")
                     crop = im.crop((i*w,j*h,(i+1)*w,(j+1)*h))
+                    if key.startswith("enemies/indexer_") and state!="death":
+                        u,v = points["hub"]
+                        require(crop.getpixel((u,v))[3] and crop.getbbox()[2]-crop.getbbox()[0]>=36,key+" rotor")
+                    if key in ("enemies/indexer_idle","enemies/phase_skid_idle"):
+                        l,t,right,bottom = crop.getbbox()
+                        if key.endswith("indexer_idle"):
+                            require(bottom<=y-4 and bottom-t>=24,key+" hover clearance")
+                        else:
+                            require(bottom==y and right-l>=39 and bottom-t<=24,key+" low runners")
                     if key.startswith("enemies/optic_sentry_"):
                         reach = abs(points["lens"][0]-x)
                         if key.endswith("windup") and i:

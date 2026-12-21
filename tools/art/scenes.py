@@ -1,5 +1,5 @@
 """Review recipes. Add a task here before running gate.py. No gameplay imports."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable
 
 
@@ -142,7 +142,60 @@ def guard_contact(name,view,elapsed,behind=False):
     return Scene(name,ticks=40,setup=stage)
 
 
+def flight_scene(name,kind,ticks):
+    """Cross the simulation's windup boundary, including the actual spawn or skid."""
+    def stage(module, game, camera):
+        p = game.player
+        e = module.Enemy(p.x,p.y,game.wave)
+        game.enemies = [e]
+        e.kind = e.skin = kind
+        e.radius = module.ACTORS[kind][2]
+        e.attack_phase = "windup"
+        e.phase_time = module.ATTACK_PROFILES[kind][0]-.01
+        e.attack_count = 0
+        e.attack_facing = (0,1) if kind=="drone" else (1,0)
+        # Player has sidestepped since target lock.
+        p.x -= 2
+        p.y += 1
+        for _ in range(ticks):
+            game.update_enemies(1/60)
+        if kind=="drone" and len(game.enemies)!=(2 if ticks else 1):
+            raise ValueError("Expected one successful Indexer replication")
+        if kind=="phantom" and not e.trail:
+            raise ValueError("Expected Phase skid motion history")
+    return Scene(name,ticks=40,setup=stage)
+
+
+def swarm(module,game,camera):
+    game.enemies.clear()
+    for dx,dy in ((-3,0),(0,-3),(3,0),(0,3),(-2,-2),(2,2)):
+        e = module.Enemy(game.player.x+dx,game.player.y+dy,1)
+        e.kind = e.skin = "drone"
+        e.radius = module.ACTORS["drone"][2]
+        e.sprite_direction = module.screen_facing(-dx,-dy)
+        e.visual_direction = (-dx,-dy)
+        game.enemies.append(e)
+
+
+def swarm_clocks(game,controller):
+    for i in range(1,len(game.enemies)+1):
+        controller.update(game.enemies[:i],.047)
+
+
+def flight_cases(kind,label):
+    clocks = (.65,.27,.68) if kind=="drone" else (.48,.16,.65)
+    states = machine_states(kind,*clocks)
+    return tuple(replace(s,name=label+"_"+s.name) for s in states)
+
+
 TASKS = {
+    "T05": Task(flight_cases("drone","indexer")+flight_cases("phantom","skid") + (
+        machine_scene("drone","die",.56,name="indexer_wreck"),
+        Scene("swarm",ticks=40,setup=swarm,prime=swarm_clocks),
+        flight_scene("skid_dash","phantom",9),
+        *(flight_scene("split_"+str(i),"drone",tick) for i,tick in enumerate((0,1,5,10,15,19)))),
+        tuple("enemies/indexer_"+clip for clip in ("idle","move","windup","attack","hurt","death","split"))+
+        tuple("enemies/phase_skid_"+clip for clip in ("idle","move","windup","attack","hurt","death"))),
     "T04": Task(machine_states("sentinel",.88,.32,1.15) +
                 tuple(machine_scene("sentinel","idle",.24,i,name) for i,name in enumerate(
                     ("front_right","front_left","rear_right","rear_left"))) + (

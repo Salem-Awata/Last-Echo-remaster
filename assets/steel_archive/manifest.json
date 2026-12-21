@@ -5342,6 +5342,1701 @@
       "wired": true,
       "double": "enemies/stack_press_death_2x.png"
     },
+    "enemies/indexer_idle": {
+      "path": "enemies/indexer_idle.png",
+      "cell": [
+        40,
+        40
+      ],
+      "pivot": [
+        20,
+        36
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        105,
+        110,
+        105,
+        110
+      ],
+      "sockets": [
+        [
+          {
+            "hub": [
+              20,
+              10
+            ]
+          },
+          {
+            "hub": [
+              20,
+              9
+            ]
+          },
+          {
+            "hub": [
+              20,
+              8
+            ]
+          },
+          {
+            "hub": [
+              20,
+              9
+            ]
+          }
+        ],
+        [
+          {
+            "hub": [
+              20,
+              10
+            ]
+          },
+          {
+            "hub": [
+              20,
+              9
+            ]
+          },
+          {
+            "hub": [
+              20,
+              8
+            ]
+          },
+          {
+            "hub": [
+              20,
+              9
+            ]
+          }
+        ],
+        [
+          {
+            "hub": [
+              20,
+              10
+            ]
+          },
+          {
+            "hub": [
+              20,
+              9
+            ]
+          },
+          {
+            "hub": [
+              20,
+              8
+            ]
+          },
+          {
+            "hub": [
+              20,
+              9
+            ]
+          }
+        ],
+        [
+          {
+            "hub": [
+              20,
+              10
+            ]
+          },
+          {
+            "hub": [
+              20,
+              9
+            ]
+          },
+          {
+            "hub": [
+              20,
+              8
+            ]
+          },
+          {
+            "hub": [
+              20,
+              9
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": true,
+      "state": "idle",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/indexer_idle_2x.png"
+    },
+    "enemies/indexer_move": {
+      "path": "enemies/indexer_move.png",
+      "cell": [
+        40,
+        40
+      ],
+      "pivot": [
+        20,
+        36
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        70,
+        65,
+        70,
+        65
+      ],
+      "sockets": [
+        [
+          {
+            "hub": [
+              19,
+              9
+            ]
+          },
+          {
+            "hub": [
+              20,
+              8
+            ]
+          },
+          {
+            "hub": [
+              21,
+              10
+            ]
+          },
+          {
+            "hub": [
+              20,
+              10
+            ]
+          }
+        ],
+        [
+          {
+            "hub": [
+              19,
+              9
+            ]
+          },
+          {
+            "hub": [
+              20,
+              8
+            ]
+          },
+          {
+            "hub": [
+              21,
+              10
+            ]
+          },
+          {
+            "hub": [
+              20,
+              10
+            ]
+          }
+        ],
+        [
+          {
+            "hub": [
+              21,
+              9
+            ]
+          },
+          {
+            "hub": [
+              20,
+              8
+            ]
+          },
+          {
+            "hub": [
+              19,
+              10
+            ]
+          },
+          {
+            "hub": [
+              20,
+              10
+            ]
+          }
+        ],
+        [
+          {
+            "hub": [
+              21,
+              9
+            ]
+          },
+          {
+            "hub": [
+              20,
+              8
+            ]
+          },
+          {
+            "hub": [
+              19,
+              10
+            ]
+          },
+          {
+            "hub": [
+              20,
+              10
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": true,
+      "state": "move",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/indexer_move_2x.png"
+    },
+    "enemies/indexer_windup": {
+      "path": "enemies/indexer_windup.png",
+      "cell": [
+        40,
+        40
+      ],
+      "pivot": [
+        20,
+        36
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        180,
+        150,
+        130,
+        190
+      ],
+      "sockets": [
+        [
+          {
+            "hub": [
+              20,
+              10
+            ]
+          },
+          {
+            "hub": [
+              20,
+              8
+            ]
+          },
+          {
+            "hub": [
+              19,
+              7
+            ]
+          },
+          {
+            "hub": [
+              19,
+              5
+            ]
+          }
+        ],
+        [
+          {
+            "hub": [
+              20,
+              10
+            ]
+          },
+          {
+            "hub": [
+              20,
+              8
+            ]
+          },
+          {
+            "hub": [
+              19,
+              7
+            ]
+          },
+          {
+            "hub": [
+              19,
+              5
+            ]
+          }
+        ],
+        [
+          {
+            "hub": [
+              20,
+              10
+            ]
+          },
+          {
+            "hub": [
+              20,
+              8
+            ]
+          },
+          {
+            "hub": [
+              21,
+              7
+            ]
+          },
+          {
+            "hub": [
+              21,
+              5
+            ]
+          }
+        ],
+        [
+          {
+            "hub": [
+              20,
+              10
+            ]
+          },
+          {
+            "hub": [
+              20,
+              8
+            ]
+          },
+          {
+            "hub": [
+              21,
+              7
+            ]
+          },
+          {
+            "hub": [
+              21,
+              5
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "windup",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/indexer_windup_2x.png"
+    },
+    "enemies/indexer_attack": {
+      "path": "enemies/indexer_attack.png",
+      "cell": [
+        40,
+        40
+      ],
+      "pivot": [
+        20,
+        36
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 3,
+      "durations_ms": [
+        80,
+        85,
+        105
+      ],
+      "sockets": [
+        [
+          {
+            "hub": [
+              21,
+              14
+            ]
+          },
+          {
+            "hub": [
+              21,
+              12
+            ]
+          },
+          {
+            "hub": [
+              20,
+              10
+            ]
+          }
+        ],
+        [
+          {
+            "hub": [
+              21,
+              14
+            ]
+          },
+          {
+            "hub": [
+              21,
+              12
+            ]
+          },
+          {
+            "hub": [
+              20,
+              10
+            ]
+          }
+        ],
+        [
+          {
+            "hub": [
+              19,
+              14
+            ]
+          },
+          {
+            "hub": [
+              19,
+              12
+            ]
+          },
+          {
+            "hub": [
+              20,
+              10
+            ]
+          }
+        ],
+        [
+          {
+            "hub": [
+              19,
+              14
+            ]
+          },
+          {
+            "hub": [
+              19,
+              12
+            ]
+          },
+          {
+            "hub": [
+              20,
+              10
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [
+        0
+      ],
+      "loop": false,
+      "state": "attack",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/indexer_attack_2x.png"
+    },
+    "enemies/indexer_hurt": {
+      "path": "enemies/indexer_hurt.png",
+      "cell": [
+        40,
+        40
+      ],
+      "pivot": [
+        20,
+        36
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 2,
+      "durations_ms": [
+        65,
+        85
+      ],
+      "sockets": [
+        [
+          {
+            "hub": [
+              19,
+              6
+            ]
+          },
+          {
+            "hub": [
+              20,
+              12
+            ]
+          }
+        ],
+        [
+          {
+            "hub": [
+              19,
+              6
+            ]
+          },
+          {
+            "hub": [
+              20,
+              12
+            ]
+          }
+        ],
+        [
+          {
+            "hub": [
+              21,
+              6
+            ]
+          },
+          {
+            "hub": [
+              20,
+              12
+            ]
+          }
+        ],
+        [
+          {
+            "hub": [
+              21,
+              6
+            ]
+          },
+          {
+            "hub": [
+              20,
+              12
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "hurt",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/indexer_hurt_2x.png"
+    },
+    "enemies/indexer_death": {
+      "path": "enemies/indexer_death.png",
+      "cell": [
+        40,
+        40
+      ],
+      "pivot": [
+        20,
+        36
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        75,
+        90,
+        110,
+        130,
+        195
+      ],
+      "sockets": [
+        [
+          {
+            "hub": [
+              19,
+              10
+            ]
+          },
+          {
+            "hub": [
+              20,
+              14
+            ]
+          },
+          {
+            "hub": [
+              21,
+              20
+            ]
+          },
+          {},
+          {}
+        ],
+        [
+          {
+            "hub": [
+              19,
+              10
+            ]
+          },
+          {
+            "hub": [
+              20,
+              14
+            ]
+          },
+          {
+            "hub": [
+              21,
+              20
+            ]
+          },
+          {},
+          {}
+        ],
+        [
+          {
+            "hub": [
+              21,
+              10
+            ]
+          },
+          {
+            "hub": [
+              20,
+              14
+            ]
+          },
+          {
+            "hub": [
+              19,
+              20
+            ]
+          },
+          {},
+          {}
+        ],
+        [
+          {
+            "hub": [
+              21,
+              10
+            ]
+          },
+          {
+            "hub": [
+              20,
+              14
+            ]
+          },
+          {
+            "hub": [
+              19,
+              20
+            ]
+          },
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "death",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/indexer_death_2x.png"
+    },
+    "enemies/indexer_split": {
+      "path": "enemies/indexer_split.png",
+      "cell": [
+        40,
+        40
+      ],
+      "pivot": [
+        20,
+        36
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        55,
+        75,
+        80,
+        60
+      ],
+      "sockets": [
+        [
+          {
+            "hub": [
+              20,
+              10
+            ]
+          },
+          {
+            "hub": [
+              19,
+              7
+            ]
+          },
+          {
+            "hub": [
+              20,
+              5
+            ]
+          },
+          {
+            "hub": [
+              21,
+              8
+            ]
+          }
+        ],
+        [
+          {
+            "hub": [
+              20,
+              10
+            ]
+          },
+          {
+            "hub": [
+              19,
+              7
+            ]
+          },
+          {
+            "hub": [
+              20,
+              5
+            ]
+          },
+          {
+            "hub": [
+              21,
+              8
+            ]
+          }
+        ],
+        [
+          {
+            "hub": [
+              20,
+              10
+            ]
+          },
+          {
+            "hub": [
+              21,
+              7
+            ]
+          },
+          {
+            "hub": [
+              20,
+              5
+            ]
+          },
+          {
+            "hub": [
+              19,
+              8
+            ]
+          }
+        ],
+        [
+          {
+            "hub": [
+              20,
+              10
+            ]
+          },
+          {
+            "hub": [
+              21,
+              7
+            ]
+          },
+          {
+            "hub": [
+              20,
+              5
+            ]
+          },
+          {
+            "hub": [
+              19,
+              8
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [
+        0
+      ],
+      "loop": false,
+      "state": "split",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/indexer_split_2x.png"
+    },
+    "enemies/phase_skid_idle": {
+      "path": "enemies/phase_skid_idle.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        220,
+        180,
+        205,
+        185
+      ],
+      "sockets": [
+        [
+          {
+            "nose": [
+              41,
+              32
+            ]
+          },
+          {
+            "nose": [
+              41,
+              31
+            ]
+          },
+          {
+            "nose": [
+              42,
+              32
+            ]
+          },
+          {
+            "nose": [
+              41,
+              33
+            ]
+          }
+        ],
+        [
+          {
+            "nose": [
+              41,
+              29
+            ]
+          },
+          {
+            "nose": [
+              41,
+              28
+            ]
+          },
+          {
+            "nose": [
+              42,
+              29
+            ]
+          },
+          {
+            "nose": [
+              41,
+              30
+            ]
+          }
+        ],
+        [
+          {
+            "nose": [
+              7,
+              32
+            ]
+          },
+          {
+            "nose": [
+              7,
+              31
+            ]
+          },
+          {
+            "nose": [
+              6,
+              32
+            ]
+          },
+          {
+            "nose": [
+              7,
+              33
+            ]
+          }
+        ],
+        [
+          {
+            "nose": [
+              7,
+              29
+            ]
+          },
+          {
+            "nose": [
+              7,
+              28
+            ]
+          },
+          {
+            "nose": [
+              6,
+              29
+            ]
+          },
+          {
+            "nose": [
+              7,
+              30
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": true,
+      "state": "idle",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/phase_skid_idle_2x.png"
+    },
+    "enemies/phase_skid_move": {
+      "path": "enemies/phase_skid_move.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        80,
+        70,
+        80,
+        70
+      ],
+      "sockets": [
+        [
+          {
+            "nose": [
+              42,
+              32
+            ]
+          },
+          {
+            "nose": [
+              43,
+              31
+            ]
+          },
+          {
+            "nose": [
+              42,
+              33
+            ]
+          },
+          {
+            "nose": [
+              43,
+              32
+            ]
+          }
+        ],
+        [
+          {
+            "nose": [
+              42,
+              29
+            ]
+          },
+          {
+            "nose": [
+              43,
+              28
+            ]
+          },
+          {
+            "nose": [
+              42,
+              30
+            ]
+          },
+          {
+            "nose": [
+              43,
+              29
+            ]
+          }
+        ],
+        [
+          {
+            "nose": [
+              6,
+              32
+            ]
+          },
+          {
+            "nose": [
+              5,
+              31
+            ]
+          },
+          {
+            "nose": [
+              6,
+              33
+            ]
+          },
+          {
+            "nose": [
+              5,
+              32
+            ]
+          }
+        ],
+        [
+          {
+            "nose": [
+              6,
+              29
+            ]
+          },
+          {
+            "nose": [
+              5,
+              28
+            ]
+          },
+          {
+            "nose": [
+              6,
+              30
+            ]
+          },
+          {
+            "nose": [
+              5,
+              29
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": true,
+      "state": "move",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/phase_skid_move_2x.png"
+    },
+    "enemies/phase_skid_windup": {
+      "path": "enemies/phase_skid_windup.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        115,
+        100,
+        105,
+        160
+      ],
+      "sockets": [
+        [
+          {
+            "nose": [
+              41,
+              33
+            ]
+          },
+          {
+            "nose": [
+              40,
+              32
+            ]
+          },
+          {
+            "nose": [
+              39,
+              31
+            ]
+          },
+          {
+            "nose": [
+              39,
+              30
+            ]
+          }
+        ],
+        [
+          {
+            "nose": [
+              41,
+              30
+            ]
+          },
+          {
+            "nose": [
+              40,
+              29
+            ]
+          },
+          {
+            "nose": [
+              39,
+              28
+            ]
+          },
+          {
+            "nose": [
+              39,
+              27
+            ]
+          }
+        ],
+        [
+          {
+            "nose": [
+              7,
+              33
+            ]
+          },
+          {
+            "nose": [
+              8,
+              32
+            ]
+          },
+          {
+            "nose": [
+              9,
+              31
+            ]
+          },
+          {
+            "nose": [
+              9,
+              30
+            ]
+          }
+        ],
+        [
+          {
+            "nose": [
+              7,
+              30
+            ]
+          },
+          {
+            "nose": [
+              8,
+              29
+            ]
+          },
+          {
+            "nose": [
+              9,
+              28
+            ]
+          },
+          {
+            "nose": [
+              9,
+              27
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "windup",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/phase_skid_windup_2x.png"
+    },
+    "enemies/phase_skid_attack": {
+      "path": "enemies/phase_skid_attack.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        35,
+        30,
+        30,
+        30,
+        35
+      ],
+      "sockets": [
+        [
+          {
+            "nose": [
+              44,
+              32
+            ]
+          },
+          {
+            "nose": [
+              44,
+              31
+            ]
+          },
+          {
+            "nose": [
+              43,
+              33
+            ]
+          },
+          {
+            "nose": [
+              42,
+              32
+            ]
+          },
+          {
+            "nose": [
+              41,
+              33
+            ]
+          }
+        ],
+        [
+          {
+            "nose": [
+              44,
+              29
+            ]
+          },
+          {
+            "nose": [
+              44,
+              28
+            ]
+          },
+          {
+            "nose": [
+              43,
+              30
+            ]
+          },
+          {
+            "nose": [
+              42,
+              29
+            ]
+          },
+          {
+            "nose": [
+              41,
+              30
+            ]
+          }
+        ],
+        [
+          {
+            "nose": [
+              4,
+              32
+            ]
+          },
+          {
+            "nose": [
+              4,
+              31
+            ]
+          },
+          {
+            "nose": [
+              5,
+              33
+            ]
+          },
+          {
+            "nose": [
+              6,
+              32
+            ]
+          },
+          {
+            "nose": [
+              7,
+              33
+            ]
+          }
+        ],
+        [
+          {
+            "nose": [
+              4,
+              29
+            ]
+          },
+          {
+            "nose": [
+              4,
+              28
+            ]
+          },
+          {
+            "nose": [
+              5,
+              30
+            ]
+          },
+          {
+            "nose": [
+              6,
+              29
+            ]
+          },
+          {
+            "nose": [
+              7,
+              30
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [
+        0
+      ],
+      "loop": false,
+      "state": "attack",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/phase_skid_attack_2x.png"
+    },
+    "enemies/phase_skid_hurt": {
+      "path": "enemies/phase_skid_hurt.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 2,
+      "durations_ms": [
+        70,
+        80
+      ],
+      "sockets": [
+        [
+          {
+            "nose": [
+              38,
+              29
+            ]
+          },
+          {
+            "nose": [
+              40,
+              34
+            ]
+          }
+        ],
+        [
+          {
+            "nose": [
+              38,
+              26
+            ]
+          },
+          {
+            "nose": [
+              40,
+              31
+            ]
+          }
+        ],
+        [
+          {
+            "nose": [
+              10,
+              29
+            ]
+          },
+          {
+            "nose": [
+              8,
+              34
+            ]
+          }
+        ],
+        [
+          {
+            "nose": [
+              10,
+              26
+            ]
+          },
+          {
+            "nose": [
+              8,
+              31
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "hurt",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/phase_skid_hurt_2x.png"
+    },
+    "enemies/phase_skid_death": {
+      "path": "enemies/phase_skid_death.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        45,
+        55,
+        60,
+        65,
+        70,
+        105
+      ],
+      "sockets": [
+        [
+          {
+            "nose": [
+              39,
+              30
+            ]
+          },
+          {
+            "nose": [
+              42,
+              33
+            ]
+          },
+          {
+            "nose": [
+              41,
+              35
+            ]
+          },
+          {
+            "nose": [
+              40,
+              37
+            ]
+          },
+          {},
+          {}
+        ],
+        [
+          {
+            "nose": [
+              39,
+              27
+            ]
+          },
+          {
+            "nose": [
+              42,
+              30
+            ]
+          },
+          {
+            "nose": [
+              41,
+              32
+            ]
+          },
+          {
+            "nose": [
+              40,
+              34
+            ]
+          },
+          {},
+          {}
+        ],
+        [
+          {
+            "nose": [
+              9,
+              30
+            ]
+          },
+          {
+            "nose": [
+              6,
+              33
+            ]
+          },
+          {
+            "nose": [
+              7,
+              35
+            ]
+          },
+          {
+            "nose": [
+              8,
+              37
+            ]
+          },
+          {},
+          {}
+        ],
+        [
+          {
+            "nose": [
+              9,
+              27
+            ]
+          },
+          {
+            "nose": [
+              6,
+              30
+            ]
+          },
+          {
+            "nose": [
+              7,
+              32
+            ]
+          },
+          {
+            "nose": [
+              8,
+              34
+            ]
+          },
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "death",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/phase_skid_death_2x.png"
+    },
     "enemies/gate_guard_idle": {
       "path": "enemies/gate_guard_idle.png",
       "cell": [

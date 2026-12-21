@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]/"assets/steel_archive"
 BLADE = "weapons/capacitor_blade"
 SLASH = "weapons/cut_1"
 ENEMY_KITS = {"stalker": "enemies/fork_scout_", "brute": "enemies/stack_press_",
+              "drone": "enemies/indexer_", "phantom": "enemies/phase_skid_",
               "ranger": "enemies/optic_sentry_", "sentinel":"enemies/gate_guard_"}
 MORTAR = "enemies/mortar_column_"
 ENEMY_CLIPS = {"idle":"idle", "walk":"move", "windup":"windup", "attack":"attack",
@@ -64,6 +65,7 @@ class SteelArt:
         self.cells = {}
         self.flashes = {}
         self.blocks = WeakKeyDictionary()
+        self.split_attacks = WeakKeyDictionary()
         self.ricochets = {}
         self.fonts = {z:Bitmap(self,z) for z in (1,2)}
         for key,a in self.entries.items():
@@ -208,6 +210,13 @@ class SteelArt:
     def has_enemy(self,kind):
         return kind in ENEMY_KITS
 
+    def skid_trail(self,dst,points,z):
+        """Two stepped runner traces along the existing motion history."""
+        for (x,y,t),(u,v,_) in zip(points,points[1:]):
+            color = (170,202,210) if t>.095 else (137,126,182) if t>.045 else (56,54,80)
+            for offset in (-2,-6):
+                pg.draw.line(dst,color,(x,y+offset*z),(u,v+offset*z),z)
+
     @lru_cache(32)
     def enemy_height(self,kind):
         key = ENEMY_KITS[kind]+"windup"
@@ -243,6 +252,9 @@ class SteelArt:
             if effect and effect.life>0:
                 clip,t,phase = "block",effect.max_life-effect.life,None
         key = prefix+clip
+        if (pose.kind=="drone" and enemy is not None and clip=="attack"
+                and self.split_attacks.get(enemy)==getattr(enemy,"attack_count",0)):
+            key = prefix+"split"
         name = ("front_right","front_left","rear_right","rear_left")[pose.direction]
         return key,self.frame(key,t,phase),self.entries[key]["rows"].index(name),state=="hurt" and t<.034
 

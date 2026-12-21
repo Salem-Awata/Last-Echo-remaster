@@ -132,6 +132,36 @@ def screenshots(out, task, keys):
             "Legacy colors remain in composites. See [pixel counts](pixels.txt).")
 
 
+def flight_boards(out):
+    """Compare machines at a shared foot line, plus six real simulation captures."""
+    for label in ("indexer","phase_skid"):
+        clips = ["idle","move","windup","attack","hurt","death"]
+        if label=="indexer":
+            clips.append("split")
+        board = Image.new("RGBA",(63*len(clips)+2,150),preview.P[9])
+        for j in range(2):
+            preview.text(board,6,6+j*75,("FRONT","REAR")[j],5)
+            for i,clip in enumerate(clips):
+                key = "enemies/"+label+"_"+clip
+                entry = preview.INFO[key]
+                u,v = entry["pivot"]
+                frame = {"windup":entry["frames"]-1,"move":1,"death":entry["frames"]-1,"split":2}.get(clip,0)
+                x,y = 32+i*63,57+j*75
+                board.alpha_composite(preview.cell(key,frame,j),(x-u,y-v))
+                preview.text(board,x-3*len(clip),y+5,clip.upper())
+        large = preview.scale(board.convert("RGB"),3)
+        large.save(out/(label+"_lineup.png"))
+        large.convert("L").save(out/(label+"_lineup_gray.png"))
+    strip = Image.new("RGBA",(6*92,90),preview.P[9])
+    for i,title in enumerate(("LOCK","SPLIT 1","SPLIT 2","SPLIT 3","SPLIT 4","RECOVERY")):
+        with Image.open(out/f"split_{i}.png") as shot:
+            strip.paste(shot.crop((286,164,376,236)),(92*i,0))
+        preview.text(strip,92*i+6,76,title)
+    large = preview.scale(strip.convert("RGB"),3)
+    large.save(out/"replication.png")
+    large.convert("L").save(out/"replication_gray.png")
+
+
 def boards(out, keys):
     import batch1_shots
     roster = out / "roster"
@@ -162,6 +192,8 @@ def boards(out, keys):
     lineup.convert("RGB").save(out / "lineup.png")
     lineup.convert("L").save(out / "lineup_gray.png")
     shadow.convert("RGB").save(out / "silhouettes.png")
+    if "enemies/indexer_split" in keys and (out/"split_0.png").exists():
+        flight_boards(out)
 
     # Use full paths in names so two different clips named idle cannot collide.
     for key in keys:

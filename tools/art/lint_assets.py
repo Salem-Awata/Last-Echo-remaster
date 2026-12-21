@@ -1,0 +1,111 @@
+"""Audit generated PNGs against an independent list of required cells."""
+import json
+from PIL import Image
+from generate import OUT, P, HEX, ANGLES, VIEWS
+
+# Native width, height, columns, rows, pivot x/y.
+EXPECTED = {
+    "player/service_unit_idle": (48,48,4,4,24,40),
+    "player/service_unit_run": (48,48,8,4,24,40),
+    "enemies/fork_scout_idle": (40,40,4,4,20,36),
+    "enemies/fork_scout_windup": (40,40,4,4,20,36),
+    "weapons/capacitor_blade_master": (32,12,1,1,5,6),
+    "weapons/capacitor_blade": (56,56,1,8,28,28),
+    "weapons/cut_1": (96,96,5,16,48,48),
+    "world/tread": (48,48,5,1,24,12),
+    "world/bulkhead": (48,64,16,1,24,52),
+    "world/contact_shadow": (48,24,2,1,24,12),
+    "loot/salvage_coin": (16,16,6,1,8,8),
+    "ui/panel": (12,12,1,1,0,0),
+    "ui/button": (16,16,4,1,0,0),
+    "ui/reticle": (17,17,3,1,8,8),
+    "ui/font": (6,8,16,6,0,0),
+    "icons/edge": (16,16,1,1,8,8),
+}
+
+
+for name,n in dict(dash=4,cut_1=6,cut_2=6,finisher=10,dash_strike=6,hurt=3,
+                   death=9,spawn=8,revive=6).items():
+    EXPECTED["player/service_unit_"+name]=(48,48,n,4,24,40)
+EXPECTED.update({
+    "player/halo":(32,16,4,1,16,8),
+    "weapons/forearm":(16,12,2,2,3,6),
+    "weapons/energized":(56,56,2,8,28,28),
+    "weapons/cut_2":(96,96,5,16,48,48),
+    "weapons/finish":(128,128,5,16,64,64),
+    "weapons/dash":(128,128,4,16,64,64),
+    "weapons/spark":(24,24,5,16,12,12),
+    "weapons/flash":(24,24,3,16,12,12),
+    "weapons/guard":(24,24,4,16,12,12),
+})
+
+
+def require(ok,msg):
+    if not ok:
+        raise SystemExit("FAIL "+msg)
+
+
+def main():
+    data = json.loads((OUT/"manifest.json").read_bytes())
+    entries = data["assets"]
+    files = {p.relative_to(OUT).with_suffix("").as_posix() for p in OUT.rglob("*.png")}
+    require(data["palette"]==HEX,"palette declaration")
+    doubles = {v["double"][:-4] for v in entries.values() if "double" in v}
+    for group in (files-doubles,set(EXPECTED)):
+        require(group==entries.keys(),f"manifest mismatch {group ^ entries.keys()}")
+    count = 0
+    allowed = {p[:3] for p in P}
+    for key,(w,h,n,m,x,y) in EXPECTED.items():
+        a = entries[key]
+        require(a["path"]==key+".png" and a["cell"]==[w,h],key+" path/cell")
+        require(a["pivot"]==[x,y] and 0<=x<w and 0<=y<h,key+" pivot")
+        require(a["frames"]==n and len(a["rows"])==m,key+" layout")
+        if m in (4,8,16):
+            require(a["rows"]==(VIEWS if m==4 else ANGLES[::16//m]),key+" direction order")
+        timed = m==4 or key in ("player/halo","loot/salvage_coin") or key.startswith("weapons/") and n>1
+        require(a["palette_version"]==1 and a["mirror_allowed"]==(m in (2,4)),key+" metadata")
+        require(all(0<=idx<n for idx in a["hit_markers"]),key+" markers")
+        require(len(a["durations_ms"])==n and all(isinstance(t,int) and t>=int(timed)
+                for t in a["durations_ms"]),key+" duration")
+        require(len(a["sockets"])==m,key+" socket rows")
+        with Image.open(OUT/a["path"]) as im:
+            require(im.mode=="RGBA" and im.size==(w*n,h*m),key+" sheet size/mode")
+            if "double" in a:
+                with Image.open(OUT/a["double"]) as large:
+                    expected = im.resize((im.width*2,im.height*2),Image.Resampling.NEAREST)
+                    require(large.size==expected.size and large.tobytes()==expected.tobytes(),key+" 2x")
+            for _,color in im.getcolors(im.width*im.height):
+                require(color[3] in (0,255),key+" partial alpha")
+                require(color[:3] in allowed,key+" invalid color "+str(color))
+            for j,row in enumerate(a["sockets"]):
+                seen = {}
+                require(len(row)==n,key+" socket columns")
+                for i,points in enumerate(row):
+                    require(all(0<=u<w and 0<=v<h for u,v in points.values()),key+" socket bounds")
+                    crop = im.crop((i*w,j*h,(i+1)*w,(j+1)*h))
+                    if timed:
+                        raw = crop.tobytes()
+                        require(raw not in seen,f"{key} row {j} duplicate {i} and {seen.get(raw)}")
+                        seen[raw] = i
+                    if key=="world/bulkhead":
+                        for u,v in ((0,23),(47,24)):
+                            for k in range(1,40):
+                                a1 = crop.getpixel((u,12+k))
+                                require(a1[3] and a1==crop.getpixel((v,23+k)),f"wall seam {i}/{u}/{k}")
+                    if m==2 and j:
+                        require(points["joint"]==[16-a["sockets"][0][i]["joint"][0],6],"arm mirror")
+                    if m==4 and j>=2:
+                        right = im.crop((i*w,(j-2)*h,(i+1)*w,(j-1)*h))
+                        def feet(pic):
+                            bottom = pic.getbbox()[3]-1
+                            return {u-x for u in range(w) if pic.getpixel((u,bottom))[3]}
+                        require(feet(crop)=={-u for u in feet(right)},key+" foot column")
+                        for k,(u,v) in points.items():
+                            require(a["sockets"][j-2][i][k]==[2*x-u,v],key+" mirror socket")
+                    require(bool(crop.getbbox()) or (key=="ui/font" and i==j==0),key+" empty cell")
+        count += n*m
+    print(f"PASS {len(entries)} native + {len(doubles)} double sheets, {count} cells | 24-color whitelist | alpha 0/255 | manifest, sizes, pivots, mirrored feet, sockets, timing, unique animation frames, wall seams OK")
+
+
+if __name__=="__main__":
+    main()

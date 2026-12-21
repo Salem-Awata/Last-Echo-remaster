@@ -41,6 +41,11 @@ def npc_goal(grid, enemy, player, dt):
 # Wind-up, active time, recovery, and effective distance in world tiles.
 # Each creature has a different rhythm. Damage is applied once per cycle.
 ATTACK_PROFILES = {
+    "sentinel": (.88,.32,1.15,1.38),
+    "drone": (.65,.27,.68,.94),
+    "ram": (.88,.43,1.1,3.3),
+    "borer": (1.25,.32,.88,2.4),
+    "courier": (.38,.28,.45,1.4),  # Flight, never causes contact damage.
     "stalker": (0.32, 0.12, 0.48, 0.70),
     "brute": (0.80, 0.20, 0.85, 1.00),
     "ranger": (0.85, 0.18, 1.20, 4.60),
@@ -93,19 +98,23 @@ def clear_view(grid, x1, y1, x2, y2):
 
 # Body-motion patterns in world coordinates.
 ATTACK_SHAPES = {
+    "sentinel": ("circle",0), "drone": ("arc",1.1), "ram": ("line",.42),
+    "borer": ("circle",0), "courier": ("circle",0),
     "stalker": ("arc", 0.75),
     "brute": ("arc", 1.25),
-    "ranger": ("circle", 0.0),
+    "ranger": ("line", 0.25),
     "phantom": ("circle", 0.0),
     "ravager": ("line", 0.38),
     "architect": ("circle", 0.0),
 }
 
 
-def attack_contains(kind, dx, dy, facing):
+def attack_contains(kind, dx, dy, facing, phase=1):
     """Check a point against the same shape shown on the floor."""
     reach = ATTACK_PROFILES.get(kind, ATTACK_PROFILES["stalker"])[3]
     shape, width = ATTACK_SHAPES.get(kind, ATTACK_SHAPES["stalker"])
+    if kind == "architect":
+        shape, width = [("arc", 1.0), ("line", .55), ("circle", 0)][phase-1]
     distance = math.hypot(dx, dy)
     if distance > reach:
         return False
@@ -119,10 +128,12 @@ def attack_contains(kind, dx, dy, facing):
     return forward >= 0 and math.atan2(side, forward) <= width
 
 
-def attack_outline(kind, facing):
+def attack_outline(kind, facing, phase=1):
     """Return world-space offsets for the warning outline."""
     reach = ATTACK_PROFILES.get(kind, ATTACK_PROFILES["stalker"])[3]
     shape, width = ATTACK_SHAPES.get(kind, ATTACK_SHAPES["stalker"])
+    if kind == "architect":
+        shape, width = [("arc", 1.0), ("line", .55), ("circle", 0)][phase-1]
     angle = math.atan2(facing[1], facing[0])
     if shape == "line":
         fx, fy = facing

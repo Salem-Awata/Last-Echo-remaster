@@ -3,12 +3,13 @@ from functools import lru_cache
 from pathlib import Path
 import math
 import pygame
-from last_echo.asset_visuals import load_image, ASSETS
+from last_echo.asset_visuals import load_image
+from last_echo.assets_config import MAGE, TOWER, CASTLE, TOWER_IDLE
 from last_echo.sprite_colors import palette_sprite
 
 @lru_cache(maxsize=256)
 def mage_frame(direction, walking, frame, size):
-    sheet = load_image(ASSETS / "mage" / "Mage-Sheet.png")
+    sheet = load_image(MAGE)
     if sheet is None or sheet.get_size() != (192, 1152):
         return None
     row = direction * 3 + int(walking)
@@ -33,7 +34,7 @@ def draw_mage(surface, player, x, foot_y, zoom):
 
 @lru_cache(maxsize=23)
 def tower_source(frame):
-    sheet = load_image(ASSETS / "tower" / "Tower-Sheet.png")
+    sheet = load_image(TOWER)
     if sheet is None or sheet.get_size() != (512, 384):
         return None
     cell = sheet.subsurface(((frame % 8) * 64, (frame // 8) * 96, 64, 96))
@@ -45,11 +46,23 @@ def tower_frame(size, frame, palette="cold"):
     cell = tower_source(frame)
     if cell is None:
         return None
-    return pygame.transform.scale(palette_sprite(cell, palette), (size, round(size * 1.5)))
+    from last_echo.assets_config import INK,GUN,SLATE,STEEL,FROST,SERVICE,ALARM
+    # Machine casing shares the same ramps as mobile constructs.
+    tile=cell.copy()
+    for x in range(tile.get_width()):
+        for y in range(tile.get_height()):
+            c=tile.get_at((x,y))
+            if c.a:
+                tone=(INK,GUN,SLATE,STEEL,FROST)[min(4,sum(c[:3])//115)]
+                if y<27:
+                    tone=ALARM if 16<=frame<=22 else SERVICE
+                tile.set_at((x,y),tone)
+    return pygame.transform.scale(tile,(size,round(size*1.5)))
 
 
-def draw_tower(surface, x, foot_y, zoom, palette="cold"):
-    frame = int(pygame.time.get_ticks() / 160) % 23
+def draw_tower(surface, x, foot_y, zoom, palette="cold",frame=None):
+    if frame is None:
+        frame = TOWER_IDLE[(pygame.time.get_ticks() // 160) % len(TOWER_IDLE)]
     image = tower_frame(max(2, round(38 * zoom)), frame, palette)
     if image is None:
         return False
@@ -58,7 +71,7 @@ def draw_tower(surface, x, foot_y, zoom, palette="cold"):
 
 @lru_cache(maxsize=1)
 def castle_crest():
-    sheet = load_image(ASSETS / "castle" / "castle-Sheet.png")
+    sheet = load_image(CASTLE)
     if sheet is None or sheet.get_size() != (2560, 416):
         return None
     cell = sheet.subsurface((2304, 0, 256, 416))
@@ -70,7 +83,7 @@ def castle_crest():
 
 @lru_cache(maxsize=1)
 def castle_source():
-    sheet = load_image(ASSETS / "castle" / "castle-Sheet.png")
+    sheet = load_image(CASTLE)
     if sheet is None or sheet.get_size() != (2560, 416):
         return None
     cell = sheet.subsurface((2304, 0, 256, 416))

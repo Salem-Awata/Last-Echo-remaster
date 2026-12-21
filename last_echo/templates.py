@@ -130,19 +130,28 @@ TEMPLATES = {
 }
 
 
-def template_for_wave(wave, room_type):
-    """Pick the template key for a wave and room type, or None to skip stamping.
+# Nine by seven plans. The middle cross and perimeter give doors circulation space.
+PLANS = {
+    "stacks": (".........",".##...##.","...c.c...",".........","...c.c...",".##...##.","........."),
+    "relay": (".........","..p...p..","..b...b..",".........","..c...c..","..p...p..","........."),
+    "cross": (".........",".##...##.",".#.....#.",".........",".#.....#.",".##...##.","........."),
+    "ring": (".........","..##.##..",".#.....#.",".........",".#.....#.","..##.##..","........."),
+    "vault": (".........",".cc...cc.","...p.p...",".........","...p.p...",".bb...bb.","........."),
+    "switchback": (".........",".###.....","......cc.",".........",".cc......",".....###.","........."),
+    "gallery": (".........",".p.....p.",".c.===.c.",".........",".c.===.c.",".p.....p.","........."),
+    "airlock": (".........","...#.#...",".bc#.#cb.",".........",".bc#.#cb.","...#.#...","........."),
+}
+SYMBOLS={"#":"wall","p":"pillar","c":"destructible_crate","b":"destructible_barrel","=":"cover"}
+for key,rows in PLANS.items():
+    TEMPLATES[key]=dict(name=key.title(),min_room_width=12,min_room_height=10,
+        obstacles=[dict(kind=SYMBOLS[ch],fx=x/9,fy=y/7,
+                        fw=.11 if ch=="#" else .05,fh=.14 if ch=="#" else .06)
+                   for y,row in enumerate(rows) for x,ch in enumerate(row) if ch in SYMBOLS])
 
-    Every fifth wave is a boss wave: only the boss room is stamped (with the
-    boss template); normal arena rooms stay empty that wave. Other waves
-    stamp arena AND boss rooms with the wave template (legacy index rule
-    min(3, (wave-1)//5): 1-5 foundry, 6-9 reactor, 11-15 depot, 16+ killbox).
-    """
-    wave = max(1, int(wave))
-    if wave % BOSS_WAVE_INTERVAL == 0:
-        return "boss" if room_type == "boss" else None
-    if room_type not in ("arena", "boss"):
+
+def template_for_wave(wave,room_type):
+    if room_type not in ("arena","boss"):
         return None
-    index = min(3, max(0, (wave - 1) // 5))
-    return TEMPLATE_ORDER[index]
-
+    if room_type=="boss" and wave%BOSS_WAVE_INTERVAL==0:
+        return "boss"
+    return (TEMPLATE_ORDER+list(PLANS))[(max(1,wave)-1)%12]

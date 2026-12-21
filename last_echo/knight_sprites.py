@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pygame
 
-SHEET_DIR = Path(__file__).parent.parent / "assets" / "knight" / "Spritesheets" / "With shadows"
+from last_echo.assets_config import KNIGHT_FILES
 FRAME_SIZE = 128
 FRAMES = 15
 DIRECTIONS = 8
@@ -19,7 +19,7 @@ def load_sheets():
         return
     _loaded = True
     for name in ("Idle", "Walk", "Run", "TakeDamage", "Rolling"):
-        path = SHEET_DIR / (name + ".png")
+        path = KNIGHT_FILES[name]
         if not path.is_file():
             continue
         try:

@@ -3,23 +3,7 @@ from functools import lru_cache
 
 import pygame
 
-# Target hue in degrees, saturation in percent, brightness multiplier.
-PALETTES = {
-    "cold": (205, 32, 0.85),
-    "crimson": (350, 58, 0.90),
-    "gold": (42, 52, 0.96),
-    "ash": (350, 48, 0.77),
-    "dusk": (270, 38, 0.92),
-}
-
-
-# One environment palette for the whole map.
-BIOMES = {
-    "cold": {"name": "Steel Archive", "floor": (26, 50, 68), "corridor": (42, 67, 87)},
-    "ash": {"name": "Ash Citadel", "floor": (59, 39, 49), "corridor": (72, 48, 57)},
-    "dusk": {"name": "Violet Vault", "floor": (48, 37, 76), "corridor": (61, 48, 92)},
-}
-
+from last_echo.assets_config import PALETTES, BIOMES
 
 def biome_for_wave(wave):
     if wave <= 5:
@@ -50,10 +34,10 @@ def recolor_sprite(sprite, hue_shift, saturation, brightness):
             h, s, v, a = color.hsva
             # Pull each color toward the palette so warm caps and blue sides
             # stay in the same color family.
-            hue_delta = (target_hue - h + 180) % 360 - 180
-            color.hsva = ((h + hue_delta * 0.9) % 360, s * 0.4 + saturation * 0.6,
-                          min(100, v * brightness), a)
-            result.set_at((x, y), color)
+            native = color[:3]
+            color.hsva = (target_hue, saturation,
+                          min(100, v * (.65 + .35 * brightness)), a)
+            result.set_at((x, y), pygame.Color(*native,color.a).lerp(color, .32))
     return result
 
 

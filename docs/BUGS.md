@@ -24,7 +24,8 @@ for a prepared map. Reproduce in test_transitions.py.
 
 # Current limitations
 
-The full combat bot, projectile checks, specialized enemy behavior, complete
-animation states, and full balance pass are not implemented or verified.
+The directional Blind Hunter melee attack and its F1 hitbox are implemented.
+The full combat bot, specialized enemy behavior, complete animation states,
+and full balance pass are not implemented or verified.
 The visual door state is not a physical lock. Browser execution and manual
 feel, overlap and flicker checks remain open. The staged Pygbag build succeeds.

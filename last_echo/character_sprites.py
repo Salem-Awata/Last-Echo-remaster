@@ -2,63 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 import pygame
 
-ROOT = Path(__file__).resolve().parent.parent
-SHADOW = "assets/shadow_series/"
-FREE = SHADOW + "SHADOW Series - The Free Assets/"
-DEMON = "assets/demon_blood_monster/Characters(100x100 split)/"
-HUNT = FREE + "SHADOW Series - The Blind Huntress/Sprite Sheet/"
-HALL = SHADOW + "SHADOW Series - Hallokin (free)/png (free)/"
-SHADE = SHADOW + "SHADOW Series - Shadeflit (Free)/"
-BOSS = SHADOW + "SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/"
-BLOOD = DEMON + "Blood Monster_A/Blood Monster_A/Blood Monster_A_"
-FIEND = DEMON + "Demon_A/Demon_A/Demon_A_"
-
-# Each entry gives the sheet path and the width of one frame.
-SHEETS = {
-    "hunter": {"idle": (HUNT + "1. Idle 48 x 48.png", 48),
-               "walk": (HUNT + "2. Run 48 x 48.png", 48)},
-    "stalker": {"idle": (BLOOD + "Idle.png", 100), "walk": (BLOOD + "Walk.png", 100)},
-    "brute": {"idle": (FIEND + "Idle.png", 100), "walk": (FIEND + "Walk.png", 100)},
-    "ranger": {"idle": (HALL + "idle.png", 192), "walk": (HALL + "run.png", 192)},
-    "phantom": {"idle": (SHADE + "idle.png", 277), "walk": (SHADE + "run.png", 277)},
-    "ravager": {"idle": (FIEND + "Idle.png", 100), "walk": (FIEND + "Walk.png", 100)},
-    "architect": {"idle": (BOSS + "idle.png", 247), "walk": (BOSS + "walk.png", 247)},
-}
-# The complete Huntress pack has a consistent 240 x 128 frame size.
-HUNT_FULL = SHADOW + "SHADOW Series - The Blind Huntress/Sprite Sheet/"
-SHEETS["hunter"] = {
-    "idle": (HUNT_FULL + "1 - Idle.png", 240),
-    "walk": (HUNT_FULL + "2 - Run.png", 240),
-    "dash": (HUNT_FULL + "6 - dash.png", 240),
-    "hurt": (HUNT_FULL + "14 - hit.png", 240),
-    "die": (HUNT_FULL + "15 - death.png", 240),
-}
-# Native action sheets where the pack provides them.
-SHEETS["stalker"].update({
-    "attack": (BLOOD + "Attack01.png", 100), "alternate": (BLOOD + "Attack02.png", 100),
-    "hurt": (BLOOD + "Hurt.png", 100), "die": (BLOOD + "Death.png", 100),
-})
-SHEETS["brute"].update({
-    "attack": (FIEND + "Attack02.png", 100), "alternate": (FIEND + "Attack01.png", 100),
-    "hurt": (FIEND + "Hurt.png", 100), "die": (FIEND + "Death.png", 100),
-})
-SHEETS["ravager"].update({
-    "attack": (FIEND + "Attack01.png", 100), "alternate": (FIEND + "Attack02.png", 100),
-    "hurt": (FIEND + "Hurt.png", 100), "die": (FIEND + "Death.png", 100),
-})
-SHEETS["ranger"].update({
-    "attack": (HALL + "attack-2.png", 192), "alternate": (HALL + "attack up.png", 192),
-    "hurt": (HALL + "hit.png", 192),
-})
-SHEETS["architect"].update({
-    "attack": (BOSS + "Attack 1.png", 247), "alternate": (BOSS + "Attack 2.png", 247),
-    "windup": (BOSS + "new/Pre-Attack 3.png", 247),
-    "special": (BOSS + "new/mid-Attack 3.png", 247),
-    "recover": (BOSS + "new/end-Attack 3.png", 247),
-    "hurt": (BOSS + "new/hit.png", 247), "die": (BOSS + "new/death.png", 247),
-})
-RUNTIME_SHEETS = tuple(sorted({path for poses in SHEETS.values() for path, _ in poses.values()}))
-
+from last_echo.assets_config import ROOT, SHEETS, RUNTIME_SHEETS
 
 @lru_cache(maxsize=64)
 def load_sheet(path, width):
@@ -98,7 +42,7 @@ def scaled_frame(kind, state, step, facing_left, height):
 
 
 def sprite_image(kind, state, elapsed, facing_left, height):
-    pose = "walk" if state == "walk" else "idle"
+    pose = state if state in SHEETS.get(kind, {}) else "idle"
     entry = SHEETS.get(kind, {}).get(pose)
     frames = load_sheet(*entry) if entry else None
     if not frames:
@@ -160,6 +104,10 @@ def action_frame(kind, pose, frame_number, facing_left, height):
     if not frames or not base:
         return None
     frame = frames[min(frame_number, len(frames) - 1)]
+    if pose in art.COMPACT_PIVOTS:
+        source = raw_frames(*entry)[frame_number]
+        frame = pygame.Surface((240,53),pygame.SRCALPHA)
+        frame.blit(source,(120-art.COMPACT_PIVOTS[pose][frame_number],0))
     scale = height / base[0].get_height()
     size = (max(1, round(frame.get_width() * scale)), max(1, round(frame.get_height() * scale)))
     image = pygame.transform.scale(frame, size)
@@ -177,37 +125,71 @@ def action_image(kind, pose, progress, facing_left, height):
     return action_frame(kind, pose, step, facing_left, height)
 
 
-def hunter_pose(player, now):
+from last_echo import assets_config as art
+from last_echo.assets_config import HUNTER_CLIPS, STRIPS
+CLIPS = {name:(clip,STRIPS["hunter"][clip][3]) for name,clip in HUNTER_CLIPS.items()}
+
+def hunter_state(player):
     if player.health <= 0:
+        return "Death"
+    if getattr(player, "visual_hurt", 0) > 0:
+        return "Hit"
+    if getattr(player, "attack_time", 0) > 0:
+        return player.swing
+    if player.dash_time > 0:
+        return "Dash"
+    return "Run" if any(player.visual_motion) else "Idle"
+
+
+def aimed_clip(player, state):
+    clip = CLIPS[state][0]
+    if state == "DashAttack":
+        return "special_dash" if getattr(player, "special", False) else clip
+    if state in ("Attack1", "Attack3"):
+        dx, dy = player.attack_direction
+        if abs(dx+dy)*.5 > abs(dx-dy):
+            if dx+dy > 0:
+                return "jump_down_attack"
+            return "idle_up_attack" if state == "Attack1" else "jump_up_attack"
+    if art.COMPACT_HUNTER and clip in ("attack", "dash"):
+        return "long_" + clip
+    return clip
+
+
+def hunter_pose(player, now):
+    state = hunter_state(player)
+    clip = aimed_clip(player,state)
+    count = STRIPS['hunter'][clip][3]
+    if state == "Death":
         if not hasattr(player, "sprite_death_start"):
             player.sprite_death_start = now
-        return "die", min(1.0, (now - player.sprite_death_start) / 0.8)
-    if getattr(player, "visual_hurt", 0) > 0:
-        return "hurt", 1 - player.visual_hurt / 0.15
-    if player.dash_time > 0:
-        return "dash", 1 - player.dash_time / 0.15
-    dx, dy = getattr(player, "visual_motion", (0, 0))
-    return ("walk" if abs(dx) + abs(dy) > 0.00001 else "idle"), now
+        progress = min(1, (now - player.sprite_death_start) / 0.8)
+    elif state == "Hit":
+        progress = 1 - player.visual_hurt / 0.15
+    elif state == "Dash":
+        progress = 1 - player.dash_time / player.dash_duration
+    elif state in ("Run", "Idle"):
+        progress = (getattr(player, "clock", now) * (11 if state == "Run" else 7) / count) % 1
+    else:
+        progress = player.attack_elapsed / player.attack_duration
+    return clip, progress
+
+
+def hunter_frame(player):
+    clip, progress = hunter_pose(player, pygame.time.get_ticks() / 1000)
+    count = STRIPS['hunter'][clip][3]
+    return clip, min(count - 1, int(progress * count))
 
 
 def draw_hunter(surface, player, x, foot_y, zoom):
-    now = pygame.time.get_ticks() / 1000
-    state, progress = hunter_pose(player, now)
-    dx, dy = getattr(player, "visual_motion", (0, 0))
-    if state == "dash":
-        dx, dy = player.dash_direction
-    if abs(dx) + abs(dy) < 0.00001:
-        dx, dy = player.aim_x, player.aim_y
-    left = dx - dy < 0
-    height = round(45 * zoom)
-    if state in ("dash", "hurt", "die"):
-        image = action_image("hunter", state, max(0, progress), left, height)
-    else:
-        image = sprite_image("hunter", state, progress, left, height)
-    if image is None:
-        return False
-    surface.blit(image, (round(x - image.get_width() / 2), round(foot_y - image.get_height())))
-    return True
+    clip, step = hunter_frame(player)
+    image = action_frame("hunter", clip, step, player.left, max(1, round(32 * zoom)))
+    pygame.draw.ellipse(surface, (28, 33, 45), (x-round(8*zoom), foot_y-round(3*zoom),
+                                               round(16*zoom), round(6*zoom)))
+    if image:
+        offset = round(art.HUNTER_FEET.get(clip,0)*round(32*zoom)/39)
+        surface.blit(image, image.get_rect(midbottom=(x, foot_y+offset)))
+    return image is not None
 
 
 @lru_cache(maxsize=128)
@@ -223,67 +205,136 @@ def hunter_ghost(left, height, opacity):
 def draw_hunter_ghost(surface, x, foot_y, zoom, direction, life):
     left = direction[0] - direction[1] < 0
     opacity = max(0, min(160, round(life / 0.15 * 160 / 20) * 20))
-    image = hunter_ghost(left, max(1, round(45 * zoom)), opacity)
+    image = hunter_ghost(left, max(1, round(32 * zoom)), opacity)
     if image:
         surface.blit(image, (round(x - image.get_width() / 2), round(foot_y - image.get_height())))
 
 
-@lru_cache(maxsize=256)
-def event_frame(kind, state, step, facing_left, height):
-    image = scaled_frame(kind, "idle", 0, facing_left, height)
-    if image is None:
-        return None
-    image = image.copy()
-    if state == "hurt":
-        image.fill((255, 170, 170, 255), special_flags=pygame.BLEND_RGBA_MULT)
-    elif state == "die":
-        image = pygame.transform.scale(image, (image.get_width(), max(1, round(height * (1 - step * 0.2)))))
-        image.set_alpha(max(30, 230 - step * 60))
-    return image
+from last_echo.assets_config import ACTORS, BODY, DIRECTIONAL, STRIPS, PHASES, DEATH_TIME
 
 
-@lru_cache(maxsize=256)
-def fallback_action(kind, state, step, facing_left, height):
-    # Shadeflit has no action sheet. A small change of shape gives it a pulse.
-    image = scaled_frame(kind, "idle", 0, facing_left, height)
-    if image is None:
-        return None
-    if state == "windup":
-        width = max(1, round(image.get_width() * (1 - step * 0.035)))
-        return pygame.transform.scale(image, (width, height))
-    if state == "attack":
-        width = max(1, round(image.get_width() * (1 + step * 0.06)))
-        return pygame.transform.scale(image, (width, max(1, round(height * (1 - step * 0.025)))))
-    return image
+@lru_cache(None)
+def grid_image(skin):
+    return pygame.image.load(str(DIRECTIONAL[skin][0]))
 
 
-def enemy_image(pose, height):
+@lru_cache(None)
+def knight_grid(clip):
+    return pygame.image.load(art.KNIGHT_FILES[art.SENTINEL[clip]])
+
+
+def clip_length(skin, clip):
+    if skin=="sentinel":
+        return art.KNIGHT_GRID[2] if clip in art.SENTINEL else 0
+    if skin in DIRECTIONAL:
+        return DIRECTIONAL[skin][3].get(clip,(0,0))[1]
+    return STRIPS[skin].get(clip,(None,0,0,0))[3]
+
+
+@lru_cache(maxsize=4096)
+def enemy_cell(skin, clip, index, direction, height, effect):
+    (cx,cy),_,_,mode,_ = ACTORS[skin]
+    if skin=="sentinel":
+        w,h,_,_ = art.KNIGHT_GRID
+        source = knight_grid(clip).subsurface((w*index,h*art.KNIGHT_ROWS[direction],w,h))
+    elif mode == "directions":
+        _,(w,h),rows,clips = DIRECTIONAL[skin]
+        column = clips[clip][0]+index
+        row = rows[direction]
+        if skin=="ravager":
+            row += column//6
+            column %= 6
+        source = grid_image(skin).subsurface((column*w,row*h,w,h))
+    else:
+        source = raw_frames(*SHEETS[skin][clip])[index]
+    rect = source.get_bounding_rect()
+    if not rect:
+        return pygame.Surface((1,1),pygame.SRCALPHA), 0
+    radius = max(cx-rect.left,rect.right-cx)
+    top = min(rect.top,cy-1)
+    # Pad equally around the pivot. Preserve pixels below the anchor via draw offset.
+    frame = pygame.Surface((2*radius,max(cy,rect.bottom)-top),pygame.SRCALPHA)
+    frame.blit(source,(radius-cx,-top))
+    if skin=="ranger":
+        for x in range(frame.get_width()):
+            for y in range(frame.get_height()):
+                c=frame.get_at((x,y))
+                if c.a and c.r>170 and c.r>c.g*1.35 and c.g>c.b:
+                    frame.set_at((x,y),(*art.DANGER,c.a))
+    if mode=="mirror" and direction in (1,3):
+        frame = pygame.transform.flip(frame,True,False)
+    scale = height/BODY[skin]
+    size = tuple(max(1,round(n*scale)) for n in frame.get_size())
+    frame = pygame.transform.scale(frame,size)
+    if effect=="hurt":
+        frame.fill((125,35,30),special_flags=pygame.BLEND_RGB_ADD)
+    if isinstance(effect,int):
+        frame.set_alpha(255-effect*48)
+    return frame, round((max(cy,rect.bottom)-cy)*scale)
+
+
+def select_clip(pose):
     from last_echo.npc_states import ATTACK_PROFILES
-    facing_left = pose.direction in (1, 3)
-    windup, active, recovery, _ = ATTACK_PROFILES.get(
-        pose.kind, ATTACK_PROFILES["stalker"])
+    skin = pose.skin or pose.kind
     state = pose.state
-    if state in ("hurt", "die"):
-        image = action_image(pose.kind, state, pose.elapsed / (0.15 if state == "hurt" else 0.4),
-                             facing_left, height)
-        if image is not None:
-            return image
-        return event_frame(pose.kind, state, min(3, int(pose.elapsed * 10)), facing_left, height)
-    if state in ("windup", "attack", "recover"):
-        progress = min(1.0, pose.elapsed / {"windup": windup, "attack": active,
-                                           "recover": recovery}[state])
-        if pose.kind == "architect" and pose.phase >= 3:
-            clip = {"windup": "windup", "attack": "special", "recover": "recover"}[state]
-            image = action_image(pose.kind, clip, progress, facing_left, height)
+    clip = state
+    effect = None
+    if state in ("idle","walk"):
+        return clip,int(pose.elapsed*(8 if state=="idle" else 11))%clip_length(skin,clip),None
+    if state in ("hurt","die"):
+        t = pose.elapsed/(.15 if state=="hurt" else DEATH_TIME.get(skin,.4))
+        if not clip_length(skin,state):
+            return "idle",0,"hurt" if state=="hurt" else min(5,int(t*6))
+    else:
+        part = ("windup","attack","recover").index(state)
+        t = min(1,pose.elapsed/ATTACK_PROFILES[pose.kind][part])
+        split = ACTORS[skin][4]
+        if skin=="architect":
+            clip = PHASES[pose.phase][part]
+        elif skin=="borer" and part==0:
+            return ("windup", min(24,int(t*40)), None) if t<.625 else ("tunnel",min(4,int((t-.625)*13)),None)
+        elif skin=="ranger":
+            clip = "alternate"
+        elif skin=="phantom":
+            clip = ("turn","walk","walk")[part]
+            if part == 2:
+                t = 1
         else:
-            alternate = pose.variant or (pose.kind == "architect" and pose.phase == 2)
-            clip = "alternate" if alternate and "alternate" in SHEETS.get(pose.kind, {}) else "attack"
-            # Play the first part during preparation and the rest during impact.
-            clip_progress = {"windup": progress * 0.28,
-                             "attack": 0.28 + progress * 0.72,
-                             "recover": 1.0 - progress * 0.25}[state]
-            image = action_image(pose.kind, clip, clip_progress, facing_left, height)
-        if image is not None:
-            return image
-        return fallback_action(pose.kind, state, min(3, int(progress * 4)), facing_left, height)
-    return sprite_image(pose.kind, state, pose.elapsed, facing_left, height)
+            clip = "alternate" if pose.variant and clip_length(skin,"alternate") else "attack"
+        if skin not in ("architect","phantom") and clip_length(skin,"windup"):
+            if part==0:
+                clip="windup"
+            elif part==2:
+                t=1
+        elif skin!="phantom" and not (skin=="architect" and pose.phase==3):
+            t = (t*split,split+t*(1-split),1)[part]
+    count = clip_length(skin,clip)
+    return clip,min(count-1,int(t*count)),effect
+
+
+from last_echo.machines import sprite
+
+
+def enemy_render(pose,height):
+    from last_echo.npc_states import ATTACK_PROFILES
+    state=pose.state
+    if state=="die":
+        frame=min(3,int(4*pose.elapsed/DEATH_TIME.get(pose.kind,.4)))
+    elif state in ("windup","attack","recover"):
+        duration=ATTACK_PROFILES[pose.kind][("windup","attack","recover").index(state)]
+        frame=min(3,int(4*pose.elapsed/duration))
+    else:
+        frame=int(pose.elapsed*(11 if state=="walk" else 4))%4
+    return sprite(pose.kind,state,frame,pose.direction in (1,3),height)
+
+
+def enemy_image(pose,height):
+    return enemy_render(pose,height)[0]
+
+
+def warm_actors(skins,zoom):
+    for kind in skins:
+        for state in ("idle","walk","attack","windup","recover","hurt","die"):
+            for left in (True,False):
+                for i in range(4):
+                    sprite(kind,state,i,left,max(8,round(ACTORS[kind][1]*zoom)))

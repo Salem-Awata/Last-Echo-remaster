@@ -10,7 +10,7 @@ this file updated. Wait for approval before the next phase.
   NO NumPy, Pillow, Cython, PyTMX, threads, or file-system tricks.
 - Must stay compatible with Pygbag (web) and deployable on Vercel.
   Main loop must be async-compatible: `await asyncio.sleep(0)` each frame.
-- Preserve existing gameplay: movement, mouse aim, projectile combat,
+- Preserve existing gameplay: movement, mouse aim, directional melee combat,
   wave progression, health/damage, seed-based generation, isometric
   projection (TILE_WIDTH=48, TILE_HEIGHT=24), debug and overview modes.
 - Do NOT rewrite from scratch. Small steps. Game runs after every step.
@@ -72,20 +72,19 @@ Constants: `EMPTY`, `CORRIDOR`, `ROOM`, `SPECIAL`, `WALKABLE`,
 ### Public API — `last_echo_game.py`
 
 Logic (no Pygame calls inside these — headless testable):
-- `Player` — world x/y, health 100, speed, radius, fire rate, aim
+- `Player` — world x/y, health 100, speed, collider radius, aim, slash state
 - `Enemy` — world x/y, health scales with wave, speed, A* path state
-- `Projectile` — world x/y, direction, damage, lifetime
 - `Effect` — visual-only: position, color, radius, life
-- `Game` — owns generator/grid/player/enemies/projectiles/effects/
-  score/wave/state. Methods: `update(dt, move, shoot, aim)`,
-  `spawn_wave(n)`, `find_spawn_point()`, `walkable_at(x, y)`,
-  `update_player/enemies/projectiles/effects`, `check_wave(dt)`
+- `Game` — owns generator/grid/player/enemies/effects/score/wave/state.
+  Methods: `update(dt, move, attack, aim)`, `spawn_wave(n)`,
+  `find_spawn_point()`, `walkable_at(x, y)`,
+  `update_player/enemies/effects`, `check_wave(dt)`
 
 Rendering + entry point (Pygame):
 - `world_to_screen` / `screen_to_map` — isometric projection (KEEP;
   moved to `iso_projection.py` in Phase 1A)
 - `set_zoom` — dynamic zoom (moved to `camera.py` in Phase 1A)
-- `draw_floor/wall/player/enemy/projectile/effect`, `draw_hud`
+- `draw_floor/wall/player/enemy/effect`, `draw_hud`
 - `RenderMap` — precomputed unscaled floor/wall lists
 - `parse_args` — seed and `--wave` CLI args
 - `main()` — synchronous event loop (camera inline until Phase 1A)
@@ -100,7 +99,7 @@ seed (+ optional wave)
        spawn = most peripheral room; boss = farthest room
        MapValidator validates; invalid -> retry derived seed
   -> Game(seed, wave)                    # entities + wave 1
-       update(dt, move, shoot, aim)      # logic only
+       update(dt, move, attack, aim)     # logic only
   -> RenderMap + draw_* + draw_hud      # reads state, draws
 ```
 
@@ -116,10 +115,8 @@ seed (+ optional wave)
 - **C. Player collision snag** — 4 corner points can catch corners.
   Fix in Phase 3: circle/AABB check, X and Y resolved separately
   (axis separation already exists — keep it).
-- **D. Projectile tunneling** — collision checked only at final position
-  after moving. At 60 FPS step is ~0.23 cells (safe), but at low FPS
-  (dt cap 0.05 -> 0.7 cells) and fast enemies it can skip. Fix in
-  Phase 3: substep along the path.
+- **D. Player melee slash** — directional cone and frame-limited damage are
+  implemented. F1 shows the player collider and slash hit area.
 - **E. Full tile iteration per frame** — `on_screen()` culls drawing but
   the loop still visits every tile. Fix in Phase 5: chunk culling +
   cached static surfaces.
@@ -156,7 +153,7 @@ Test names (10):
 - MapGenerationTests (unit): test_same_seed_same_layout,
   test_maps_are_connected_and_valid, test_wave_room_formula,
   test_wave_generates_expected_rooms
-- CombatTests (integration): test_shooting_damages_enemy,
+- CombatTests (integration): test_directional_slash_damages_each_enemy_once,
   test_enemy_attacks_player, test_wave_progression,
   test_player_death_game_over, test_astar_matches_bfs_shortest_path
 - StabilityTest (simulation): test_no_entity_inside_walls
@@ -165,7 +162,7 @@ Test names (10):
 Coverage honesty:
 - `mapgen.py` self-test (370 maps) covers MAP GENERATION only
   (validity, connectivity, determinism, wave room counts).
-- `test_last_echo.py` covers GAMEPLAY LOGIC: combat (shooting, damage),
+- `test_last_echo.py` covers GAMEPLAY LOGIC: combat (melee damage),
   enemy AI (attacks, A* paths), waves, game over. It does NOT test
   rendering or real FPS.
 - Baseline FPS: NOT measurable in the offline audit sandbox (no
@@ -672,8 +669,7 @@ failures.
   and the player. Actor and static-object foot anchors use the same projected
   tile-center position; no gameplay coordinates or collision rules changed.
 - The main loop now draws that single queue instead of separate behind-player
-  and front-player wall/prop passes. Projectiles and effects remain a separate
-  effects pass after world objects.
+  and front-player wall/prop passes. Effects remain a separate pass after world objects.
 - Props remain F1/debug-only in this commit. Normal prop visibility must wait
   for the collision/raycast work so visible obstacles and gameplay flags do
   not disagree; final sprite art is also a later step.

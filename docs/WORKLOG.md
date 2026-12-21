@@ -12,11 +12,11 @@ docs/progress/victory.png. A full live playthrough remains unverified.
 
 
 
-## Current status
+## Previous status — enemy combat pass
 
 Added enemy spacing and flank goals, cached visual poses, Architect health
 scaling and a three-band phase display. Wave health and movement tuning live
-in constants.py. Shooting and weapon changes were not performed. Specialized
+in constants.py. At this point, shooting and weapon changes had not been performed. Specialized
 attack behavior, low-cover traversal and distinct boss attack patterns remain
 unfinished. The phase display currently reflects health only.
 

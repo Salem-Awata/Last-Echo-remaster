@@ -1,0 +1,212 @@
+"""Opt-in desktop art sampler. No imports from simulation or generator."""
+import json
+import math
+from functools import lru_cache
+from pathlib import Path
+import pygame as pg
+
+ROOT = Path(__file__).resolve().parents[1]/"assets/steel_archive"
+BLADE = "weapons/capacitor_blade"
+SLASH = "weapons/cut_1"
+SCOUT = "enemies/fork_scout_"
+
+
+def wall_mask(cells, col, row):
+    # Same direction order as border_style, but bits mean adjoining WALLS.
+    return sum(1 << i for i,(dc,dr) in enumerate(((1,0),(0,1),(-1,0),(0,-1)))
+               if (col+dc,row+dr) in cells)
+
+
+def origin(anchor,pivot,z):
+    return tuple(round(a)-z*p for a,p in zip(anchor,pivot))
+
+
+def validate(a,size,z):
+    w,h = a["cell"]
+    n,m = a["frames"],len(a["rows"])
+    x,y = a["pivot"]
+    if min(w,h,n,m)<=0 or size!=(w*n*z,h*m*z):
+        raise ValueError(f"Bad sheet dimensions: {a['path']}")
+    if not (0<=x<w and 0<=y<h):
+        raise ValueError("Invalid pivot")
+    if len(a["durations_ms"])!=n or any(t<0 for t in a["durations_ms"]):
+        raise ValueError("Invalid timing")
+    if len(a["sockets"])!=m or any(len(row)!=n for row in a["sockets"]):
+        raise ValueError("Invalid socket layout")
+    for row in a["sockets"]:
+        for frame in row:
+            if any(not (0<=u<w and 0<=v<h) for u,v in frame.values()):
+                raise ValueError("Invalid socket")
+
+
+class SteelArt:
+    def __init__(self,root=ROOT):
+        data = json.loads((root/"manifest.json").read_bytes())
+        self.entries = data["assets"]
+        self.cells = {}
+        self.fonts = {z:Bitmap(self,z) for z in (1,2)}
+        for key,a in self.entries.items():
+            for z,field in ((1,"path"),(2,"double")):
+                if field not in a:
+                    continue
+                sheet = pg.image.load(str(root/a[field])).convert_alpha()
+                validate(a,sheet.get_size(),z)
+                w,h = (v*z for v in a["cell"])
+                for r in range(len(a["rows"])):
+                    for i in range(a["frames"]):
+                        self.cells[key,z,r,i] = sheet.subsurface(i*w,r*h,w,h)
+
+    def frame(self,key,seconds=0,progress=None):
+        a = self.entries[key]
+        total = sum(a["durations_ms"])
+        if not total:
+            return 0
+        t = seconds*1000 if progress is None else progress*total
+        if progress is None and a.get("loop"):
+            t %= total
+        for i,d in enumerate(a["durations_ms"]):
+            t -= d
+            if t<0:
+                return i
+        return a["frames"]-1
+
+    def blit(self,dst,key,pos,z=1,i=0,r=0):
+        at = origin(pos,self.entries[key]["pivot"],z)
+        dst.blit(self.cells[key,z,r,i],at)
+        return at
+
+    def angle(self,key,dx,dy):
+        bearing = math.degrees(math.atan2(dy,dx))
+        rows = self.entries[key]["rows"]
+        return min(range(len(rows)),key=lambda i:abs((bearing-rows[i]+180)%360-180))
+
+    def observe(self,game,dt):
+        """Track visual transitions even when game over freezes the simulation."""
+        p = game.player
+        if getattr(self,"subject",None) is not p:
+            self.subject = p
+            self.charges = p.revive
+            self.reboot = -100
+            self.dead = 0
+            self.death_start = None
+        if p.revive < self.charges:
+            self.reboot = p.clock
+        self.charges = p.revive
+        if p.health <= 0:
+            if self.death_start is None:
+                self.death_start = pg.time.get_ticks()/1000
+            self.dead += dt
+        self.age = p.clock-game.started
+
+    def pose(self,p):
+        if p.health<=0:
+            return "death",getattr(self,"dead",0),None
+        if p.attack_time:
+            action = {"Attack1":"cut_1","Attack3":"cut_2","DashAttack":"dash_strike"}[p.swing]
+            return action,0,p.attack_elapsed/p.attack_duration
+        if p.dash_time:
+            return "dash",0,1-p.dash_time/p.dash_duration
+        elapsed = p.clock-getattr(self,"reboot",-100)
+        if elapsed*1000 < sum(self.entries["player/service_unit_revive"]["durations_ms"]):
+            return "revive",elapsed,None
+        if p.visual_hurt:
+            return "hurt",0,1-p.visual_hurt/.15
+        if math.hypot(*p.visual_motion)>1e-5:
+            return "run",p.clock,None
+        age = getattr(self,"age",1)
+        if age*1000 < sum(self.entries["player/service_unit_spawn"]["durations_ms"]):
+            return "spawn",age,None
+        return "idle",p.clock,None
+
+    def player(self,dst,p,pos,z,active):
+        dx,dy = p.attack_direction if p.attack_time else (p.aim_x,p.aim_y)
+        action,t,phase = self.pose(p)
+        key = "player/service_unit_"+action
+        a = self.entries[key]
+        left = dx-dy < -1e-7
+        name = ("rear" if dx+dy < -1e-7 else "front")+("_left" if left else "_right")
+        row = a["rows"].index(name)
+        i = self.frame(key,t,phase)
+        x,y = origin(pos,a["pivot"],z)
+        def joint(name):
+            u,v = a["sockets"][row][i][name]
+            return x+z*u,y+z*v
+        behind = a["blade_layer"][row]=="behind"
+        self.blit(dst,"world/contact_shadow",pos,z,1)
+        if getattr(p,"halo",False):
+            self.blit(dst,"player/halo",pos,z,self.frame("player/halo",p.clock))
+        if not behind:
+            self.blit(dst,key,pos,z,i,row)
+        if action!="death":
+            arm = "weapons/forearm"
+            j = self.frame(arm,progress=phase if p.attack_time else 0)
+            u,v = self.entries[arm]["sockets"][int(left)][j]["joint"]
+            ax,ay = self.entries[arm]["pivot"]
+            sx,sy = joint("shoulder")
+            self.blit(dst,arm,(sx+(ax-u)*z,sy+(ay-v)*z),z,j,int(left))
+            blade = BLADE if active is None else "weapons/energized"
+            self.blit(dst,blade,joint("hand"),z,self.frame(blade,progress=active),self.angle(blade,dx,dy))
+            if active is not None:
+                slash = "weapons/"+("dash" if action=="dash_strike" else action)
+                self.blit(dst,slash,(pos[0],pos[1]-14*z),z,self.frame(slash,progress=active),
+                          self.angle(slash,dx,dy))
+        if behind:
+            self.blit(dst,key,pos,z,i,row)
+
+    def impact(self,dst,pos,z,guard,elapsed,dx,dy):
+        for key in (("weapons/guard",) if guard else ("weapons/flash","weapons/spark")):
+            if elapsed*1000 < sum(self.entries[key]["durations_ms"]):
+                self.blit(dst,key,pos,z,self.frame(key,elapsed),self.angle(key,dx,dy))
+
+    def scout(self,enemy,pose,z):
+        wind = getattr(enemy,"attack_phase","")=="windup"
+        key = SCOUT+("windup" if wind else "idle")
+        direction = getattr(enemy,"sprite_direction",0)
+        row = self.entries[key]["rows"].index(("front_right","front_left","rear_right","rear_left")[direction])
+        t = enemy.phase_time if wind else (pose.elapsed if pose else 0)
+        return key,self.frame(key,t),row
+
+    @lru_cache(64)
+    def nine(self,key,size,state):
+        src = self.cells[key,1,0,state]
+        b = self.entries[key]["inset"]
+        dst = pg.Surface(size,pg.SRCALPHA)
+        def strips(n,w):
+            yield 0,0,b
+            for x in range(b,n-b,w-2*b):
+                yield x,b,min(n-b-x,w-2*b)
+            yield n-b,w-b,b
+        for x,u,w in strips(size[0],src.get_width()):
+            for y,v,h in strips(size[1],src.get_height()):
+                dst.blit(src,(x,y),(u,v,w,h))
+        return dst
+
+    def panel(self,dst,rect):
+        dst.blit(self.nine("ui/panel",rect.size,0),rect)
+
+    def button(self,dst,rect,label,font,selected=False):
+        hot = selected or rect.collidepoint(tuple(v//2 for v in pg.mouse.get_pos()))
+        state = 2 if hot and pg.mouse.get_pressed()[0] else int(hot)
+        dst.blit(self.nine("ui/button",rect.size,state),rect)
+        pic = font.render(label,False,(204,228,232))
+        dst.blit(pic,pic.get_rect(center=rect.center))
+
+
+class Bitmap:
+    def __init__(self,art,z):
+        self.art,self.z = art,z
+
+    @lru_cache(384)
+    def render(self,text,aa,color,bg=None):
+        a = self.art.entries["ui/font"]
+        w,h = (n*self.z for n in a["cell"])
+        out = pg.Surface((max(1,len(text)*w),h),pg.SRCALPHA)
+        for i,ch in enumerate(text):
+            idx = ord(ch)-a["ascii_start"]
+            if not 0<=idx<a["fallback_index"]:
+                idx = a["fallback_index"]
+            row,col = divmod(idx,a["frames"])
+            out.blit(self.art.cells["ui/font",self.z,row,col],(i*w,0))
+        out.fill(color,special_flags=pg.BLEND_RGB_MAX)
+        out.fill(color,special_flags=pg.BLEND_RGB_MIN)
+        return out

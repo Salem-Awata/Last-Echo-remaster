@@ -16,7 +16,7 @@ def nebula_glow(color, width, height, strength):
         alpha = round(strength * (1 - step / 25) ** 2)
         pygame.draw.ellipse(small, (*color, alpha),
                             ((w - rw) // 2, (h - rh) // 2, rw, rh))
-    return pygame.transform.smoothscale(small, (width, height))
+    return pygame.transform.scale(small, (width, height))
 
 
 def distant_objects(rng):

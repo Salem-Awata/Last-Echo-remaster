@@ -4,17 +4,67 @@ import random
 
 from last_echo.constants import COIN_PICKUP_RADIUS, COIN_VALUE, SHOP_PRICES
 
-UPGRADES = {
-    "health": ("Vitality", "Increase maximum health by 15"),
-    "heal": ("Repair", "Restore 30 health"),
-    "speed": ("Agility", "Increase movement speed by 5%"),
-    "dash": ("Recovery", "Reduce dash cooldown by 10%"),
+from pathlib import Path
+import json
+
+SAVE = Path(__file__).resolve().parents[1] / "saves" / "profile.json"
+
+
+def profile():
+    try:
+        data = json.loads(SAVE.read_text())
+        if isinstance(data, dict) and isinstance(data.get("scores"), list):
+            return data
+    except (OSError, ValueError):
+        pass
+    return {"scores":[]}
+
+
+def save(data):
+    try:
+        SAVE.parent.mkdir(exist_ok=True)
+        temp = SAVE.with_suffix(".tmp")
+        temp.write_text(json.dumps(data))
+        temp.replace(SAVE)
+    except OSError as error:
+        print("Save failed", error)
+
+
+# Attribute, additive change, display text. Three weights give common, rare and legendary.
+PERKS = {
+    "Edge": ("damage",4,"+4 damage"),
+    "Stride": ("speed",.4,"+0.4 speed"),
+    "Reach": ("reach",.18,"+1.8 range"),
+    "Sweep": ("arc",8,"Wider pulse"),
+    "Rhythm": ("window",.2,"+0.2s burst"),
+    "Tempo": ("haste",.1,"+10% fire rate"),
+    "Heart": ("max_health",20,"+20 max HP and heal"),
+    "Mend": ("regen",6,"Heal 6 each clear"),
+    "Toll": ("bounty",2,"+2 coins per kill"),
+    "Fang": ("leech",1,"Heal 1 per hit"),
+    "Crush": ("finish",.5,"+50% finisher damage"),
+    "Lunge": ("rush",.6,"+60% dash damage"),
+    "Guard": ("armor",2,"Block 2 per hit"),
+    "Reflex": ("recovery",.15,"Faster dash reset"),
+    "Cull": ("execute",.12,"Execute below +12% HP"),
+    "Refrain": ("echo",1,"Finisher repeats"),
+    "Afterimage": ("trail",1,"Dash repeats shot"),
+    "Phoenix": ("revive",1,"Revive at half HP"),
 }
+UPGRADES = {name:(name,entry[2]) for name,entry in PERKS.items()}
+WEIGHTS = dict(zip(PERKS,[10]*9+[4]*6+[1]*3))
+RARITY = {10:"COMMON",4:"RARE",1:"LEGENDARY"}
 
 
 def shop_choices(seed, wave):
-    rng = random.Random(seed + wave * 311)
-    return rng.sample(list(UPGRADES), 3)
+    rng = random.Random(seed + wave*311)
+    pool = list(PERKS)
+    result = []
+    for _ in range(3):
+        choice = rng.choices(pool,[WEIGHTS[k] for k in pool])[0]
+        pool.remove(choice)
+        result.append(choice)
+    return result
 
 
 class Rewards:

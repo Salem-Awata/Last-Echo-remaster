@@ -4,7 +4,7 @@ from pathlib import Path
 import pygame
 from last_echo.sprite_colors import palette_sprite
 
-ASSETS = Path(__file__).parent.parent / "assets"
+from last_echo.assets_config import ASSETS, ATLAS, PROPS, REGIONS, STRAIGHTS, PAVING
 
 
 @lru_cache(maxsize=40)
@@ -17,7 +17,7 @@ def load_image(path):
 
 @lru_cache(maxsize=1)
 def new_sheet():
-    return load_image(ASSETS / "tileset.png")
+    return load_image(ATLAS)
 
 
 @lru_cache(maxsize=16)
@@ -26,10 +26,24 @@ def terrain_source(tile_id):
     if sheet is None:
         return None
     cell = sheet.subsurface(((tile_id % 7) * 32, 0, 32, 32)).copy()
-    mask = pygame.Surface((32, 32), pygame.SRCALPHA)
-    pygame.draw.polygon(mask, (255, 255, 255, 255), [(16, 0), (31, 8), (16, 16), (0, 8)])
-    cell.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
-    return cell.subsurface((0, 0, 32, 16)).copy()
+    return cell
+
+
+@lru_cache(40)
+def stone_face(tile_id,palette):
+    from last_echo.assets_config import STONE
+    tile = palette_sprite(terrain_source(tile_id),palette).copy()
+    if palette in STONE:
+        tone,weight = STONE[palette]
+        for x in range(32):
+            for y in range(32):
+                pixel = tile.get_at((x,y))
+                if pixel.a:
+                    top = y < 16-abs(x-15.5)/2
+                    light = (sum(pixel[:3])/3+10)/144 if top else max(.18,sum(pixel[:3])/440)
+                    rgb = tuple(min(255,round(v*light)) for v in tone)
+                    tile.set_at((x,y),pixel.lerp(pygame.Color(*rgb,pixel.a),weight))
+    return tile
 
 
 @lru_cache(maxsize=768)
@@ -37,12 +51,25 @@ def terrain_tile(tile_id, width, shade=0, palette="cold"):
     source = terrain_source(tile_id)
     if source is None:
         return None
-    tile = pygame.transform.scale(palette_sprite(source, palette), (width, max(1, width // 2)))
-    if shade:
-        amount = abs(shade) * 3
-        mode = pygame.BLEND_RGB_ADD if shade > 0 else pygame.BLEND_RGB_SUB
-        tile.fill((amount, amount, amount), special_flags=mode)
-    return tile
+    tile = stone_face(tile_id,palette).copy()
+    for x in range(32):
+        lip = 8 + min(x,31-x)//2
+        for y in range(32):
+            pixel = tile.get_at((x,y))
+            if not pixel.a:
+                continue
+            z = y-lip
+            if z<0:
+                delta = shade*3
+                fade = 1
+            else:
+                # Shade the face proportionally. Subtraction clips the navy stones.
+                joint = z%5==0 or (x+5*(z//5))%11==0
+                delta = (0 if joint else 16+(4 if z%5==1 else 0)) + shade*.34
+                fade = max(.22,min(1,(17-z)/6))
+            rgb = tuple(max(0,min(255,round((c+delta)*fade))) for c in pixel[:3])
+            tile.set_at((x,y),(*rgb,pixel.a))
+    return pygame.transform.scale(tile,(width,width))
 
 
 def draw_terrain(surface, x, y, cam, variant, shade=0, palette="cold"):
@@ -50,19 +77,23 @@ def draw_terrain(surface, x, y, cam, variant, shade=0, palette="cold"):
     tile = terrain_tile(variant, width, shade, palette)
     if tile is None:
         return False
+    # Fill along the mathematical diamond before snapping the textured top.
+    hw, hh = cam.zoomed_half_width, cam.zoomed_half_height
+    pygame.draw.polygon(surface,tile.get_at((width//2,tile.get_height()//2)),
+                        [(x,y-1),(x+hw+1,y+hh),(x,y+2*hh+1),(x-hw-1,y+hh)])
     surface.blit(tile, (round(x - width / 2), round(y)))
     return True
 
 
-@lru_cache(maxsize=1)
-def wall_source():
+@lru_cache(maxsize=32)
+def wall_source(index):
     sheet = new_sheet()
-    return sheet.subsurface((5 * 32, 3 * 32, 32, 32)).copy() if sheet else None
+    return sheet.subsurface((index%10 * 32, index//10 * 32, 32, 32)).copy() if sheet else None
 
 
-@lru_cache(maxsize=80)
+@lru_cache(maxsize=512)
 def wall_tile(variant, width, shade=0, cracked=False, palette="cold"):
-    cell = wall_source()
+    cell = wall_source(variant)
     if cell is None:
         return None
     tile = pygame.transform.scale(palette_sprite(cell, palette), (width, width))
@@ -86,12 +117,19 @@ def wall_tile(variant, width, shade=0, cracked=False, palette="cold"):
     return keyed
 
 
-def draw_wall_tile(surface, x, y, cam, shade=0, cracked=False, palette="cold"):
+def draw_wall_tile(surface, x, y, cam, shade=0, cracked=False, palette="cold", variant=35, tree=None):
     width = max(1, round(48 * cam.zoom))
-    tile = wall_tile(0, width, shade, cracked, palette)
+    tile = wall_tile(variant, width, shade, cracked, palette)
     if tile is None:
         return False
+    if variant in (21,22,23,24,26,27):
+        # Continuous stone sill under the narrow rail and corner pieces.
+        sill = terrain_tile(2,width,-9,palette)
+        surface.blit(sill,(round(x-width/2),round(y-width*.18)))
     surface.blit(tile, (round(x - width / 2), round(y - width / 2)))
+    if tree is not None:
+        foliage = prop_sprite(tree,max(2,round(width*.78)),palette)
+        surface.blit(foliage,foliage.get_rect(midbottom=(x,y)))
     return True
 
 
@@ -100,7 +138,7 @@ def prop_source(index):
     sheet = new_sheet()
     if sheet is None:
         return None
-    cell = sheet.subsurface(((index % 10) * 32, (index // 10) * 32, 32, 32))
+    cell = sheet.subsurface(((index % 10) * 32, (index // 10) * 32, 32, 96 if index>=40 else 32))
     bounds = cell.get_bounding_rect()
     if not bounds:
         return None
@@ -117,13 +155,17 @@ def prop_sprite(index, width, palette="cold"):
 
 
 def draw_moon_prop(surface, kind, x, foot_y, zoom, palette="cold"):
-    index = {"wall": 26, "cover": 34, "destructible_crate": 35,
-             "destructible_barrel": 33}.get(kind, 35)
+    if kind.startswith("destructible"):
+        image = wood(kind,max(1,round(34*zoom)))
+        surface.blit(image,image.get_rect(midbottom=(x,foot_y+round(6*zoom))))
+        return True
+    index = PROPS[kind]
     width = max(1, round((20 if index == 33 else 40) * zoom))
     image = prop_sprite(index, width, palette)
     if image is None:
         return False
-    surface.blit(image, (round(x - width / 2), round(foot_y - image.get_height() * 0.9)))
+    rect = image.get_rect(midbottom=(x,foot_y+round(5*zoom)))
+    surface.blit(image,rect)
     return True
 
 @lru_cache(maxsize=64)
@@ -195,3 +237,91 @@ def draw_hood(surface, x, y, zoom, flash):
     image = hood_sprite(max(2, round(48 * zoom * 0.75)), flash)
     surface.blit(image, (round(x - image.get_width() / 2),
                          round(y - image.get_height() * 0.88)))
+
+
+def border_style(grid,x,y,biome,rng):
+    # Four bits in E,S,W,N order. Diagonal-only contacts cap outside corners.
+    sides=((1,0),(0,1),(-1,0),(0,-1))
+    mask=sum(1<<n for n,(a,b) in enumerate(sides) if grid.is_walkable(x+a,y+b))
+    corners=REGIONS[biome][2]
+    if mask==0:
+        piece=corners[int(grid.is_walkable(x+1,y+1) or grid.is_walkable(x-1,y-1))]
+    elif mask in (1,4,5):
+        piece=STRAIGHTS[1][int(mask==5)]
+    elif mask in (2,8,10):
+        piece=STRAIGHTS[0][int(mask==10)]
+    elif mask in (3,6,9,12):
+        piece=corners[int(mask in (6,9))]
+    else:
+        piece=35
+    return -1,False,biome,piece,None
+
+
+from last_echo.assets_config import CUES, DANGER, BORDER
+import math
+
+
+def warning(surface, points, progress):
+    x,y = (sum(c)/len(points) for c in zip(*points))
+    f = max(0,min(1,progress))
+    pygame.draw.polygon(surface,DANGER,[(x+(u-x)*f,y+(v-y)*f) for u,v in points])
+    pygame.draw.lines(surface,DANGER,True,points,5)
+    pygame.draw.lines(surface,BORDER,True,points,2)
+
+
+def warning_ring(surface,center,r,progress):
+    x,y = center
+    warning(surface,[(x+r*math.cos(i*math.pi/16),y+.5*r*math.sin(i*math.pi/16))
+                     for i in range(32)],progress)
+
+
+def draw_traps(surface,game,view,biome):
+    from last_echo.iso_projection import render_world_to_screen
+    for tower in game.towers.values():
+        if tower.target:
+            u,v = render_world_to_screen(*tower.target,view)
+            w = 49*view.zoom
+            rect = pygame.Rect(0,0,w,w/2)
+            rect.center = u,v+view.zoomed_half_height
+            warning_ring(surface,rect.center,w/2,1-tower.timer)
+    from last_echo.traps import draw
+    draw(surface,game,view)
+
+@lru_cache(64)
+def wood(kind, width):
+    """Warm planked box or coopered cask with iron hoops."""
+    s = pygame.Surface((32,32),pygame.SRCALPHA)
+    dark, sun, grain, side, edge, iron = CUES["wood"]
+    if kind.endswith("crate"):
+        pygame.draw.polygon(s,dark,[(1,9),(16,2),(31,9),(31,24),(16,31),(1,24)])
+        pygame.draw.polygon(s,sun,[(3,9),(16,3),(29,9),(16,15)])
+        for x,dx,c in [(3,12,grain),(29,-12,side)]:
+            pygame.draw.polygon(s,c,[(x,11),(x+dx,17),(x+dx,29),(x,23)])
+            for dy in (12,22):
+                pygame.draw.line(s,edge,(x,dy),(x+dx,40-dy),2)
+        pygame.draw.line(s,grain,(10,6),(22,12),2)
+    else:
+        pygame.draw.rect(s,dark,(5,3,22,28),border_radius=7)
+        pygame.draw.rect(s,grain,(7,5,17,24),border_radius=5)
+        for x in (9,14,19):
+            pygame.draw.line(s,edge,(x,8),(x,26),2)
+        for y in (10,21):
+            pygame.draw.arc(s,iron,(5,y-3,22,9),3.14,6.29,3)
+        pygame.draw.ellipse(s,sun,(6,2,20,9))
+        pygame.draw.ellipse(s,grain,(9,4,14,5))
+    return pygame.transform.scale(s,(width,width))
+
+
+@lru_cache(24)
+def scenery(index, zoom):
+    from last_echo.assets_config import MOSS, ISLANDS
+    image = pygame.transform.scale_by(load_image(MOSS).subsurface(ISLANDS[index]),zoom*.8)
+    image.set_alpha(155)
+    return image
+
+
+def islands(surface, cam):
+    for i in range(8):
+        x = (i*419-cam.x*.16) % 1770 - 380
+        y = (i*213-cam.y*.12) % 1100 - 210
+        surface.blit(scenery(i%2,cam.zoom),(x,y))

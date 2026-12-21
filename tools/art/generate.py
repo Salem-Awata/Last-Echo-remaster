@@ -57,6 +57,10 @@ def emit(key,size,pivot,times,paint,rows=("fixed",),**extras):
     path = OUT/(key+".png")
     path.parent.mkdir(parents=True,exist_ok=True)
     sheet.save(path)
+    if key=="ui/font" or key.split("/")[0] in ("world","player","enemies","weapons","loot") and not key.endswith("_master"):
+        target = path.with_name(path.stem+"_2x.png")
+        sheet.resize((sheet.width*2,sheet.height*2),Image.Resampling.NEAREST).save(target)
+        extras["double"] = target.relative_to(OUT).as_posix()
     assets[key] = dict(path=key+".png",cell=size,pivot=pivot,rows=rows,
                        frames=len(times),durations_ms=times,sockets=sockets,**extras)
 
@@ -97,7 +101,7 @@ def actor(kind,action):
                 b(x,y+1,5,4,1)
                 b(x+2,y+2,2,2,5)
             # Orange shoulder shell and articulated glove.
-            hand = (x+7-stride,y+9-abs(stride)//2)
+            hand = ((x+10-stride//2,y+5) if rear else (x+7-stride,y+9-abs(stride)//2))
             b(x-9,y+3,6,7,0)
             s(x-12,y-1,9,9,6,18,17)
             b(x-10,y+2,5,1,4)
@@ -121,7 +125,7 @@ def actor(kind,action):
             b(x-9,y-6,2,2,5)
             if not run:
                 b(x-9,y-6,2,1,(14,15,5,12)[f])
-            joints = {"hand":hand,"shoulder":(x-7,y+3)}
+            joints = {"hand":hand,"shoulder":(x+6,y+2) if rear else (x-7,y+3)}
         else:
             y = 16+bob
             for x in (9,23):
@@ -154,8 +158,10 @@ def actor(kind,action):
                 b(13,y-5,2+f*2,1,7)
             joints = {"fork":(33,top)}
         if r>=2:
-            c.im = c.im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-            joints = {k:(c.im.width-1-x,y) for k,(x,y) in joints.items()}
+            flipped = c.im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+            c.im.paste(EMPTY,(0,0,*c.im.size))
+            c.im.paste(flipped,(1,0))
+            joints = {k:(c.im.width-x,y) for k,(x,y) in joints.items()}
         return joints
     return paint
 
@@ -181,19 +187,53 @@ def blade(c,f,r):
 
 
 def angled(c,f,r):
-    # Inverse sample the original 32x12 grid at build time only.
-    src = Cell(32,12)
-    blade(src,0,0)
-    dx,dy = vec(ANGLES[r])
-    length = math.hypot(dx,dy)
-    u,v = dx/length,dy/length
-    for y in range(56):
-        for x in range(56):
-            a = round(5+((x-28)*u+(y-28)*v)/length)
-            b = round(6-(x-28)*v+(y-28)*u)
-            if 0<=a<32 and 0<=b<12:
-                c.im.putpixel((x,y),src.im.getpixel((a,b)))
-    return {"grip":(28,28),"tip":(28+round(26*dx),28+round(26*dy))}
+    # Four pixel templates in projected world order. Opposites reflect both axes.
+    sign = -1 if r>=4 else 1
+    def points(xy):
+        return [28+sign*v for v in xy]
+    def fill(color,*xy):
+        c.poly(color,*points(xy))
+    def stroke(color,*xy):
+        c.line(color,*points(xy))
+    if r%4==0:
+        tip = (19,10)
+        fill(0,-5,-1,-4,-4,17,6,19,10,13,11)
+        fill(5,4,0,16,6,18,9,13,10,3,5)
+        stroke(15,5,1,16,7,17,8)
+        stroke(3,5,4,13,8)
+        fill(0,0,5,4,-4,7,-2,3,7)
+        stroke(13,1,5,5,-3)
+        stroke(6,-4,-2,1,0)
+    elif r%4==1:
+        tip = (0,14)
+        c.poly(0,*points((-2,-5,2,-5,2,2,4,3,3,11,0,14,-3,11,-4,3,-2,2)))
+        fill(5,-3,4,3,4,2,11,0,13,-2,11)
+        stroke(15,-2,4,-2,10,0,12)
+        stroke(3,1,5,1,10)
+        fill(0,-6,1,6,1,5,4,-5,4)
+        stroke(13,-5,2,5,2)
+        stroke(6,0,-4,0,0)
+    elif r%4==2:
+        tip = (-19,10)
+        fill(0,5,-1,4,-4,-17,6,-19,10,-13,11)
+        fill(5,-4,0,-16,6,-18,9,-13,10,-3,5)
+        stroke(15,-5,1,-16,7,-17,8)
+        stroke(3,-5,4,-13,8)
+        fill(0,0,5,-4,-4,-7,-2,-3,7)
+        stroke(13,-1,5,-5,-3)
+        stroke(6,4,-2,-1,0)
+    else:
+        tip = (-26,0)
+        fill(0,5,-2,5,2,-20,4,-26,0,-20,-4)
+        fill(5,-5,-3,-19,-3,-25,0,-19,3,-5,3)
+        stroke(15,-6,-2,-19,-2,-23,0)
+        stroke(3,-6,1,-18,1)
+        fill(0,-6,-5,-2,-6,-2,6,-6,5)
+        stroke(13,-4,-5,-4,5)
+        stroke(6,4,0,-1,0)
+    c.box(27,27,3,3,12)
+    c.box(28,28,1,1,15)
+    return {"grip":(28,28),"tip":points(tip)}
 
 
 def cut(c,f,r):
@@ -261,19 +301,36 @@ def floor(c,f,r):
 
 
 def wall(c,f,r):
-    cube(c,40)
-    for i,(dx,dy) in enumerate([(12,6),(-12,6),(-12,-6),(12,-6)]):
-        if f & (1<<i):
-            for j in range(13):
-                x,y = 24+dx*j//12,12+dy*j//12
-                c.box(x-3,y-1,6,3,1)
-                c.box(x-2,y-1,4,1,12)
-                c.box(x-2,y,4,1,3)
-    c.poly(0,15,12,24,7,33,12,24,17)
-    c.poly(11,17,12,24,8,31,12,24,15)
-    c.line(13,17,12,24,8)
-    c.box(22,11,5,2,1)
-    c.box(23,11,3,1,6)
+    # Constant face profiles along the two projected axes. No per-cell end caps.
+    for x in range(48):
+        start = 12+min(x,47-x)//2
+        for j in range(40):
+            color = 9 if x<24 else 8
+            if j in (0,1,5,30,34):
+                color = 11 if x<24 else 2
+            elif j in (3,6,29,35,39):
+                color = 0
+            elif j==9:
+                color = 17 if x<24 else 16
+            c.box(x,start+j,1,1,color)
+    for y in range(24):
+        a = 1+2*min(y,23-y)
+        c.box(24-a,y,2*a,1,10)
+        # Only bevel edges without a connecting neighbor.
+        if not f & (4 if y<12 else 2):
+            c.box(24-a,y,2,1,12 if y<12 else 2)
+        if not f & (8 if y<12 else 1):
+            c.box(22+a,y,2,1,11 if y<12 else 2)
+    for bit,dx,dy in [(1,12,6),(2,-12,6),(4,-12,-6),(8,12,-6)]:
+        if f & bit:
+            for j in range(12):
+                x = 24+j if dx>0 else 23-j
+                y = 12+j//2 if dy>0 else 11-j//2
+                c.box(x,y-1,1,3,2)
+                c.box(x,y,1,1,12)
+    if f not in (5,10):
+        c.poly(1,18,12,24,9,30,12,24,15)
+        c.box(22,11,4,2,6)
 
 
 def shadow(c,f,r):
@@ -361,9 +418,10 @@ def main():
         unit = name=="unit"
         emit(("player/service_unit_" if unit else "enemies/fork_scout_")+action,
              (48,48) if unit else (40,40),(24,40) if unit else (20,36),
-             times,actor(name,action),VIEWS,loop=action!="windup")
+             times,actor(name,action),VIEWS,loop=action!="windup",
+             blade_layer=["over","behind","over","behind"] if unit else None)
     emit("weapons/capacitor_blade_master",(32,12),(5,6),[0],blade)
-    emit("weapons/capacitor_blade",(56,56),(28,28),[0],angled,ANGLES)
+    emit("weapons/capacitor_blade",(56,56),(28,28),[0],angled,ANGLES[::2])
     emit("weapons/cut_1",(96,96),(48,48),[16]*5,cut,ANGLES)
     emit("world/tread",(48,48),(24,12),[0]*5,floor,
          states=["plain_a","plain_b","plain_c","riveted","cracked"])

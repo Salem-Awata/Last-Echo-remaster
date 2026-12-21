@@ -67,7 +67,7 @@ def room():
             stamp(dst,"world/contact_shadow",x,y,1)
             stamp(dst,UNIT,x,y)
             hx,hy = INFO[UNIT]["sockets"][0][0]["hand"]
-            stamp(dst,BLADE,x+hx-24,y+hy-40,0,14)
+            stamp(dst,BLADE,x+hx-24,y+hy-40,0,7)
             stamp(dst,CUT,x,y-11,2,14)
         if (i,j)==(6,4):
             stamp(dst,"world/contact_shadow",x,y)
@@ -113,8 +113,25 @@ def contacts(key):
     scale(dst.convert("RGB"),4).save(DOC/(key.split("/")[-1]+"_4x.png"))
 
 
+def wall_strip():
+    paths = [
+        {(i,0) for i in range(-3,4)}, {(0,i) for i in range(-3,4)},
+        {(0,0),(1,0),(2,0),(0,1),(0,2)},
+        {(i,0) for i in range(-2,3)} | {(0,1),(0,2)},
+        {(i,0) for i in range(-2,3)} | {(0,i) for i in range(-2,3)}]
+    dst = Image.new("RGBA",(1050,164),P[0])
+    for n,path in enumerate(paths):
+        text(dst,12+n*210,8,("COLUMN","ROW","CORNER","TEE","CROSS")[n],5)
+        for i,j in sorted(path,key=sum):
+            mask = sum(1<<k for k,(a,b) in enumerate([(1,0),(0,1),(-1,0),(0,-1)])
+                       if (i+a,j+b) in path)
+            stamp(dst,"world/bulkhead",105+n*210+24*(i-j),105+12*(i+j),mask)
+    scale(dst.convert("RGB"),2).save(DOC/"wall_strip.png")
+
+
 def main():
     DOC.mkdir(parents=True,exist_ok=True)
+    wall_strip()
     im = room()
     for k in (1,2,3):
         scale(im,k).save(DOC/f"room_{k}x.png")

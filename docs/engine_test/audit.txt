@@ -1,0 +1,15 @@
+default: 2x OK, unexpected 0, legacy 8353, legacy overlays 111730
+grayscale: 2x OK, unexpected 0, legacy 8353, legacy overlays 111730
+zoom_1: 2x OK, unexpected 0, legacy 8353, legacy overlays 111730
+zoom_2: 2x OK, unexpected 0, legacy 2, legacy overlays 123352
+coin: 2x OK, unexpected 0, legacy 8353, legacy overlays 111730
+swing_000: 2x OK, unexpected 0, legacy 8697, legacy overlays 111520
+swing_045: 2x OK, unexpected 0, legacy 8913, legacy overlays 111692
+swing_090: 2x OK, unexpected 0, legacy 8579, legacy overlays 111958
+swing_135: 2x OK, unexpected 0, legacy 8301, legacy overlays 112072
+swing_180: 2x OK, unexpected 0, legacy 8062, legacy overlays 112031
+swing_225: 2x OK, unexpected 0, legacy 7860, legacy overlays 111826
+swing_270: 2x OK, unexpected 0, legacy 8186, legacy overlays 111561
+swing_315: 2x OK, unexpected 0, legacy 8468, legacy overlays 111458
+shop: 2x OK, unexpected 0, legacy 551, legacy overlays 66792
+PASS 14 PNGs, 640x400 to 1280x800. Counts in native pixels. Grayscale checked against converted reference.

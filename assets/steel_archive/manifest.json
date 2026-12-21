@@ -111,41 +111,83 @@
         [
           {
             "hand": [
-              31,
-              29
+              34,
+              25
             ],
             "shoulder": [
-              17,
-              23
-            ]
-          },
-          {
-            "hand": [
-              31,
-              28
-            ],
-            "shoulder": [
-              17,
+              30,
               22
             ]
           },
           {
             "hand": [
-              31,
+              34,
+              24
+            ],
+            "shoulder": [
+              30,
+              21
+            ]
+          },
+          {
+            "hand": [
+              34,
+              25
+            ],
+            "shoulder": [
+              30,
+              22
+            ]
+          },
+          {
+            "hand": [
+              34,
+              26
+            ],
+            "shoulder": [
+              30,
+              23
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              17,
               29
             ],
             "shoulder": [
-              17,
+              31,
               23
             ]
           },
           {
             "hand": [
+              17,
+              28
+            ],
+            "shoulder": [
               31,
+              22
+            ]
+          },
+          {
+            "hand": [
+              17,
+              29
+            ],
+            "shoulder": [
+              31,
+              23
+            ]
+          },
+          {
+            "hand": [
+              17,
               30
             ],
             "shoulder": [
-              17,
+              31,
               24
             ]
           }
@@ -153,89 +195,54 @@
         [
           {
             "hand": [
-              16,
-              29
+              14,
+              25
             ],
             "shoulder": [
-              30,
-              23
-            ]
-          },
-          {
-            "hand": [
-              16,
-              28
-            ],
-            "shoulder": [
-              30,
+              18,
               22
             ]
           },
           {
             "hand": [
-              16,
-              29
-            ],
-            "shoulder": [
-              30,
-              23
-            ]
-          },
-          {
-            "hand": [
-              16,
-              30
-            ],
-            "shoulder": [
-              30,
+              14,
               24
-            ]
-          }
-        ],
-        [
-          {
-            "hand": [
-              16,
-              29
             ],
             "shoulder": [
-              30,
-              23
+              18,
+              21
             ]
           },
           {
             "hand": [
-              16,
-              28
+              14,
+              25
             ],
             "shoulder": [
-              30,
+              18,
               22
             ]
           },
           {
             "hand": [
-              16,
-              29
+              14,
+              26
             ],
             "shoulder": [
-              30,
+              18,
               23
-            ]
-          },
-          {
-            "hand": [
-              16,
-              30
-            ],
-            "shoulder": [
-              30,
-              24
             ]
           }
         ]
       ],
-      "loop": true
+      "loop": true,
+      "blade_layer": [
+        "over",
+        "behind",
+        "over",
+        "behind"
+      ],
+      "double": "player/service_unit_idle_2x.png"
     },
     "player/service_unit_run": {
       "path": "player/service_unit_run.png",
@@ -350,81 +357,163 @@
         [
           {
             "hand": [
+              38,
+              25
+            ],
+            "shoulder": [
+              31,
+              22
+            ]
+          },
+          {
+            "hand": [
               37,
-              27
+              24
             ],
             "shoulder": [
-              18,
-              23
-            ]
-          },
-          {
-            "hand": [
-              35,
-              27
-            ],
-            "shoulder": [
-              18,
-              22
-            ]
-          },
-          {
-            "hand": [
-              32,
-              27
-            ],
-            "shoulder": [
-              18,
-              21
-            ]
-          },
-          {
-            "hand": [
-              29,
-              27
-            ],
-            "shoulder": [
-              18,
-              22
-            ]
-          },
-          {
-            "hand": [
-              27,
-              27
-            ],
-            "shoulder": [
-              18,
-              23
-            ]
-          },
-          {
-            "hand": [
-              29,
-              27
-            ],
-            "shoulder": [
-              18,
-              22
-            ]
-          },
-          {
-            "hand": [
-              32,
-              27
-            ],
-            "shoulder": [
-              18,
+              31,
               21
             ]
           },
           {
             "hand": [
               35,
+              23
+            ],
+            "shoulder": [
+              31,
+              20
+            ]
+          },
+          {
+            "hand": [
+              34,
+              24
+            ],
+            "shoulder": [
+              31,
+              21
+            ]
+          },
+          {
+            "hand": [
+              33,
+              25
+            ],
+            "shoulder": [
+              31,
+              22
+            ]
+          },
+          {
+            "hand": [
+              34,
+              24
+            ],
+            "shoulder": [
+              31,
+              21
+            ]
+          },
+          {
+            "hand": [
+              35,
+              23
+            ],
+            "shoulder": [
+              31,
+              20
+            ]
+          },
+          {
+            "hand": [
+              37,
+              24
+            ],
+            "shoulder": [
+              31,
+              21
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              11,
               27
             ],
             "shoulder": [
-              18,
+              30,
+              23
+            ]
+          },
+          {
+            "hand": [
+              13,
+              27
+            ],
+            "shoulder": [
+              30,
+              22
+            ]
+          },
+          {
+            "hand": [
+              16,
+              27
+            ],
+            "shoulder": [
+              30,
+              21
+            ]
+          },
+          {
+            "hand": [
+              19,
+              27
+            ],
+            "shoulder": [
+              30,
+              22
+            ]
+          },
+          {
+            "hand": [
+              21,
+              27
+            ],
+            "shoulder": [
+              30,
+              23
+            ]
+          },
+          {
+            "hand": [
+              19,
+              27
+            ],
+            "shoulder": [
+              30,
+              22
+            ]
+          },
+          {
+            "hand": [
+              16,
+              27
+            ],
+            "shoulder": [
+              30,
+              21
+            ]
+          },
+          {
+            "hand": [
+              13,
+              27
+            ],
+            "shoulder": [
+              30,
               22
             ]
           }
@@ -433,168 +522,93 @@
           {
             "hand": [
               10,
-              27
+              25
             ],
             "shoulder": [
-              29,
-              23
-            ]
-          },
-          {
-            "hand": [
-              12,
-              27
-            ],
-            "shoulder": [
-              29,
+              17,
               22
             ]
           },
           {
             "hand": [
-              15,
-              27
+              11,
+              24
             ],
             "shoulder": [
-              29,
+              17,
               21
             ]
           },
           {
             "hand": [
-              18,
-              27
-            ],
-            "shoulder": [
-              29,
-              22
-            ]
-          },
-          {
-            "hand": [
-              20,
-              27
-            ],
-            "shoulder": [
-              29,
+              13,
               23
+            ],
+            "shoulder": [
+              17,
+              20
             ]
           },
           {
             "hand": [
-              18,
-              27
+              14,
+              24
             ],
             "shoulder": [
-              29,
-              22
-            ]
-          },
-          {
-            "hand": [
-              15,
-              27
-            ],
-            "shoulder": [
-              29,
+              17,
               21
             ]
           },
           {
             "hand": [
-              12,
-              27
-            ],
-            "shoulder": [
-              29,
-              22
-            ]
-          }
-        ],
-        [
-          {
-            "hand": [
-              10,
-              27
-            ],
-            "shoulder": [
-              29,
-              23
-            ]
-          },
-          {
-            "hand": [
-              12,
-              27
-            ],
-            "shoulder": [
-              29,
-              22
-            ]
-          },
-          {
-            "hand": [
               15,
-              27
+              25
             ],
             "shoulder": [
-              29,
+              17,
+              22
+            ]
+          },
+          {
+            "hand": [
+              14,
+              24
+            ],
+            "shoulder": [
+              17,
               21
             ]
           },
           {
             "hand": [
-              18,
-              27
-            ],
-            "shoulder": [
-              29,
-              22
-            ]
-          },
-          {
-            "hand": [
-              20,
-              27
-            ],
-            "shoulder": [
-              29,
+              13,
               23
+            ],
+            "shoulder": [
+              17,
+              20
             ]
           },
           {
             "hand": [
-              18,
-              27
+              11,
+              24
             ],
             "shoulder": [
-              29,
-              22
-            ]
-          },
-          {
-            "hand": [
-              15,
-              27
-            ],
-            "shoulder": [
-              29,
+              17,
               21
-            ]
-          },
-          {
-            "hand": [
-              12,
-              27
-            ],
-            "shoulder": [
-              29,
-              22
             ]
           }
         ]
       ],
-      "loop": true
+      "loop": true,
+      "blade_layer": [
+        "over",
+        "behind",
+        "over",
+        "behind"
+      ],
+      "double": "player/service_unit_run_2x.png"
     },
     "enemies/fork_scout_idle": {
       "path": "enemies/fork_scout_idle.png",
@@ -675,25 +689,25 @@
         [
           {
             "fork": [
-              6,
+              7,
               8
             ]
           },
           {
             "fork": [
-              6,
+              7,
               7
             ]
           },
           {
             "fork": [
-              6,
+              7,
               8
             ]
           },
           {
             "fork": [
-              6,
+              7,
               9
             ]
           }
@@ -701,31 +715,33 @@
         [
           {
             "fork": [
-              6,
+              7,
               8
             ]
           },
           {
             "fork": [
-              6,
+              7,
               7
             ]
           },
           {
             "fork": [
-              6,
+              7,
               8
             ]
           },
           {
             "fork": [
-              6,
+              7,
               9
             ]
           }
         ]
       ],
-      "loop": true
+      "loop": true,
+      "blade_layer": null,
+      "double": "enemies/fork_scout_idle_2x.png"
     },
     "enemies/fork_scout_windup": {
       "path": "enemies/fork_scout_windup.png",
@@ -806,25 +822,25 @@
         [
           {
             "fork": [
-              6,
+              7,
               8
             ]
           },
           {
             "fork": [
-              6,
+              7,
               7
             ]
           },
           {
             "fork": [
-              6,
+              7,
               6
             ]
           },
           {
             "fork": [
-              6,
+              7,
               5
             ]
           }
@@ -832,31 +848,33 @@
         [
           {
             "fork": [
-              6,
+              7,
               8
             ]
           },
           {
             "fork": [
-              6,
+              7,
               7
             ]
           },
           {
             "fork": [
-              6,
+              7,
               6
             ]
           },
           {
             "fork": [
-              6,
+              7,
               5
             ]
           }
         ]
       ],
-      "loop": false
+      "loop": false,
+      "blade_layer": null,
+      "double": "enemies/fork_scout_windup_2x.png"
     },
     "weapons/capacitor_blade_master": {
       "path": "weapons/capacitor_blade_master.png",
@@ -902,21 +920,13 @@
       ],
       "rows": [
         0.0,
-        22.5,
         45.0,
-        67.5,
         90.0,
-        112.5,
         135.0,
-        157.5,
         180.0,
-        202.5,
         225.0,
-        247.5,
         270.0,
-        292.5,
-        315.0,
-        337.5
+        315.0
       ],
       "frames": 1,
       "durations_ms": [
@@ -930,20 +940,8 @@
               28
             ],
             "tip": [
-              46,
-              37
-            ]
-          }
-        ],
-        [
-          {
-            "grip": [
-              28,
-              28
-            ],
-            "tip": [
-              38,
-              40
+              47,
+              38
             ]
           }
         ],
@@ -955,7 +953,7 @@
             ],
             "tip": [
               28,
-              41
+              42
             ]
           }
         ],
@@ -966,32 +964,8 @@
               28
             ],
             "tip": [
-              18,
-              40
-            ]
-          }
-        ],
-        [
-          {
-            "grip": [
-              28,
-              28
-            ],
-            "tip": [
-              10,
-              37
-            ]
-          }
-        ],
-        [
-          {
-            "grip": [
-              28,
-              28
-            ],
-            "tip": [
-              4,
-              33
+              9,
+              38
             ]
           }
         ],
@@ -1014,32 +988,8 @@
               28
             ],
             "tip": [
-              4,
-              23
-            ]
-          }
-        ],
-        [
-          {
-            "grip": [
-              28,
-              28
-            ],
-            "tip": [
-              10,
-              19
-            ]
-          }
-        ],
-        [
-          {
-            "grip": [
-              28,
-              28
-            ],
-            "tip": [
-              18,
-              16
+              9,
+              18
             ]
           }
         ],
@@ -1051,7 +1001,7 @@
             ],
             "tip": [
               28,
-              15
+              14
             ]
           }
         ],
@@ -1062,32 +1012,8 @@
               28
             ],
             "tip": [
-              38,
-              16
-            ]
-          }
-        ],
-        [
-          {
-            "grip": [
-              28,
-              28
-            ],
-            "tip": [
-              46,
-              19
-            ]
-          }
-        ],
-        [
-          {
-            "grip": [
-              28,
-              28
-            ],
-            "tip": [
-              52,
-              23
+              47,
+              18
             ]
           }
         ],
@@ -1102,20 +1028,9 @@
               28
             ]
           }
-        ],
-        [
-          {
-            "grip": [
-              28,
-              28
-            ],
-            "tip": [
-              52,
-              33
-            ]
-          }
         ]
-      ]
+      ],
+      "double": "weapons/capacitor_blade_2x.png"
     },
     "weapons/cut_1": {
       "path": "weapons/cut_1.png",
@@ -1266,7 +1181,8 @@
           {},
           {}
         ]
-      ]
+      ],
+      "double": "weapons/cut_1_2x.png"
     },
     "world/tread": {
       "path": "world/tread.png",
@@ -1304,7 +1220,8 @@
         "plain_c",
         "riveted",
         "cracked"
-      ]
+      ],
+      "double": "world/tread_2x.png"
     },
     "world/bulkhead": {
       "path": "world/bulkhead.png",
@@ -1375,7 +1292,8 @@
         13,
         14,
         15
-      ]
+      ],
+      "double": "world/bulkhead_2x.png"
     },
     "world/contact_shadow": {
       "path": "world/contact_shadow.png",
@@ -1404,7 +1322,8 @@
       "states": [
         "small",
         "medium"
-      ]
+      ],
+      "double": "world/contact_shadow_2x.png"
     },
     "loot/salvage_coin": {
       "path": "loot/salvage_coin.png",
@@ -1438,7 +1357,8 @@
           {}
         ]
       ],
-      "loop": true
+      "loop": true,
+      "double": "loot/salvage_coin_2x.png"
     },
     "ui/panel": {
       "path": "ui/panel.png",
@@ -1694,7 +1614,8 @@
         ]
       ],
       "ascii_start": 32,
-      "fallback_index": 95
+      "fallback_index": 95,
+      "double": "ui/font_2x.png"
     },
     "icons/edge": {
       "path": "icons/edge.png",

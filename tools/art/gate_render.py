@@ -225,6 +225,17 @@ def trap_boards(out):
     large.convert("L").save(out/"floor_comparison_gray.png")
 
 
+def boss_strip(out,label,names,cols,width=160):
+    board = Image.new("RGB",(cols*width,132*math.ceil(len(names)/cols)),preview.P[9][:3])
+    for i,name in enumerate(names):
+        with Image.open(out/(name+".png")) as shot:
+            board.paste(shot.crop((320-width//2,108,318+width//2,238)),
+                        (width*(i%cols),132*(i//cols)))
+    large = preview.scale(board,2)
+    large.save(out/(label+".png"))
+    large.convert("L").save(out/(label+"_gray.png"))
+
+
 def boards(out, keys):
     import batch1_shots
     roster = out / "roster"
@@ -259,6 +270,11 @@ def boards(out, keys):
         flight_boards(out)
     if "traps/pressure_plate_warning" in keys and (out/"warning_1.png").exists():
         trap_boards(out)
+    if "boss/core_plates" in keys and (out/"phase_1.png").exists():
+        boss_strip(out,"phases",[f"phase_{i}" for i in (1,2,3)],3,264)
+        for p in (2,3):
+            boss_strip(out,f"transition_{p}",[f"shift_{p}_{j}" for j in range(8)],4)
+        boss_strip(out,"shutdown",[f"shutdown_{j}" for j in range(16)],4,104)
     if "enemies/core_drill_idle" in keys and (out/"sink_1.png").exists():
         excavation_boards(out)
     if "enemies/relay_idle" in keys and (out/"heal_1.png").exists():

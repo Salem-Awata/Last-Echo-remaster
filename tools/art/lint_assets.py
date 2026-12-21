@@ -30,6 +30,9 @@ EXPECTED = {
 
 
 PAINTED = ["front_right","front_left","rear_right","rear_left"]
+for name,n in dict(architect_idle=6,architect_move=8,architect_hurt=3,architect_death=16,
+                   core_plates=3,core_open_2=8,core_open_3=8).items():
+    EXPECTED["boss/"+name]=(96,96,n,4,48,80)
 TRAP_TIMING = {"inactive":420,"warning":225,"active":105}
 for machine in ("spike_cassette","steam_vent","pressure_plate","electric_panel","laser_pair"):
     for phase in TRAP_TIMING:
@@ -117,6 +120,15 @@ def main():
             require(a["rows"]==(VIEWS if m==4 else ANGLES[::16//m]),key+" direction order")
         timed = m==4 or key in ("player/halo","loot/salvage_coin") or key.startswith("weapons/") and n>1
         timed = timed or key in P2 and n==4
+        if key.startswith("boss/"):
+            state = key.split("_",1)[1]
+            timed = state!="plates"
+            require(a["state"]==state and a["loop"]==(state in ("idle","move")),key+" state")
+            require(a["wired"] is True and a["priority"]=="P0" and "double" in a,key+" wiring")
+            require(a["hit_markers"]==[],key+" no damage")
+            clock = dict(hurt=150,death=3300,plates=0,open_2=600,open_3=600).get(state)
+            if clock is not None:
+                require(sum(a["durations_ms"])==clock,key+" clock")
         trap = key.startswith("traps/")
         if trap:
             timed = True
@@ -188,6 +200,16 @@ def main():
                 for i,points in enumerate(row):
                     require(all(0<=u<w and 0<=v<h for u,v in points.values()),key+" socket bounds")
                     crop = im.crop((i*w,j*h,(i+1)*w,(j+1)*h))
+                    if key.startswith("boss/"):
+                        require("core" in points,key+" alignment")
+                        if key.startswith("boss/core_"):
+                            require(points["core"]==[48,48] and "port_a" in points and
+                                    "port_b" in points,key+" ports")
+                            lit = sum(crop.getpixel((u if j<2 else 96-u,40))==P[4]
+                                      for u in (37,46,55))
+                            require(lit==(i+1 if state=="plates" else int(state[-1])),key+" index banks")
+                        else:
+                            require(crop.getbbox()[3]==80,key+" tread height")
                     if trap:
                         counts = {color:count for count,color in crop.getcolors()}
                         if phase!="active":

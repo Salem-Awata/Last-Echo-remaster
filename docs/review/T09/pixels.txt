@@ -1,0 +1,57 @@
+idle: 0 unexpected, 121301 outside palette in full composite
+walk: 0 unexpected, 121301 outside palette in full composite
+flash: 0 unexpected, 121301 outside palette in full composite
+hurt: 0 unexpected, 121301 outside palette in full composite
+settle: 0 unexpected, 121301 outside palette in full composite
+rear: 0 unexpected, 124387 outside palette in full composite
+phase_1: 0 unexpected, 124315 outside palette in full composite
+phase_2: 0 unexpected, 124387 outside palette in full composite
+phase_3: 0 unexpected, 124387 outside palette in full composite
+shift_2_0: 0 unexpected, 124687 outside palette in full composite
+shift_2_1: 0 unexpected, 124767 outside palette in full composite
+shift_2_2: 0 unexpected, 124839 outside palette in full composite
+shift_2_3: 0 unexpected, 124935 outside palette in full composite
+shift_2_4: 0 unexpected, 125039 outside palette in full composite
+shift_2_5: 0 unexpected, 125101 outside palette in full composite
+shift_2_6: 0 unexpected, 125201 outside palette in full composite
+shift_2_7: 0 unexpected, 125303 outside palette in full composite
+shift_3_0: 0 unexpected, 124687 outside palette in full composite
+shift_3_1: 0 unexpected, 124767 outside palette in full composite
+shift_3_2: 0 unexpected, 124839 outside palette in full composite
+shift_3_3: 0 unexpected, 124935 outside palette in full composite
+shift_3_4: 0 unexpected, 125039 outside palette in full composite
+shift_3_5: 0 unexpected, 125101 outside palette in full composite
+shift_3_6: 0 unexpected, 125201 outside palette in full composite
+shift_3_7: 0 unexpected, 125303 outside palette in full composite
+shutdown_0: 0 unexpected, 120049 outside palette in full composite
+shutdown_1: 0 unexpected, 120049 outside palette in full composite
+shutdown_2: 0 unexpected, 120049 outside palette in full composite
+shutdown_3: 0 unexpected, 120049 outside palette in full composite
+shutdown_4: 0 unexpected, 120049 outside palette in full composite
+shutdown_5: 0 unexpected, 120049 outside palette in full composite
+shutdown_6: 0 unexpected, 120049 outside palette in full composite
+shutdown_7: 0 unexpected, 120049 outside palette in full composite
+shutdown_8: 0 unexpected, 120049 outside palette in full composite
+shutdown_9: 0 unexpected, 120049 outside palette in full composite
+shutdown_10: 0 unexpected, 120049 outside palette in full composite
+shutdown_11: 0 unexpected, 120049 outside palette in full composite
+shutdown_12: 0 unexpected, 120049 outside palette in full composite
+shutdown_13: 0 unexpected, 120049 outside palette in full composite
+shutdown_14: 0 unexpected, 120049 outside palette in full composite
+shutdown_15: 0 unexpected, 120049 outside palette in full composite
+Direct steel blits
+boss/architect_death
+boss/architect_hurt
+boss/architect_idle
+boss/architect_move
+boss/core_open_2
+boss/core_open_3
+boss/core_plates
+enemies/indexer_idle
+player/service_unit_spawn
+ui/reticle
+weapons/capacitor_blade
+weapons/forearm
+world/bulkhead
+world/contact_shadow
+world/tread

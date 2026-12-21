@@ -303,7 +303,44 @@ def trap_scene(state,start,length,i,corridor=False):
     return Scene(name,seed=45 if corridor else 42,wave=2 if corridor else 1,setup=stage)
 
 
+def boss_stage(game,camera,phase):
+    boss = next(e for e in game.enemies if e.kind=="architect")
+    game.enemies = [boss]
+    game.effects.clear()
+    game.traps.clear()
+    boss.x,boss.y = game.generator.spawn
+    boss.health = (boss.max_health,boss.max_health//2,boss.max_health//4)[phase-1]
+    boss.sprite_direction = 0
+    camera.center_on(boss.x,boss.y)
+    game.player.x,game.player.y = boss.x+2.4,boss.y-1.6
+    return boss
+
+
+def chassis_scene(name,phase=1,elapsed=None):
+    def stage(module, game, camera):
+        boss = boss_stage(game,camera,phase)
+        if elapsed is not None:
+            boss.last_phase = phase-1
+            game.update_enemies(.001)
+            assert boss.last_phase==phase and len(game.enemies)==3
+            game.update_effects(elapsed)
+            boss.sprite_direction = 0
+        if name=="rear":
+            boss.sprite_direction = 2
+    return Scene(name,wave=5,setup=stage)
+
+
 TASKS = {
+    "T09": Task((machine_scene("architect","idle",.2),machine_scene("architect","walk",.25,3),
+                 machine_scene("architect","hurt",0,1,"flash"),machine_scene("architect","hurt",.065),
+                 machine_scene("architect","hurt",.125,2,"settle"),chassis_scene("rear",3),
+                 *(chassis_scene(f"phase_{p}",p) for p in (1,2,3)),
+                 *(chassis_scene(f"shift_{p}_{j}",p,t) for p in (2,3)
+                   for j,t in enumerate((.03,.095,.16,.24,.33,.41,.49,.56))),
+                 *(machine_scene("architect","die",t,0,f"shutdown_{j}") for j,t in enumerate(
+                   (.05,.15,.25,.4,.52,.7,.8,1,1.2,1.36,1.55,1.8,2,2.25,2.55,3.2)))),
+                tuple("boss/"+k for k in ("architect_idle","architect_move","architect_hurt",
+                      "architect_death","core_plates","core_open_2","core_open_3")),base="6d00cf7"),
     "T08": Task(tuple(trap_scene(*phase,i) for phase in TRAP_PHASES for i in range(4))+
                 tuple(trap_scene(*phase,2,True) for phase in TRAP_PHASES),
                 tuple(f"traps/{name}_{phase}" for name in TRAP_SHEETS for phase,_,_ in TRAP_PHASES)),

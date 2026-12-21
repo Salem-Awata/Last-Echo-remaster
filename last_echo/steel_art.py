@@ -354,6 +354,10 @@ class SteelArt:
                 pg.draw.rect(dst,green,(x+round(dx*j/10)*z,y+round(dy*j/10)*z,2*z,2*z))
             cross(x+round(dx*step/5)*z,y+round(dy*step/5)*z)
 
+    def track_shadows(self,dst,pos,z):
+        for offset in (-20,19):
+            self.blit(dst,"world/contact_shadow",(pos[0]+offset*z,pos[1]),z,1)
+
     def core_frame(self,enemy,fallback):
         from last_echo.constants import architect_phase
         if enemy is None:

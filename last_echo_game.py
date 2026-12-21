@@ -1204,6 +1204,8 @@ def draw_enemy(enemy, cam, pose=None):
     shadow = pygame.Rect(x-radius,y-radius//2,2*radius,radius)
     if steel:
         steel.blit(screen,"world/contact_shadow",(x,y),int(s),int(enemy.radius>.27))
+        if enemy.kind=="architect":
+            steel.track_shadows(screen,(x,y),int(s))
     else:
         pygame.draw.ellipse(screen,(19,23,37),shadow)
     if enemy.elite and not steel:
@@ -1391,6 +1393,8 @@ def draw_render_item(item, cam, animations=None):
             z = int(cam.zoom)
             if item.data.state!="escape" or item.data.elapsed<.15:
                 steel.blit(screen,"world/contact_shadow",item.foot_anchor,z,int(ACTORS[item.data.kind][2]>.27))
+                if item.data.kind=="architect":
+                    steel.track_shadows(screen,item.foot_anchor,z)
             steel.draw_enemy(screen,item.foot_anchor,z,item.data)
         else:
             draw_enemy_pose(screen, item.data, *item.foot_anchor, cam.zoom)

@@ -35,9 +35,20 @@ class SteelEnemies(unittest.TestCase):
                              [0,1,2,3] if kind=="sentinel" else [0,2,1,3])
             self.assertEqual(frame("walk",0)[0],prefix+"move")
 
-    def test_rotor_and_skids_are_connected(self):
-        for kind in ("drone","phantom"):
-            for clip in ("idle","windup","hurt"):
+    def test_brake_and_burrow(self):
+        for kind,clip,t,index in (
+            ("ram","windup",.621,4), ("ram","attack",.001,0),
+            ("borer","windup",.779,3), ("borer","windup",.781,4),
+            ("borer","windup",1.249,5), ("borer","attack",.001,0),
+            ("borer","attack",.1,2),
+        ):
+            pose = EnemyPose(0,0,kind,0,clip,t)
+            self.assertEqual(self.art.enemy_frame(pose)[:2],(ENEMY_KITS[kind]+clip,index))
+
+    def test_connected_machine_bodies(self):
+        for kind in ("drone","phantom","ram","borer"):
+            clips = ("idle","move","hurt") if kind=="borer" else ("idle","windup","hurt")
+            for clip in clips:
                 key = ENEMY_KITS[kind]+clip
                 entry = self.art.entries[key]
                 sheet = pg.image.load(str(ROOT/entry["path"]))

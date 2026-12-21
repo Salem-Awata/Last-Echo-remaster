@@ -11,6 +11,7 @@ BLADE = "weapons/capacitor_blade"
 SLASH = "weapons/cut_1"
 ENEMY_KITS = {"stalker": "enemies/fork_scout_", "brute": "enemies/stack_press_",
               "drone": "enemies/indexer_", "phantom": "enemies/phase_skid_",
+              "ram": "enemies/rail_plow_", "borer": "enemies/core_drill_",
               "ranger": "enemies/optic_sentry_", "sentinel":"enemies/gate_guard_"}
 MORTAR = "enemies/mortar_column_"
 ENEMY_CLIPS = {"idle":"idle", "walk":"move", "windup":"windup", "attack":"attack",

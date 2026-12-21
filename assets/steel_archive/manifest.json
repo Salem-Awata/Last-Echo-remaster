@@ -5342,6 +5342,1894 @@
       "wired": true,
       "double": "enemies/stack_press_death_2x.png"
     },
+    "enemies/rail_plow_idle": {
+      "path": "enemies/rail_plow_idle.png",
+      "cell": [
+        56,
+        48
+      ],
+      "pivot": [
+        28,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        220,
+        180,
+        210,
+        190
+      ],
+      "sockets": [
+        [
+          {
+            "brake": [
+              7,
+              30
+            ]
+          },
+          {
+            "brake": [
+              7,
+              29
+            ]
+          },
+          {
+            "brake": [
+              7,
+              30
+            ]
+          },
+          {
+            "brake": [
+              7,
+              31
+            ]
+          }
+        ],
+        [
+          {
+            "brake": [
+              7,
+              30
+            ]
+          },
+          {
+            "brake": [
+              7,
+              29
+            ]
+          },
+          {
+            "brake": [
+              7,
+              30
+            ]
+          },
+          {
+            "brake": [
+              7,
+              31
+            ]
+          }
+        ],
+        [
+          {
+            "brake": [
+              49,
+              30
+            ]
+          },
+          {
+            "brake": [
+              49,
+              29
+            ]
+          },
+          {
+            "brake": [
+              49,
+              30
+            ]
+          },
+          {
+            "brake": [
+              49,
+              31
+            ]
+          }
+        ],
+        [
+          {
+            "brake": [
+              49,
+              30
+            ]
+          },
+          {
+            "brake": [
+              49,
+              29
+            ]
+          },
+          {
+            "brake": [
+              49,
+              30
+            ]
+          },
+          {
+            "brake": [
+              49,
+              31
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": true,
+      "state": "idle",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/rail_plow_idle_2x.png"
+    },
+    "enemies/rail_plow_move": {
+      "path": "enemies/rail_plow_move.png",
+      "cell": [
+        56,
+        48
+      ],
+      "pivot": [
+        28,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        85,
+        90,
+        85,
+        90,
+        85,
+        95
+      ],
+      "sockets": [
+        [
+          {
+            "brake": [
+              7,
+              30
+            ]
+          },
+          {
+            "brake": [
+              7,
+              29
+            ]
+          },
+          {
+            "brake": [
+              7,
+              29
+            ]
+          },
+          {
+            "brake": [
+              7,
+              31
+            ]
+          },
+          {
+            "brake": [
+              7,
+              30
+            ]
+          },
+          {
+            "brake": [
+              7,
+              29
+            ]
+          }
+        ],
+        [
+          {
+            "brake": [
+              7,
+              30
+            ]
+          },
+          {
+            "brake": [
+              7,
+              29
+            ]
+          },
+          {
+            "brake": [
+              7,
+              29
+            ]
+          },
+          {
+            "brake": [
+              7,
+              31
+            ]
+          },
+          {
+            "brake": [
+              7,
+              30
+            ]
+          },
+          {
+            "brake": [
+              7,
+              29
+            ]
+          }
+        ],
+        [
+          {
+            "brake": [
+              49,
+              30
+            ]
+          },
+          {
+            "brake": [
+              49,
+              29
+            ]
+          },
+          {
+            "brake": [
+              49,
+              29
+            ]
+          },
+          {
+            "brake": [
+              49,
+              31
+            ]
+          },
+          {
+            "brake": [
+              49,
+              30
+            ]
+          },
+          {
+            "brake": [
+              49,
+              29
+            ]
+          }
+        ],
+        [
+          {
+            "brake": [
+              49,
+              30
+            ]
+          },
+          {
+            "brake": [
+              49,
+              29
+            ]
+          },
+          {
+            "brake": [
+              49,
+              29
+            ]
+          },
+          {
+            "brake": [
+              49,
+              31
+            ]
+          },
+          {
+            "brake": [
+              49,
+              30
+            ]
+          },
+          {
+            "brake": [
+              49,
+              29
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": true,
+      "state": "move",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/rail_plow_move_2x.png"
+    },
+    "enemies/rail_plow_windup": {
+      "path": "enemies/rail_plow_windup.png",
+      "cell": [
+        56,
+        48
+      ],
+      "pivot": [
+        28,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        125,
+        145,
+        165,
+        185,
+        260
+      ],
+      "sockets": [
+        [
+          {
+            "brake": [
+              7,
+              29
+            ]
+          },
+          {
+            "brake": [
+              7,
+              32
+            ]
+          },
+          {
+            "brake": [
+              7,
+              35
+            ]
+          },
+          {
+            "brake": [
+              7,
+              38
+            ]
+          },
+          {
+            "brake": [
+              7,
+              39
+            ]
+          }
+        ],
+        [
+          {
+            "brake": [
+              7,
+              29
+            ]
+          },
+          {
+            "brake": [
+              7,
+              32
+            ]
+          },
+          {
+            "brake": [
+              7,
+              35
+            ]
+          },
+          {
+            "brake": [
+              7,
+              38
+            ]
+          },
+          {
+            "brake": [
+              7,
+              39
+            ]
+          }
+        ],
+        [
+          {
+            "brake": [
+              49,
+              29
+            ]
+          },
+          {
+            "brake": [
+              49,
+              32
+            ]
+          },
+          {
+            "brake": [
+              49,
+              35
+            ]
+          },
+          {
+            "brake": [
+              49,
+              38
+            ]
+          },
+          {
+            "brake": [
+              49,
+              39
+            ]
+          }
+        ],
+        [
+          {
+            "brake": [
+              49,
+              29
+            ]
+          },
+          {
+            "brake": [
+              49,
+              32
+            ]
+          },
+          {
+            "brake": [
+              49,
+              35
+            ]
+          },
+          {
+            "brake": [
+              49,
+              38
+            ]
+          },
+          {
+            "brake": [
+              49,
+              39
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "windup",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/rail_plow_windup_2x.png"
+    },
+    "enemies/rail_plow_attack": {
+      "path": "enemies/rail_plow_attack.png",
+      "cell": [
+        56,
+        48
+      ],
+      "pivot": [
+        28,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        95,
+        105,
+        110,
+        120
+      ],
+      "sockets": [
+        [
+          {
+            "brake": [
+              7,
+              28
+            ]
+          },
+          {
+            "brake": [
+              7,
+              27
+            ]
+          },
+          {
+            "brake": [
+              7,
+              28
+            ]
+          },
+          {
+            "brake": [
+              7,
+              30
+            ]
+          }
+        ],
+        [
+          {
+            "brake": [
+              7,
+              28
+            ]
+          },
+          {
+            "brake": [
+              7,
+              27
+            ]
+          },
+          {
+            "brake": [
+              7,
+              28
+            ]
+          },
+          {
+            "brake": [
+              7,
+              30
+            ]
+          }
+        ],
+        [
+          {
+            "brake": [
+              49,
+              28
+            ]
+          },
+          {
+            "brake": [
+              49,
+              27
+            ]
+          },
+          {
+            "brake": [
+              49,
+              28
+            ]
+          },
+          {
+            "brake": [
+              49,
+              30
+            ]
+          }
+        ],
+        [
+          {
+            "brake": [
+              49,
+              28
+            ]
+          },
+          {
+            "brake": [
+              49,
+              27
+            ]
+          },
+          {
+            "brake": [
+              49,
+              28
+            ]
+          },
+          {
+            "brake": [
+              49,
+              30
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "loop": false,
+      "state": "attack",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/rail_plow_attack_2x.png"
+    },
+    "enemies/rail_plow_hurt": {
+      "path": "enemies/rail_plow_hurt.png",
+      "cell": [
+        56,
+        48
+      ],
+      "pivot": [
+        28,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 2,
+      "durations_ms": [
+        65,
+        85
+      ],
+      "sockets": [
+        [
+          {
+            "brake": [
+              7,
+              27
+            ]
+          },
+          {
+            "brake": [
+              7,
+              32
+            ]
+          }
+        ],
+        [
+          {
+            "brake": [
+              7,
+              27
+            ]
+          },
+          {
+            "brake": [
+              7,
+              32
+            ]
+          }
+        ],
+        [
+          {
+            "brake": [
+              49,
+              27
+            ]
+          },
+          {
+            "brake": [
+              49,
+              32
+            ]
+          }
+        ],
+        [
+          {
+            "brake": [
+              49,
+              27
+            ]
+          },
+          {
+            "brake": [
+              49,
+              32
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "hurt",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/rail_plow_hurt_2x.png"
+    },
+    "enemies/rail_plow_death": {
+      "path": "enemies/rail_plow_death.png",
+      "cell": [
+        56,
+        48
+      ],
+      "pivot": [
+        28,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 7,
+      "durations_ms": [
+        40,
+        40,
+        45,
+        50,
+        60,
+        65,
+        100
+      ],
+      "sockets": [
+        [
+          {
+            "brake": [
+              7,
+              28
+            ]
+          },
+          {
+            "brake": [
+              7,
+              31
+            ]
+          },
+          {
+            "brake": [
+              7,
+              34
+            ]
+          },
+          {
+            "brake": [
+              7,
+              37
+            ]
+          },
+          {
+            "brake": [
+              7,
+              38
+            ]
+          },
+          {
+            "brake": [
+              7,
+              38
+            ]
+          },
+          {
+            "brake": [
+              7,
+              38
+            ]
+          }
+        ],
+        [
+          {
+            "brake": [
+              7,
+              28
+            ]
+          },
+          {
+            "brake": [
+              7,
+              31
+            ]
+          },
+          {
+            "brake": [
+              7,
+              34
+            ]
+          },
+          {
+            "brake": [
+              7,
+              37
+            ]
+          },
+          {
+            "brake": [
+              7,
+              38
+            ]
+          },
+          {
+            "brake": [
+              7,
+              38
+            ]
+          },
+          {
+            "brake": [
+              7,
+              38
+            ]
+          }
+        ],
+        [
+          {
+            "brake": [
+              49,
+              28
+            ]
+          },
+          {
+            "brake": [
+              49,
+              31
+            ]
+          },
+          {
+            "brake": [
+              49,
+              34
+            ]
+          },
+          {
+            "brake": [
+              49,
+              37
+            ]
+          },
+          {
+            "brake": [
+              49,
+              38
+            ]
+          },
+          {
+            "brake": [
+              49,
+              38
+            ]
+          },
+          {
+            "brake": [
+              49,
+              38
+            ]
+          }
+        ],
+        [
+          {
+            "brake": [
+              49,
+              28
+            ]
+          },
+          {
+            "brake": [
+              49,
+              31
+            ]
+          },
+          {
+            "brake": [
+              49,
+              34
+            ]
+          },
+          {
+            "brake": [
+              49,
+              37
+            ]
+          },
+          {
+            "brake": [
+              49,
+              38
+            ]
+          },
+          {
+            "brake": [
+              49,
+              38
+            ]
+          },
+          {
+            "brake": [
+              49,
+              38
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "death",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/rail_plow_death_2x.png"
+    },
+    "enemies/core_drill_idle": {
+      "path": "enemies/core_drill_idle.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        180,
+        170,
+        180,
+        170
+      ],
+      "sockets": [
+        [
+          {
+            "tip": [
+              24,
+              6
+            ]
+          },
+          {
+            "tip": [
+              24,
+              5
+            ]
+          },
+          {
+            "tip": [
+              24,
+              6
+            ]
+          },
+          {
+            "tip": [
+              24,
+              7
+            ]
+          }
+        ],
+        [
+          {
+            "tip": [
+              24,
+              6
+            ]
+          },
+          {
+            "tip": [
+              24,
+              5
+            ]
+          },
+          {
+            "tip": [
+              24,
+              6
+            ]
+          },
+          {
+            "tip": [
+              24,
+              7
+            ]
+          }
+        ],
+        [
+          {
+            "tip": [
+              24,
+              6
+            ]
+          },
+          {
+            "tip": [
+              24,
+              5
+            ]
+          },
+          {
+            "tip": [
+              24,
+              6
+            ]
+          },
+          {
+            "tip": [
+              24,
+              7
+            ]
+          }
+        ],
+        [
+          {
+            "tip": [
+              24,
+              6
+            ]
+          },
+          {
+            "tip": [
+              24,
+              5
+            ]
+          },
+          {
+            "tip": [
+              24,
+              6
+            ]
+          },
+          {
+            "tip": [
+              24,
+              7
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": true,
+      "state": "idle",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/core_drill_idle_2x.png"
+    },
+    "enemies/core_drill_move": {
+      "path": "enemies/core_drill_move.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        80,
+        85,
+        90,
+        80,
+        85,
+        90
+      ],
+      "sockets": [
+        [
+          {
+            "tip": [
+              24,
+              6
+            ]
+          },
+          {
+            "tip": [
+              24,
+              5
+            ]
+          },
+          {
+            "tip": [
+              24,
+              4
+            ]
+          },
+          {
+            "tip": [
+              24,
+              7
+            ]
+          },
+          {
+            "tip": [
+              24,
+              6
+            ]
+          },
+          {
+            "tip": [
+              24,
+              5
+            ]
+          }
+        ],
+        [
+          {
+            "tip": [
+              24,
+              6
+            ]
+          },
+          {
+            "tip": [
+              24,
+              5
+            ]
+          },
+          {
+            "tip": [
+              24,
+              4
+            ]
+          },
+          {
+            "tip": [
+              24,
+              7
+            ]
+          },
+          {
+            "tip": [
+              24,
+              6
+            ]
+          },
+          {
+            "tip": [
+              24,
+              5
+            ]
+          }
+        ],
+        [
+          {
+            "tip": [
+              24,
+              6
+            ]
+          },
+          {
+            "tip": [
+              24,
+              5
+            ]
+          },
+          {
+            "tip": [
+              24,
+              4
+            ]
+          },
+          {
+            "tip": [
+              24,
+              7
+            ]
+          },
+          {
+            "tip": [
+              24,
+              6
+            ]
+          },
+          {
+            "tip": [
+              24,
+              5
+            ]
+          }
+        ],
+        [
+          {
+            "tip": [
+              24,
+              6
+            ]
+          },
+          {
+            "tip": [
+              24,
+              5
+            ]
+          },
+          {
+            "tip": [
+              24,
+              4
+            ]
+          },
+          {
+            "tip": [
+              24,
+              7
+            ]
+          },
+          {
+            "tip": [
+              24,
+              6
+            ]
+          },
+          {
+            "tip": [
+              24,
+              5
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": true,
+      "state": "move",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/core_drill_move_2x.png"
+    },
+    "enemies/core_drill_windup": {
+      "path": "enemies/core_drill_windup.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        180,
+        190,
+        200,
+        210,
+        235,
+        235
+      ],
+      "sockets": [
+        [
+          {
+            "tip": [
+              24,
+              6
+            ]
+          },
+          {
+            "tip": [
+              24,
+              12
+            ]
+          },
+          {
+            "tip": [
+              24,
+              20
+            ]
+          },
+          {
+            "tip": [
+              24,
+              28
+            ]
+          },
+          {
+            "tip": [
+              24,
+              34
+            ]
+          },
+          {
+            "tip": [
+              24,
+              36
+            ]
+          }
+        ],
+        [
+          {
+            "tip": [
+              24,
+              6
+            ]
+          },
+          {
+            "tip": [
+              24,
+              12
+            ]
+          },
+          {
+            "tip": [
+              24,
+              20
+            ]
+          },
+          {
+            "tip": [
+              24,
+              28
+            ]
+          },
+          {
+            "tip": [
+              24,
+              34
+            ]
+          },
+          {
+            "tip": [
+              24,
+              36
+            ]
+          }
+        ],
+        [
+          {
+            "tip": [
+              24,
+              6
+            ]
+          },
+          {
+            "tip": [
+              24,
+              12
+            ]
+          },
+          {
+            "tip": [
+              24,
+              20
+            ]
+          },
+          {
+            "tip": [
+              24,
+              28
+            ]
+          },
+          {
+            "tip": [
+              24,
+              34
+            ]
+          },
+          {
+            "tip": [
+              24,
+              36
+            ]
+          }
+        ],
+        [
+          {
+            "tip": [
+              24,
+              6
+            ]
+          },
+          {
+            "tip": [
+              24,
+              12
+            ]
+          },
+          {
+            "tip": [
+              24,
+              20
+            ]
+          },
+          {
+            "tip": [
+              24,
+              28
+            ]
+          },
+          {
+            "tip": [
+              24,
+              34
+            ]
+          },
+          {
+            "tip": [
+              24,
+              36
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "windup",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/core_drill_windup_2x.png"
+    },
+    "enemies/core_drill_attack": {
+      "path": "enemies/core_drill_attack.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        40,
+        50,
+        65,
+        70,
+        95
+      ],
+      "sockets": [
+        [
+          {
+            "tip": [
+              24,
+              25
+            ]
+          },
+          {
+            "tip": [
+              24,
+              15
+            ]
+          },
+          {
+            "tip": [
+              24,
+              1
+            ]
+          },
+          {
+            "tip": [
+              24,
+              3
+            ]
+          },
+          {
+            "tip": [
+              24,
+              6
+            ]
+          }
+        ],
+        [
+          {
+            "tip": [
+              24,
+              25
+            ]
+          },
+          {
+            "tip": [
+              24,
+              15
+            ]
+          },
+          {
+            "tip": [
+              24,
+              1
+            ]
+          },
+          {
+            "tip": [
+              24,
+              3
+            ]
+          },
+          {
+            "tip": [
+              24,
+              6
+            ]
+          }
+        ],
+        [
+          {
+            "tip": [
+              24,
+              25
+            ]
+          },
+          {
+            "tip": [
+              24,
+              15
+            ]
+          },
+          {
+            "tip": [
+              24,
+              1
+            ]
+          },
+          {
+            "tip": [
+              24,
+              3
+            ]
+          },
+          {
+            "tip": [
+              24,
+              6
+            ]
+          }
+        ],
+        [
+          {
+            "tip": [
+              24,
+              25
+            ]
+          },
+          {
+            "tip": [
+              24,
+              15
+            ]
+          },
+          {
+            "tip": [
+              24,
+              1
+            ]
+          },
+          {
+            "tip": [
+              24,
+              3
+            ]
+          },
+          {
+            "tip": [
+              24,
+              6
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [
+        0
+      ],
+      "loop": false,
+      "state": "attack",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/core_drill_attack_2x.png"
+    },
+    "enemies/core_drill_hurt": {
+      "path": "enemies/core_drill_hurt.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 2,
+      "durations_ms": [
+        60,
+        90
+      ],
+      "sockets": [
+        [
+          {
+            "tip": [
+              24,
+              2
+            ]
+          },
+          {
+            "tip": [
+              24,
+              9
+            ]
+          }
+        ],
+        [
+          {
+            "tip": [
+              24,
+              2
+            ]
+          },
+          {
+            "tip": [
+              24,
+              9
+            ]
+          }
+        ],
+        [
+          {
+            "tip": [
+              24,
+              2
+            ]
+          },
+          {
+            "tip": [
+              24,
+              9
+            ]
+          }
+        ],
+        [
+          {
+            "tip": [
+              24,
+              2
+            ]
+          },
+          {
+            "tip": [
+              24,
+              9
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "hurt",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/core_drill_hurt_2x.png"
+    },
+    "enemies/core_drill_death": {
+      "path": "enemies/core_drill_death.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        45,
+        55,
+        60,
+        65,
+        75,
+        100
+      ],
+      "sockets": [
+        [
+          {
+            "tip": [
+              24,
+              3
+            ]
+          },
+          {
+            "tip": [
+              24,
+              8
+            ]
+          },
+          {
+            "tip": [
+              24,
+              14
+            ]
+          },
+          {
+            "tip": [
+              24,
+              19
+            ]
+          },
+          {
+            "tip": [
+              24,
+              26
+            ]
+          },
+          {
+            "tip": [
+              24,
+              31
+            ]
+          }
+        ],
+        [
+          {
+            "tip": [
+              24,
+              3
+            ]
+          },
+          {
+            "tip": [
+              24,
+              8
+            ]
+          },
+          {
+            "tip": [
+              24,
+              14
+            ]
+          },
+          {
+            "tip": [
+              24,
+              19
+            ]
+          },
+          {
+            "tip": [
+              24,
+              26
+            ]
+          },
+          {
+            "tip": [
+              24,
+              31
+            ]
+          }
+        ],
+        [
+          {
+            "tip": [
+              24,
+              3
+            ]
+          },
+          {
+            "tip": [
+              24,
+              8
+            ]
+          },
+          {
+            "tip": [
+              24,
+              14
+            ]
+          },
+          {
+            "tip": [
+              24,
+              19
+            ]
+          },
+          {
+            "tip": [
+              24,
+              26
+            ]
+          },
+          {
+            "tip": [
+              24,
+              31
+            ]
+          }
+        ],
+        [
+          {
+            "tip": [
+              24,
+              3
+            ]
+          },
+          {
+            "tip": [
+              24,
+              8
+            ]
+          },
+          {
+            "tip": [
+              24,
+              14
+            ]
+          },
+          {
+            "tip": [
+              24,
+              19
+            ]
+          },
+          {
+            "tip": [
+              24,
+              26
+            ]
+          },
+          {
+            "tip": [
+              24,
+              31
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "death",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/core_drill_death_2x.png"
+    },
     "enemies/indexer_idle": {
       "path": "enemies/indexer_idle.png",
       "cell": [

@@ -1,0 +1,60 @@
+plow_idle: 0 unexpected, 120049 outside palette in full composite
+plow_walk: 0 unexpected, 120049 outside palette in full composite
+plow_windup: 0 unexpected, 120049 outside palette in full composite
+plow_attack: 0 unexpected, 120049 outside palette in full composite
+plow_recover: 0 unexpected, 120049 outside palette in full composite
+plow_flash: 0 unexpected, 120049 outside palette in full composite
+plow_hurt: 0 unexpected, 120049 outside palette in full composite
+plow_settle: 0 unexpected, 120049 outside palette in full composite
+plow_collapse: 0 unexpected, 120049 outside palette in full composite
+plow_die: 0 unexpected, 120049 outside palette in full composite
+drill_idle: 0 unexpected, 120049 outside palette in full composite
+drill_walk: 0 unexpected, 120049 outside palette in full composite
+drill_windup: 0 unexpected, 120049 outside palette in full composite
+drill_attack: 0 unexpected, 120049 outside palette in full composite
+drill_recover: 0 unexpected, 120049 outside palette in full composite
+drill_flash: 0 unexpected, 120049 outside palette in full composite
+drill_hurt: 0 unexpected, 120049 outside palette in full composite
+drill_settle: 0 unexpected, 120049 outside palette in full composite
+drill_collapse: 0 unexpected, 120049 outside palette in full composite
+drill_die: 0 unexpected, 120049 outside palette in full composite
+brake_1: 0 unexpected, 120049 outside palette in full composite
+brake_2: 0 unexpected, 120049 outside palette in full composite
+rush_lane: 0 unexpected, 120049 outside palette in full composite
+brake_4: 0 unexpected, 120049 outside palette in full composite
+brake_locked: 0 unexpected, 120049 outside palette in full composite
+rush_1: 0 unexpected, 120049 outside palette in full composite
+rush_2: 0 unexpected, 120049 outside palette in full composite
+rush_3: 0 unexpected, 120049 outside palette in full composite
+rush_4: 0 unexpected, 120049 outside palette in full composite
+sink_1: 0 unexpected, 120049 outside palette in full composite
+sink_2: 0 unexpected, 120049 outside palette in full composite
+sink_3: 0 unexpected, 120049 outside palette in full composite
+sink_4: 0 unexpected, 120049 outside palette in full composite
+sink_5: 0 unexpected, 120049 outside palette in full composite
+sink_6: 0 unexpected, 120049 outside palette in full composite
+resurface_1: 0 unexpected, 120049 outside palette in full composite
+resurface_2: 0 unexpected, 120049 outside palette in full composite
+resurface_3: 0 unexpected, 120049 outside palette in full composite
+resurface_4: 0 unexpected, 120049 outside palette in full composite
+resurface_5: 0 unexpected, 120049 outside palette in full composite
+Direct steel blits
+enemies/core_drill_attack
+enemies/core_drill_death
+enemies/core_drill_hurt
+enemies/core_drill_idle
+enemies/core_drill_move
+enemies/core_drill_windup
+enemies/rail_plow_attack
+enemies/rail_plow_death
+enemies/rail_plow_hurt
+enemies/rail_plow_idle
+enemies/rail_plow_move
+enemies/rail_plow_windup
+player/service_unit_idle
+ui/reticle
+weapons/capacitor_blade
+weapons/forearm
+world/bulkhead
+world/contact_shadow
+world/tread

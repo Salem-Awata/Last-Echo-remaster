@@ -140,6 +140,10 @@ def silhouettes():
             pic = preview.cell("enemies/indexer_idle")
         elif name=="phantom" and "enemies/phase_skid_idle" in preview.INFO:
             pic = preview.cell("enemies/phase_skid_idle")
+        elif name=="ram" and "enemies/rail_plow_idle" in preview.INFO:
+            pic = preview.cell("enemies/rail_plow_idle")
+        elif name=="borer" and "enemies/core_drill_idle" in preview.INFO:
+            pic = preview.cell("enemies/core_drill_idle")
         else:
             src,_ = sprite(name,"idle",0,False,game.ACTORS[name][1])
             pic = Image.frombytes("RGBA",src.get_size(),pg.image.tobytes(src,"RGBA"))

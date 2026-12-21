@@ -74,6 +74,8 @@ def machine_scene(kind, state, elapsed=0, direction=0, name=None):
             phases = {"strike":"attack","warning":"windup","attack":"attack","recover":"recover","windup":"windup"}
             e.attack_phase = phases.get(state,"ready")
             e.attack_facing = ((.926,-.378),(-.378,.926),(.378,-.926),(-.926,.378))[view]
+            if kind=="borer":
+                e.target = (e.x+2*e.attack_facing[0],e.y+2*e.attack_facing[1])
             e.guard = e.attack_facing
             e.phase_time = elapsed
             e.hit_flash = .15-elapsed if state=="hurt" else 0
@@ -182,14 +184,47 @@ def swarm_clocks(game,controller):
         controller.update(game.enemies[:i],.047)
 
 
-def flight_cases(kind,label):
-    clocks = (.65,.27,.68) if kind=="drone" else (.48,.16,.65)
+def named_states(kind,label,clocks):
     states = machine_states(kind,*clocks)
     return tuple(replace(s,name=label+"_"+s.name) for s in states)
 
 
+def excavation(name,kind,ticks):
+    """Begin with a locked target and sample real enemy movement at 60 Hz."""
+    def stage(module, game, camera):
+        p = game.player
+        e = module.Enemy(p.x-1.4,p.y+.7,game.wave)
+        game.enemies = [e]
+        e.kind = e.skin = kind
+        e.radius = module.ACTORS[kind][2]
+        e.attack_phase,e.phase_time,e.attack_count = "windup",0,0
+        e.origin = e.x,e.y
+        e.target = e.x+2,e.y-1
+        e.attack_facing = (2/5**.5,-1/5**.5)
+        p.x,p.y = e.target
+        for i in range(ticks):
+            if i==30:
+                # Dodge perpendicular to the locked lane, leaving impact visible.
+                p.x -= 1.2
+                p.y -= 2.4
+            game.update_enemies(1/60)
+        expected = "attack" if ticks/60 > module.ATTACK_PROFILES[kind][0] else "windup"
+        if e.attack_phase!=expected:
+            raise ValueError(f"{name} expected {expected}, got {e.attack_phase}")
+    return Scene(name,ticks=40,setup=stage)
+
+
 TASKS = {
-    "T05": Task(flight_cases("drone","indexer")+flight_cases("phantom","skid") + (
+    "T06": Task(named_states("ram","plow",(.88,.43,1.1))+
+                named_states("borer","drill",(1.25,.32,.88)) + (
+        *(excavation(name,"ram",t) for name,t in zip(
+            ("brake_1","brake_2","rush_lane","brake_4","brake_locked","rush_1","rush_2","rush_3","rush_4"),
+            (4,12,24,32,49,55,62,69,76))),
+        *(excavation("sink_"+str(i),"borer",t) for i,t in enumerate((5,16,28,40,52,68),1)),
+        *(excavation("resurface_"+str(i),"borer",t) for i,t in enumerate((76,80,83,87,92),1))),
+        tuple("enemies/"+unit+"_"+clip for unit in ("rail_plow","core_drill")
+              for clip in ("idle","move","windup","attack","hurt","death"))),
+    "T05": Task(named_states("drone","indexer",(.65,.27,.68))+named_states("phantom","skid",(.48,.16,.65)) + (
         machine_scene("drone","die",.56,name="indexer_wreck"),
         Scene("swarm",ticks=40,setup=swarm,prime=swarm_clocks),
         flight_scene("skid_dash","phantom",9),

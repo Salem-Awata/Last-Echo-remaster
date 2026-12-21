@@ -132,9 +132,9 @@ def screenshots(out, task, keys):
             "Legacy colors remain in composites. See [pixel counts](pixels.txt).")
 
 
-def flight_boards(out):
-    """Compare machines at a shared foot line, plus six real simulation captures."""
-    for label in ("indexer","phase_skid"):
+def machine_lineups(out,labels):
+    """Compare machines at a shared foot line."""
+    for label in labels:
         clips = ["idle","move","windup","attack","hurt","death"]
         if label=="indexer":
             clips.append("split")
@@ -146,12 +146,35 @@ def flight_boards(out):
                 entry = preview.INFO[key]
                 u,v = entry["pivot"]
                 frame = {"windup":entry["frames"]-1,"move":1,"death":entry["frames"]-1,"split":2}.get(clip,0)
+                if label=="core_drill" and clip in ("windup","attack"):
+                    frame = 2
                 x,y = 32+i*63,57+j*75
                 board.alpha_composite(preview.cell(key,frame,j),(x-u,y-v))
                 preview.text(board,x-3*len(clip),y+5,clip.upper())
         large = preview.scale(board.convert("RGB"),3)
         large.save(out/(label+"_lineup.png"))
         large.convert("L").save(out/(label+"_lineup_gray.png"))
+
+
+def excavation_boards(out):
+    machine_lineups(out,("rail_plow","core_drill"))
+    for label,names in (
+        ("burrow",("sink_1","sink_3","sink_5","sink_6","resurface_1","resurface_2","resurface_3","resurface_5")),
+        ("rush",("brake_1","rush_lane","brake_4","brake_locked","rush_1","rush_2","rush_3","rush_4")),
+    ):
+        board = Image.new("RGBA",(4*180,2*138),preview.P[9])
+        for i,name in enumerate(names):
+            x,y = i%4*180,i//4*138
+            with Image.open(out/(name+".png")) as shot:
+                board.paste(shot.crop((231,127,409,245)),(x,y))
+            preview.text(board,x+5,y+123,name.upper())
+        large = preview.scale(board.convert("RGB"),2)
+        large.save(out/(label+"_sequence.png"))
+        large.convert("L").save(out/(label+"_sequence_gray.png"))
+
+
+def flight_boards(out):
+    machine_lineups(out,("indexer","phase_skid"))
     strip = Image.new("RGBA",(6*92,90),preview.P[9])
     for i,title in enumerate(("LOCK","SPLIT 1","SPLIT 2","SPLIT 3","SPLIT 4","RECOVERY")):
         with Image.open(out/f"split_{i}.png") as shot:
@@ -194,6 +217,8 @@ def boards(out, keys):
     shadow.convert("RGB").save(out / "silhouettes.png")
     if "enemies/indexer_split" in keys and (out/"split_0.png").exists():
         flight_boards(out)
+    if "enemies/core_drill_idle" in keys and (out/"sink_1.png").exists():
+        excavation_boards(out)
 
     # Use full paths in names so two different clips named idle cannot collide.
     for key in keys:

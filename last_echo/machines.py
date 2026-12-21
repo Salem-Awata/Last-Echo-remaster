@@ -130,7 +130,9 @@ def arm(angle,size):
     return pg.transform.rotate(pg.transform.scale_by(source,size/20),-angle)
 
 
-def draw_unit(surface,p,x,y,zoom):
+def draw_unit(surface,p,x,y,zoom,steel=None,active=None):
+    if steel:
+        return steel.player(surface,p,(x,y),int(zoom),active)
     angle=math.atan2((p.aim_x+p.aim_y)*.5,p.aim_x-p.aim_y)
     state=("die" if p.health<=0 else "dash" if p.dash_time else "hurt" if p.visual_hurt
            else "walk" if any(p.visual_motion) else "idle")

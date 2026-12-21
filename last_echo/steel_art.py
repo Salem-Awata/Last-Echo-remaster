@@ -80,27 +80,83 @@ class SteelArt:
         rows = self.entries[key]["rows"]
         return min(range(len(rows)),key=lambda i:abs((bearing-rows[i]+180)%360-180))
 
+    def observe(self,game,dt):
+        """Track visual transitions even when game over freezes the simulation."""
+        p = game.player
+        if getattr(self,"subject",None) is not p:
+            self.subject = p
+            self.charges = p.revive
+            self.reboot = -100
+            self.dead = 0
+            self.death_start = None
+        if p.revive < self.charges:
+            self.reboot = p.clock
+        self.charges = p.revive
+        if p.health <= 0:
+            if self.death_start is None:
+                self.death_start = pg.time.get_ticks()/1000
+            self.dead += dt
+        self.age = p.clock-game.started
+
+    def pose(self,p):
+        if p.health<=0:
+            return "death",getattr(self,"dead",0),None
+        if p.attack_time:
+            action = {"Attack1":"cut_1","Attack3":"cut_2","DashAttack":"dash_strike"}[p.swing]
+            return action,0,p.attack_elapsed/p.attack_duration
+        if p.dash_time:
+            return "dash",0,1-p.dash_time/p.dash_duration
+        elapsed = p.clock-getattr(self,"reboot",-100)
+        if elapsed*1000 < sum(self.entries["player/service_unit_revive"]["durations_ms"]):
+            return "revive",elapsed,None
+        if p.visual_hurt:
+            return "hurt",0,1-p.visual_hurt/.15
+        if math.hypot(*p.visual_motion)>1e-5:
+            return "run",p.clock,None
+        age = getattr(self,"age",1)
+        if age*1000 < sum(self.entries["player/service_unit_spawn"]["durations_ms"]):
+            return "spawn",age,None
+        return "idle",p.clock,None
+
     def player(self,dst,p,pos,z,active):
         dx,dy = p.attack_direction if p.attack_time else (p.aim_x,p.aim_y)
-        key = "player/service_unit_"+("run" if math.hypot(*p.visual_motion)>1e-5 else "idle")
+        action,t,phase = self.pose(p)
+        key = "player/service_unit_"+action
         a = self.entries[key]
-        name = ("rear" if dx+dy < -1e-7 else "front")+("_left" if dx-dy < -1e-7 else "_right")
+        left = dx-dy < -1e-7
+        name = ("rear" if dx+dy < -1e-7 else "front")+("_left" if left else "_right")
         row = a["rows"].index(name)
-        i = self.frame(key,p.clock)
+        i = self.frame(key,t,phase)
         x,y = origin(pos,a["pivot"],z)
-        hx,hy = a["sockets"][row][i]["hand"]
-        grip = x+z*hx,y+z*hy
+        def joint(name):
+            u,v = a["sockets"][row][i][name]
+            return x+z*u,y+z*v
         behind = a["blade_layer"][row]=="behind"
         self.blit(dst,"world/contact_shadow",pos,z,1)
+        if getattr(p,"halo",False):
+            self.blit(dst,"player/halo",pos,z,self.frame("player/halo",p.clock))
         if not behind:
             self.blit(dst,key,pos,z,i,row)
-        if p.health>0:
-            self.blit(dst,BLADE,grip,z,r=self.angle(BLADE,dx,dy))
+        if action!="death":
+            arm = "weapons/forearm"
+            j = self.frame(arm,progress=phase if p.attack_time else 0)
+            u,v = self.entries[arm]["sockets"][int(left)][j]["joint"]
+            ax,ay = self.entries[arm]["pivot"]
+            sx,sy = joint("shoulder")
+            self.blit(dst,arm,(sx+(ax-u)*z,sy+(ay-v)*z),z,j,int(left))
+            blade = BLADE if active is None else "weapons/energized"
+            self.blit(dst,blade,joint("hand"),z,self.frame(blade,progress=active),self.angle(blade,dx,dy))
             if active is not None:
-                self.blit(dst,SLASH,(pos[0],grip[1]),z,self.frame(SLASH,progress=active),
-                          self.angle(SLASH,dx,dy))
+                slash = "weapons/"+("dash" if action=="dash_strike" else action)
+                self.blit(dst,slash,(pos[0],pos[1]-14*z),z,self.frame(slash,progress=active),
+                          self.angle(slash,dx,dy))
         if behind:
             self.blit(dst,key,pos,z,i,row)
+
+    def impact(self,dst,pos,z,guard,elapsed,dx,dy):
+        for key in (("weapons/guard",) if guard else ("weapons/flash","weapons/spark")):
+            if elapsed*1000 < sum(self.entries[key]["durations_ms"]):
+                self.blit(dst,key,pos,z,self.frame(key,elapsed),self.angle(key,dx,dy))
 
     def scout(self,enemy,pose,z):
         wind = getattr(enemy,"attack_phase","")=="windup"

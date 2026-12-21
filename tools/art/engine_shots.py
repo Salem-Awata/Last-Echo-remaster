@@ -97,7 +97,7 @@ def capture(name,angle=0,z=None,attack=False,shop=False):
         native = render(True)
     game.present()
     shown = pixels(game.window)
-    assert (BLADE,angle//45) in seen
+    assert ("weapons/energized" if attack else BLADE,angle//45) in seen
     if name=="coin":
         assert ("loot/salvage_coin",0) in seen
     if attack:

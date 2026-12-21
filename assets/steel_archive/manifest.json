@@ -73,8 +73,8 @@
               29
             ],
             "shoulder": [
-              17,
-              23
+              21,
+              27
             ]
           },
           {
@@ -83,70 +83,70 @@
               28
             ],
             "shoulder": [
-              17,
-              22
+              21,
+              26
             ]
           },
           {
             "hand": [
-              31,
-              29
+              32,
+              28
             ],
             "shoulder": [
-              17,
-              23
+              22,
+              26
             ]
           },
           {
             "hand": [
-              31,
+              30,
               30
             ],
             "shoulder": [
-              17,
-              24
+              20,
+              28
             ]
           }
         ],
         [
           {
             "hand": [
-              34,
-              25
-            ],
-            "shoulder": [
-              30,
-              22
-            ]
-          },
-          {
-            "hand": [
-              34,
-              24
-            ],
-            "shoulder": [
-              30,
-              21
-            ]
-          },
-          {
-            "hand": [
-              34,
-              25
-            ],
-            "shoulder": [
-              30,
-              22
-            ]
-          },
-          {
-            "hand": [
-              34,
+              33,
               26
             ],
             "shoulder": [
-              30,
-              23
+              24,
+              25
+            ]
+          },
+          {
+            "hand": [
+              33,
+              25
+            ],
+            "shoulder": [
+              24,
+              24
+            ]
+          },
+          {
+            "hand": [
+              34,
+              25
+            ],
+            "shoulder": [
+              25,
+              24
+            ]
+          },
+          {
+            "hand": [
+              32,
+              27
+            ],
+            "shoulder": [
+              23,
+              26
             ]
           }
         ],
@@ -157,8 +157,8 @@
               29
             ],
             "shoulder": [
-              31,
-              23
+              27,
+              27
             ]
           },
           {
@@ -167,81 +167,85 @@
               28
             ],
             "shoulder": [
-              31,
-              22
+              27,
+              26
             ]
           },
           {
             "hand": [
-              17,
-              29
+              16,
+              28
             ],
             "shoulder": [
-              31,
-              23
+              26,
+              26
             ]
           },
           {
             "hand": [
-              17,
+              18,
               30
             ],
             "shoulder": [
-              31,
-              24
+              28,
+              28
             ]
           }
         ],
         [
           {
             "hand": [
-              14,
-              25
-            ],
-            "shoulder": [
-              18,
-              22
-            ]
-          },
-          {
-            "hand": [
-              14,
-              24
-            ],
-            "shoulder": [
-              18,
-              21
-            ]
-          },
-          {
-            "hand": [
-              14,
-              25
-            ],
-            "shoulder": [
-              18,
-              22
-            ]
-          },
-          {
-            "hand": [
-              14,
+              15,
               26
             ],
             "shoulder": [
-              18,
-              23
+              24,
+              25
+            ]
+          },
+          {
+            "hand": [
+              15,
+              25
+            ],
+            "shoulder": [
+              24,
+              24
+            ]
+          },
+          {
+            "hand": [
+              14,
+              25
+            ],
+            "shoulder": [
+              23,
+              24
+            ]
+          },
+          {
+            "hand": [
+              16,
+              27
+            ],
+            "shoulder": [
+              25,
+              26
             ]
           }
         ]
       ],
-      "loop": true,
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
       "blade_layer": [
         "over",
         "behind",
         "over",
         "behind"
       ],
+      "loop": true,
+      "preview_only": false,
       "double": "player/service_unit_idle_2x.png"
     },
     "player/service_unit_run": {
@@ -275,81 +279,163 @@
         [
           {
             "hand": [
-              37,
-              27
-            ],
-            "shoulder": [
-              18,
-              23
-            ]
-          },
-          {
-            "hand": [
               35,
-              27
+              26
             ],
             "shoulder": [
-              18,
-              22
+              25,
+              24
             ]
           },
           {
             "hand": [
-              32,
+              34,
+              28
+            ],
+            "shoulder": [
+              24,
+              26
+            ]
+          },
+          {
+            "hand": [
+              30,
+              29
+            ],
+            "shoulder": [
+              20,
+              27
+            ]
+          },
+          {
+            "hand": [
+              25,
+              28
+            ],
+            "shoulder": [
+              15,
+              26
+            ]
+          },
+          {
+            "hand": [
+              22,
               27
             ],
             "shoulder": [
-              18,
-              21
+              12,
+              25
+            ]
+          },
+          {
+            "hand": [
+              24,
+              29
+            ],
+            "shoulder": [
+              14,
+              27
             ]
           },
           {
             "hand": [
               29,
-              27
+              28
             ],
             "shoulder": [
-              18,
+              19,
+              26
+            ]
+          },
+          {
+            "hand": [
+              34,
+              26
+            ],
+            "shoulder": [
+              24,
+              24
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              37,
+              23
+            ],
+            "shoulder": [
+              28,
               22
+            ]
+          },
+          {
+            "hand": [
+              36,
+              25
+            ],
+            "shoulder": [
+              27,
+              24
+            ]
+          },
+          {
+            "hand": [
+              32,
+              26
+            ],
+            "shoulder": [
+              23,
+              25
             ]
           },
           {
             "hand": [
               27,
-              27
+              25
             ],
             "shoulder": [
               18,
+              24
+            ]
+          },
+          {
+            "hand": [
+              24,
+              24
+            ],
+            "shoulder": [
+              15,
               23
             ]
           },
           {
             "hand": [
-              29,
-              27
+              26,
+              26
             ],
             "shoulder": [
-              18,
-              22
+              17,
+              25
             ]
           },
           {
             "hand": [
-              32,
-              27
+              31,
+              25
             ],
             "shoulder": [
-              18,
-              21
+              22,
+              24
             ]
           },
           {
             "hand": [
-              35,
-              27
+              36,
+              23
             ],
             "shoulder": [
-              18,
+              27,
               22
             ]
           }
@@ -357,82 +443,82 @@
         [
           {
             "hand": [
-              38,
-              25
+              13,
+              26
             ],
             "shoulder": [
-              31,
-              22
-            ]
-          },
-          {
-            "hand": [
-              37,
+              23,
               24
-            ],
-            "shoulder": [
-              31,
-              21
             ]
           },
           {
             "hand": [
-              35,
-              23
+              14,
+              28
             ],
             "shoulder": [
-              31,
-              20
+              24,
+              26
             ]
           },
           {
             "hand": [
-              34,
-              24
+              18,
+              29
             ],
             "shoulder": [
-              31,
-              21
+              28,
+              27
             ]
           },
           {
             "hand": [
+              23,
+              28
+            ],
+            "shoulder": [
               33,
+              26
+            ]
+          },
+          {
+            "hand": [
+              26,
+              27
+            ],
+            "shoulder": [
+              36,
               25
-            ],
-            "shoulder": [
-              31,
-              22
             ]
           },
           {
             "hand": [
+              24,
+              29
+            ],
+            "shoulder": [
               34,
-              24
-            ],
-            "shoulder": [
-              31,
-              21
+              27
             ]
           },
           {
             "hand": [
-              35,
-              23
+              19,
+              28
             ],
             "shoulder": [
-              31,
-              20
+              29,
+              26
             ]
           },
           {
             "hand": [
-              37,
-              24
+              14,
+              26
             ],
             "shoulder": [
-              31,
-              21
+              24,
+              24
             ]
           }
         ],
@@ -440,175 +526,2899 @@
           {
             "hand": [
               11,
-              27
+              23
             ],
             "shoulder": [
-              30,
-              23
+              20,
+              22
             ]
           },
           {
             "hand": [
-              13,
-              27
+              12,
+              25
             ],
             "shoulder": [
-              30,
-              22
+              21,
+              24
             ]
           },
           {
             "hand": [
               16,
-              27
+              26
             ],
             "shoulder": [
-              30,
-              21
-            ]
-          },
-          {
-            "hand": [
-              19,
-              27
-            ],
-            "shoulder": [
-              30,
-              22
+              25,
+              25
             ]
           },
           {
             "hand": [
               21,
-              27
-            ],
-            "shoulder": [
-              30,
-              23
-            ]
-          },
-          {
-            "hand": [
-              19,
-              27
-            ],
-            "shoulder": [
-              30,
-              22
-            ]
-          },
-          {
-            "hand": [
-              16,
-              27
-            ],
-            "shoulder": [
-              30,
-              21
-            ]
-          },
-          {
-            "hand": [
-              13,
-              27
-            ],
-            "shoulder": [
-              30,
-              22
-            ]
-          }
-        ],
-        [
-          {
-            "hand": [
-              10,
               25
             ],
             "shoulder": [
-              17,
-              22
+              30,
+              24
             ]
           },
           {
             "hand": [
-              11,
+              24,
               24
             ],
             "shoulder": [
-              17,
-              21
-            ]
-          },
-          {
-            "hand": [
-              13,
+              33,
               23
-            ],
-            "shoulder": [
-              17,
-              20
             ]
           },
           {
             "hand": [
-              14,
-              24
+              22,
+              26
             ],
             "shoulder": [
-              17,
-              21
+              31,
+              25
             ]
           },
           {
             "hand": [
-              15,
+              17,
               25
             ],
             "shoulder": [
-              17,
-              22
-            ]
-          },
-          {
-            "hand": [
-              14,
+              26,
               24
-            ],
-            "shoulder": [
-              17,
-              21
             ]
           },
           {
             "hand": [
-              13,
+              12,
               23
             ],
             "shoulder": [
-              17,
-              20
-            ]
-          },
-          {
-            "hand": [
-              11,
-              24
-            ],
-            "shoulder": [
-              17,
-              21
+              21,
+              22
             ]
           }
         ]
       ],
-      "loop": true,
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
       "blade_layer": [
         "over",
         "behind",
         "over",
         "behind"
       ],
+      "loop": true,
+      "preview_only": false,
       "double": "player/service_unit_run_2x.png"
+    },
+    "player/service_unit_dash": {
+      "path": "player/service_unit_dash.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        30,
+        45,
+        45,
+        30
+      ],
+      "sockets": [
+        [
+          {
+            "hand": [
+              28,
+              30
+            ],
+            "shoulder": [
+              18,
+              28
+            ]
+          },
+          {
+            "hand": [
+              35,
+              28
+            ],
+            "shoulder": [
+              25,
+              26
+            ]
+          },
+          {
+            "hand": [
+              38,
+              26
+            ],
+            "shoulder": [
+              28,
+              24
+            ]
+          },
+          {
+            "hand": [
+              34,
+              29
+            ],
+            "shoulder": [
+              24,
+              27
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              30,
+              27
+            ],
+            "shoulder": [
+              21,
+              26
+            ]
+          },
+          {
+            "hand": [
+              37,
+              25
+            ],
+            "shoulder": [
+              28,
+              24
+            ]
+          },
+          {
+            "hand": [
+              40,
+              23
+            ],
+            "shoulder": [
+              31,
+              22
+            ]
+          },
+          {
+            "hand": [
+              36,
+              26
+            ],
+            "shoulder": [
+              27,
+              25
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              20,
+              30
+            ],
+            "shoulder": [
+              30,
+              28
+            ]
+          },
+          {
+            "hand": [
+              13,
+              28
+            ],
+            "shoulder": [
+              23,
+              26
+            ]
+          },
+          {
+            "hand": [
+              10,
+              26
+            ],
+            "shoulder": [
+              20,
+              24
+            ]
+          },
+          {
+            "hand": [
+              14,
+              29
+            ],
+            "shoulder": [
+              24,
+              27
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              18,
+              27
+            ],
+            "shoulder": [
+              27,
+              26
+            ]
+          },
+          {
+            "hand": [
+              11,
+              25
+            ],
+            "shoulder": [
+              20,
+              24
+            ]
+          },
+          {
+            "hand": [
+              8,
+              23
+            ],
+            "shoulder": [
+              17,
+              22
+            ]
+          },
+          {
+            "hand": [
+              12,
+              26
+            ],
+            "shoulder": [
+              21,
+              25
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "blade_layer": [
+        "over",
+        "behind",
+        "over",
+        "behind"
+      ],
+      "loop": false,
+      "preview_only": false,
+      "double": "player/service_unit_dash_2x.png"
+    },
+    "player/service_unit_cut_1": {
+      "path": "player/service_unit_cut_1.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        42,
+        60,
+        35,
+        49,
+        60,
+        54
+      ],
+      "sockets": [
+        [
+          {
+            "hand": [
+              25,
+              25
+            ],
+            "shoulder": [
+              15,
+              23
+            ]
+          },
+          {
+            "hand": [
+              21,
+              21
+            ],
+            "shoulder": [
+              11,
+              19
+            ]
+          },
+          {
+            "hand": [
+              36,
+              22
+            ],
+            "shoulder": [
+              26,
+              20
+            ]
+          },
+          {
+            "hand": [
+              39,
+              28
+            ],
+            "shoulder": [
+              29,
+              26
+            ]
+          },
+          {
+            "hand": [
+              34,
+              32
+            ],
+            "shoulder": [
+              24,
+              30
+            ]
+          },
+          {
+            "hand": [
+              32,
+              30
+            ],
+            "shoulder": [
+              22,
+              28
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              27,
+              22
+            ],
+            "shoulder": [
+              18,
+              21
+            ]
+          },
+          {
+            "hand": [
+              23,
+              18
+            ],
+            "shoulder": [
+              14,
+              17
+            ]
+          },
+          {
+            "hand": [
+              38,
+              19
+            ],
+            "shoulder": [
+              29,
+              18
+            ]
+          },
+          {
+            "hand": [
+              41,
+              25
+            ],
+            "shoulder": [
+              32,
+              24
+            ]
+          },
+          {
+            "hand": [
+              36,
+              29
+            ],
+            "shoulder": [
+              27,
+              28
+            ]
+          },
+          {
+            "hand": [
+              34,
+              27
+            ],
+            "shoulder": [
+              25,
+              26
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              23,
+              25
+            ],
+            "shoulder": [
+              33,
+              23
+            ]
+          },
+          {
+            "hand": [
+              27,
+              21
+            ],
+            "shoulder": [
+              37,
+              19
+            ]
+          },
+          {
+            "hand": [
+              12,
+              22
+            ],
+            "shoulder": [
+              22,
+              20
+            ]
+          },
+          {
+            "hand": [
+              9,
+              28
+            ],
+            "shoulder": [
+              19,
+              26
+            ]
+          },
+          {
+            "hand": [
+              14,
+              32
+            ],
+            "shoulder": [
+              24,
+              30
+            ]
+          },
+          {
+            "hand": [
+              16,
+              30
+            ],
+            "shoulder": [
+              26,
+              28
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              21,
+              22
+            ],
+            "shoulder": [
+              30,
+              21
+            ]
+          },
+          {
+            "hand": [
+              25,
+              18
+            ],
+            "shoulder": [
+              34,
+              17
+            ]
+          },
+          {
+            "hand": [
+              10,
+              19
+            ],
+            "shoulder": [
+              19,
+              18
+            ]
+          },
+          {
+            "hand": [
+              7,
+              25
+            ],
+            "shoulder": [
+              16,
+              24
+            ]
+          },
+          {
+            "hand": [
+              12,
+              29
+            ],
+            "shoulder": [
+              21,
+              28
+            ]
+          },
+          {
+            "hand": [
+              14,
+              27
+            ],
+            "shoulder": [
+              23,
+              26
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [
+        2,
+        3
+      ],
+      "blade_layer": [
+        "over",
+        "behind",
+        "over",
+        "behind"
+      ],
+      "loop": false,
+      "preview_only": false,
+      "double": "player/service_unit_cut_1_2x.png"
+    },
+    "player/service_unit_cut_2": {
+      "path": "player/service_unit_cut_2.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        46,
+        56,
+        40,
+        44,
+        64,
+        50
+      ],
+      "sockets": [
+        [
+          {
+            "hand": [
+              30,
+              32
+            ],
+            "shoulder": [
+              20,
+              30
+            ]
+          },
+          {
+            "hand": [
+              24,
+              34
+            ],
+            "shoulder": [
+              14,
+              32
+            ]
+          },
+          {
+            "hand": [
+              38,
+              31
+            ],
+            "shoulder": [
+              28,
+              29
+            ]
+          },
+          {
+            "hand": [
+              38,
+              22
+            ],
+            "shoulder": [
+              28,
+              20
+            ]
+          },
+          {
+            "hand": [
+              32,
+              18
+            ],
+            "shoulder": [
+              22,
+              16
+            ]
+          },
+          {
+            "hand": [
+              30,
+              25
+            ],
+            "shoulder": [
+              20,
+              23
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              32,
+              29
+            ],
+            "shoulder": [
+              23,
+              28
+            ]
+          },
+          {
+            "hand": [
+              26,
+              31
+            ],
+            "shoulder": [
+              17,
+              30
+            ]
+          },
+          {
+            "hand": [
+              40,
+              28
+            ],
+            "shoulder": [
+              31,
+              27
+            ]
+          },
+          {
+            "hand": [
+              40,
+              19
+            ],
+            "shoulder": [
+              31,
+              18
+            ]
+          },
+          {
+            "hand": [
+              34,
+              15
+            ],
+            "shoulder": [
+              25,
+              14
+            ]
+          },
+          {
+            "hand": [
+              32,
+              22
+            ],
+            "shoulder": [
+              23,
+              21
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              18,
+              32
+            ],
+            "shoulder": [
+              28,
+              30
+            ]
+          },
+          {
+            "hand": [
+              24,
+              34
+            ],
+            "shoulder": [
+              34,
+              32
+            ]
+          },
+          {
+            "hand": [
+              10,
+              31
+            ],
+            "shoulder": [
+              20,
+              29
+            ]
+          },
+          {
+            "hand": [
+              10,
+              22
+            ],
+            "shoulder": [
+              20,
+              20
+            ]
+          },
+          {
+            "hand": [
+              16,
+              18
+            ],
+            "shoulder": [
+              26,
+              16
+            ]
+          },
+          {
+            "hand": [
+              18,
+              25
+            ],
+            "shoulder": [
+              28,
+              23
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              16,
+              29
+            ],
+            "shoulder": [
+              25,
+              28
+            ]
+          },
+          {
+            "hand": [
+              22,
+              31
+            ],
+            "shoulder": [
+              31,
+              30
+            ]
+          },
+          {
+            "hand": [
+              8,
+              28
+            ],
+            "shoulder": [
+              17,
+              27
+            ]
+          },
+          {
+            "hand": [
+              8,
+              19
+            ],
+            "shoulder": [
+              17,
+              18
+            ]
+          },
+          {
+            "hand": [
+              14,
+              15
+            ],
+            "shoulder": [
+              23,
+              14
+            ]
+          },
+          {
+            "hand": [
+              16,
+              22
+            ],
+            "shoulder": [
+              25,
+              21
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [
+        2,
+        3
+      ],
+      "blade_layer": [
+        "over",
+        "behind",
+        "over",
+        "behind"
+      ],
+      "loop": false,
+      "preview_only": false,
+      "double": "player/service_unit_cut_2_2x.png"
+    },
+    "player/service_unit_dash_strike": {
+      "path": "player/service_unit_dash_strike.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        40,
+        62,
+        34,
+        50,
+        62,
+        52
+      ],
+      "sockets": [
+        [
+          {
+            "hand": [
+              24,
+              26
+            ],
+            "shoulder": [
+              14,
+              24
+            ]
+          },
+          {
+            "hand": [
+              25,
+              28
+            ],
+            "shoulder": [
+              15,
+              26
+            ]
+          },
+          {
+            "hand": [
+              39,
+              25
+            ],
+            "shoulder": [
+              29,
+              23
+            ]
+          },
+          {
+            "hand": [
+              41,
+              26
+            ],
+            "shoulder": [
+              31,
+              24
+            ]
+          },
+          {
+            "hand": [
+              39,
+              29
+            ],
+            "shoulder": [
+              29,
+              27
+            ]
+          },
+          {
+            "hand": [
+              34,
+              29
+            ],
+            "shoulder": [
+              24,
+              27
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              26,
+              23
+            ],
+            "shoulder": [
+              17,
+              22
+            ]
+          },
+          {
+            "hand": [
+              27,
+              25
+            ],
+            "shoulder": [
+              18,
+              24
+            ]
+          },
+          {
+            "hand": [
+              41,
+              22
+            ],
+            "shoulder": [
+              32,
+              21
+            ]
+          },
+          {
+            "hand": [
+              43,
+              23
+            ],
+            "shoulder": [
+              34,
+              22
+            ]
+          },
+          {
+            "hand": [
+              41,
+              26
+            ],
+            "shoulder": [
+              32,
+              25
+            ]
+          },
+          {
+            "hand": [
+              36,
+              26
+            ],
+            "shoulder": [
+              27,
+              25
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              24,
+              26
+            ],
+            "shoulder": [
+              34,
+              24
+            ]
+          },
+          {
+            "hand": [
+              23,
+              28
+            ],
+            "shoulder": [
+              33,
+              26
+            ]
+          },
+          {
+            "hand": [
+              9,
+              25
+            ],
+            "shoulder": [
+              19,
+              23
+            ]
+          },
+          {
+            "hand": [
+              7,
+              26
+            ],
+            "shoulder": [
+              17,
+              24
+            ]
+          },
+          {
+            "hand": [
+              9,
+              29
+            ],
+            "shoulder": [
+              19,
+              27
+            ]
+          },
+          {
+            "hand": [
+              14,
+              29
+            ],
+            "shoulder": [
+              24,
+              27
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              22,
+              23
+            ],
+            "shoulder": [
+              31,
+              22
+            ]
+          },
+          {
+            "hand": [
+              21,
+              25
+            ],
+            "shoulder": [
+              30,
+              24
+            ]
+          },
+          {
+            "hand": [
+              7,
+              22
+            ],
+            "shoulder": [
+              16,
+              21
+            ]
+          },
+          {
+            "hand": [
+              5,
+              23
+            ],
+            "shoulder": [
+              14,
+              22
+            ]
+          },
+          {
+            "hand": [
+              7,
+              26
+            ],
+            "shoulder": [
+              16,
+              25
+            ]
+          },
+          {
+            "hand": [
+              12,
+              26
+            ],
+            "shoulder": [
+              21,
+              25
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [
+        2,
+        3
+      ],
+      "blade_layer": [
+        "over",
+        "behind",
+        "over",
+        "behind"
+      ],
+      "loop": false,
+      "preview_only": false,
+      "double": "player/service_unit_dash_strike_2x.png"
+    },
+    "player/service_unit_finisher": {
+      "path": "player/service_unit_finisher.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 10,
+      "durations_ms": [
+        35,
+        35,
+        50,
+        60,
+        40,
+        60,
+        85,
+        55,
+        45,
+        35
+      ],
+      "sockets": [
+        [
+          {
+            "hand": [
+              26,
+              27
+            ],
+            "shoulder": [
+              16,
+              25
+            ]
+          },
+          {
+            "hand": [
+              20,
+              22
+            ],
+            "shoulder": [
+              10,
+              20
+            ]
+          },
+          {
+            "hand": [
+              16,
+              15
+            ],
+            "shoulder": [
+              6,
+              13
+            ]
+          },
+          {
+            "hand": [
+              20,
+              11
+            ],
+            "shoulder": [
+              10,
+              9
+            ]
+          },
+          {
+            "hand": [
+              36,
+              15
+            ],
+            "shoulder": [
+              26,
+              13
+            ]
+          },
+          {
+            "hand": [
+              40,
+              25
+            ],
+            "shoulder": [
+              30,
+              23
+            ]
+          },
+          {
+            "hand": [
+              40,
+              33
+            ],
+            "shoulder": [
+              30,
+              31
+            ]
+          },
+          {
+            "hand": [
+              36,
+              35
+            ],
+            "shoulder": [
+              26,
+              33
+            ]
+          },
+          {
+            "hand": [
+              34,
+              33
+            ],
+            "shoulder": [
+              24,
+              31
+            ]
+          },
+          {
+            "hand": [
+              31,
+              30
+            ],
+            "shoulder": [
+              21,
+              28
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              28,
+              24
+            ],
+            "shoulder": [
+              19,
+              23
+            ]
+          },
+          {
+            "hand": [
+              22,
+              19
+            ],
+            "shoulder": [
+              13,
+              18
+            ]
+          },
+          {
+            "hand": [
+              18,
+              12
+            ],
+            "shoulder": [
+              9,
+              11
+            ]
+          },
+          {
+            "hand": [
+              22,
+              8
+            ],
+            "shoulder": [
+              13,
+              7
+            ]
+          },
+          {
+            "hand": [
+              38,
+              12
+            ],
+            "shoulder": [
+              29,
+              11
+            ]
+          },
+          {
+            "hand": [
+              42,
+              22
+            ],
+            "shoulder": [
+              33,
+              21
+            ]
+          },
+          {
+            "hand": [
+              42,
+              30
+            ],
+            "shoulder": [
+              33,
+              29
+            ]
+          },
+          {
+            "hand": [
+              38,
+              32
+            ],
+            "shoulder": [
+              29,
+              31
+            ]
+          },
+          {
+            "hand": [
+              36,
+              30
+            ],
+            "shoulder": [
+              27,
+              29
+            ]
+          },
+          {
+            "hand": [
+              33,
+              27
+            ],
+            "shoulder": [
+              24,
+              26
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              22,
+              27
+            ],
+            "shoulder": [
+              32,
+              25
+            ]
+          },
+          {
+            "hand": [
+              28,
+              22
+            ],
+            "shoulder": [
+              38,
+              20
+            ]
+          },
+          {
+            "hand": [
+              32,
+              15
+            ],
+            "shoulder": [
+              42,
+              13
+            ]
+          },
+          {
+            "hand": [
+              28,
+              11
+            ],
+            "shoulder": [
+              38,
+              9
+            ]
+          },
+          {
+            "hand": [
+              12,
+              15
+            ],
+            "shoulder": [
+              22,
+              13
+            ]
+          },
+          {
+            "hand": [
+              8,
+              25
+            ],
+            "shoulder": [
+              18,
+              23
+            ]
+          },
+          {
+            "hand": [
+              8,
+              33
+            ],
+            "shoulder": [
+              18,
+              31
+            ]
+          },
+          {
+            "hand": [
+              12,
+              35
+            ],
+            "shoulder": [
+              22,
+              33
+            ]
+          },
+          {
+            "hand": [
+              14,
+              33
+            ],
+            "shoulder": [
+              24,
+              31
+            ]
+          },
+          {
+            "hand": [
+              17,
+              30
+            ],
+            "shoulder": [
+              27,
+              28
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              20,
+              24
+            ],
+            "shoulder": [
+              29,
+              23
+            ]
+          },
+          {
+            "hand": [
+              26,
+              19
+            ],
+            "shoulder": [
+              35,
+              18
+            ]
+          },
+          {
+            "hand": [
+              30,
+              12
+            ],
+            "shoulder": [
+              39,
+              11
+            ]
+          },
+          {
+            "hand": [
+              26,
+              8
+            ],
+            "shoulder": [
+              35,
+              7
+            ]
+          },
+          {
+            "hand": [
+              10,
+              12
+            ],
+            "shoulder": [
+              19,
+              11
+            ]
+          },
+          {
+            "hand": [
+              6,
+              22
+            ],
+            "shoulder": [
+              15,
+              21
+            ]
+          },
+          {
+            "hand": [
+              6,
+              30
+            ],
+            "shoulder": [
+              15,
+              29
+            ]
+          },
+          {
+            "hand": [
+              10,
+              32
+            ],
+            "shoulder": [
+              19,
+              31
+            ]
+          },
+          {
+            "hand": [
+              12,
+              30
+            ],
+            "shoulder": [
+              21,
+              29
+            ]
+          },
+          {
+            "hand": [
+              15,
+              27
+            ],
+            "shoulder": [
+              24,
+              26
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [
+        4,
+        5
+      ],
+      "blade_layer": [
+        "over",
+        "behind",
+        "over",
+        "behind"
+      ],
+      "loop": false,
+      "preview_only": true,
+      "double": "player/service_unit_finisher_2x.png"
+    },
+    "player/service_unit_hurt": {
+      "path": "player/service_unit_hurt.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 3,
+      "durations_ms": [
+        40,
+        60,
+        50
+      ],
+      "sockets": [
+        [
+          {
+            "hand": [
+              26,
+              24
+            ],
+            "shoulder": [
+              16,
+              22
+            ]
+          },
+          {
+            "hand": [
+              24,
+              28
+            ],
+            "shoulder": [
+              14,
+              26
+            ]
+          },
+          {
+            "hand": [
+              29,
+              31
+            ],
+            "shoulder": [
+              19,
+              29
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              28,
+              21
+            ],
+            "shoulder": [
+              19,
+              20
+            ]
+          },
+          {
+            "hand": [
+              26,
+              25
+            ],
+            "shoulder": [
+              17,
+              24
+            ]
+          },
+          {
+            "hand": [
+              31,
+              28
+            ],
+            "shoulder": [
+              22,
+              27
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              22,
+              24
+            ],
+            "shoulder": [
+              32,
+              22
+            ]
+          },
+          {
+            "hand": [
+              24,
+              28
+            ],
+            "shoulder": [
+              34,
+              26
+            ]
+          },
+          {
+            "hand": [
+              19,
+              31
+            ],
+            "shoulder": [
+              29,
+              29
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              20,
+              21
+            ],
+            "shoulder": [
+              29,
+              20
+            ]
+          },
+          {
+            "hand": [
+              22,
+              25
+            ],
+            "shoulder": [
+              31,
+              24
+            ]
+          },
+          {
+            "hand": [
+              17,
+              28
+            ],
+            "shoulder": [
+              26,
+              27
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "blade_layer": [
+        "over",
+        "behind",
+        "over",
+        "behind"
+      ],
+      "loop": false,
+      "preview_only": false,
+      "double": "player/service_unit_hurt_2x.png"
+    },
+    "player/service_unit_death": {
+      "path": "player/service_unit_death.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 9,
+      "durations_ms": [
+        50,
+        60,
+        65,
+        75,
+        90,
+        90,
+        100,
+        110,
+        160
+      ],
+      "sockets": [
+        [
+          {
+            "hand": [
+              27,
+              27
+            ],
+            "shoulder": [
+              17,
+              25
+            ]
+          },
+          {
+            "hand": [
+              25,
+              31
+            ],
+            "shoulder": [
+              15,
+              29
+            ]
+          },
+          {
+            "hand": [
+              26,
+              34
+            ],
+            "shoulder": [
+              16,
+              32
+            ]
+          },
+          {
+            "hand": [
+              27,
+              36
+            ],
+            "shoulder": [
+              17,
+              34
+            ]
+          },
+          {
+            "hand": [
+              30,
+              36
+            ],
+            "shoulder": [
+              20,
+              34
+            ]
+          },
+          {
+            "hand": [
+              33,
+              37
+            ],
+            "shoulder": [
+              23,
+              35
+            ]
+          },
+          {
+            "hand": [
+              36,
+              37
+            ],
+            "shoulder": [
+              26,
+              35
+            ]
+          },
+          {
+            "hand": [
+              39,
+              37
+            ],
+            "shoulder": [
+              29,
+              35
+            ]
+          },
+          {
+            "hand": [
+              41,
+              37
+            ],
+            "shoulder": [
+              31,
+              35
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              29,
+              24
+            ],
+            "shoulder": [
+              20,
+              23
+            ]
+          },
+          {
+            "hand": [
+              27,
+              28
+            ],
+            "shoulder": [
+              18,
+              27
+            ]
+          },
+          {
+            "hand": [
+              28,
+              31
+            ],
+            "shoulder": [
+              19,
+              30
+            ]
+          },
+          {
+            "hand": [
+              29,
+              33
+            ],
+            "shoulder": [
+              20,
+              32
+            ]
+          },
+          {
+            "hand": [
+              32,
+              33
+            ],
+            "shoulder": [
+              23,
+              32
+            ]
+          },
+          {
+            "hand": [
+              35,
+              34
+            ],
+            "shoulder": [
+              26,
+              33
+            ]
+          },
+          {
+            "hand": [
+              38,
+              34
+            ],
+            "shoulder": [
+              29,
+              33
+            ]
+          },
+          {
+            "hand": [
+              41,
+              34
+            ],
+            "shoulder": [
+              32,
+              33
+            ]
+          },
+          {
+            "hand": [
+              43,
+              34
+            ],
+            "shoulder": [
+              34,
+              33
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              21,
+              27
+            ],
+            "shoulder": [
+              31,
+              25
+            ]
+          },
+          {
+            "hand": [
+              23,
+              31
+            ],
+            "shoulder": [
+              33,
+              29
+            ]
+          },
+          {
+            "hand": [
+              22,
+              34
+            ],
+            "shoulder": [
+              32,
+              32
+            ]
+          },
+          {
+            "hand": [
+              21,
+              36
+            ],
+            "shoulder": [
+              31,
+              34
+            ]
+          },
+          {
+            "hand": [
+              18,
+              36
+            ],
+            "shoulder": [
+              28,
+              34
+            ]
+          },
+          {
+            "hand": [
+              15,
+              37
+            ],
+            "shoulder": [
+              25,
+              35
+            ]
+          },
+          {
+            "hand": [
+              12,
+              37
+            ],
+            "shoulder": [
+              22,
+              35
+            ]
+          },
+          {
+            "hand": [
+              9,
+              37
+            ],
+            "shoulder": [
+              19,
+              35
+            ]
+          },
+          {
+            "hand": [
+              7,
+              37
+            ],
+            "shoulder": [
+              17,
+              35
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              19,
+              24
+            ],
+            "shoulder": [
+              28,
+              23
+            ]
+          },
+          {
+            "hand": [
+              21,
+              28
+            ],
+            "shoulder": [
+              30,
+              27
+            ]
+          },
+          {
+            "hand": [
+              20,
+              31
+            ],
+            "shoulder": [
+              29,
+              30
+            ]
+          },
+          {
+            "hand": [
+              19,
+              33
+            ],
+            "shoulder": [
+              28,
+              32
+            ]
+          },
+          {
+            "hand": [
+              16,
+              33
+            ],
+            "shoulder": [
+              25,
+              32
+            ]
+          },
+          {
+            "hand": [
+              13,
+              34
+            ],
+            "shoulder": [
+              22,
+              33
+            ]
+          },
+          {
+            "hand": [
+              10,
+              34
+            ],
+            "shoulder": [
+              19,
+              33
+            ]
+          },
+          {
+            "hand": [
+              7,
+              34
+            ],
+            "shoulder": [
+              16,
+              33
+            ]
+          },
+          {
+            "hand": [
+              5,
+              34
+            ],
+            "shoulder": [
+              14,
+              33
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "blade_layer": [
+        "over",
+        "behind",
+        "over",
+        "behind"
+      ],
+      "loop": false,
+      "preview_only": false,
+      "double": "player/service_unit_death_2x.png"
+    },
+    "player/service_unit_spawn": {
+      "path": "player/service_unit_spawn.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 8,
+      "durations_ms": [
+        80,
+        70,
+        60,
+        60,
+        50,
+        55,
+        60,
+        65
+      ],
+      "sockets": [
+        [
+          {
+            "hand": [
+              32,
+              36
+            ],
+            "shoulder": [
+              22,
+              34
+            ]
+          },
+          {
+            "hand": [
+              32,
+              35
+            ],
+            "shoulder": [
+              22,
+              33
+            ]
+          },
+          {
+            "hand": [
+              32,
+              34
+            ],
+            "shoulder": [
+              22,
+              32
+            ]
+          },
+          {
+            "hand": [
+              31,
+              33
+            ],
+            "shoulder": [
+              21,
+              31
+            ]
+          },
+          {
+            "hand": [
+              31,
+              30
+            ],
+            "shoulder": [
+              21,
+              28
+            ]
+          },
+          {
+            "hand": [
+              32,
+              26
+            ],
+            "shoulder": [
+              22,
+              24
+            ]
+          },
+          {
+            "hand": [
+              32,
+              28
+            ],
+            "shoulder": [
+              22,
+              26
+            ]
+          },
+          {
+            "hand": [
+              31,
+              29
+            ],
+            "shoulder": [
+              21,
+              27
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              34,
+              33
+            ],
+            "shoulder": [
+              25,
+              32
+            ]
+          },
+          {
+            "hand": [
+              34,
+              32
+            ],
+            "shoulder": [
+              25,
+              31
+            ]
+          },
+          {
+            "hand": [
+              34,
+              31
+            ],
+            "shoulder": [
+              25,
+              30
+            ]
+          },
+          {
+            "hand": [
+              33,
+              30
+            ],
+            "shoulder": [
+              24,
+              29
+            ]
+          },
+          {
+            "hand": [
+              33,
+              27
+            ],
+            "shoulder": [
+              24,
+              26
+            ]
+          },
+          {
+            "hand": [
+              34,
+              23
+            ],
+            "shoulder": [
+              25,
+              22
+            ]
+          },
+          {
+            "hand": [
+              34,
+              25
+            ],
+            "shoulder": [
+              25,
+              24
+            ]
+          },
+          {
+            "hand": [
+              33,
+              26
+            ],
+            "shoulder": [
+              24,
+              25
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              16,
+              36
+            ],
+            "shoulder": [
+              26,
+              34
+            ]
+          },
+          {
+            "hand": [
+              16,
+              35
+            ],
+            "shoulder": [
+              26,
+              33
+            ]
+          },
+          {
+            "hand": [
+              16,
+              34
+            ],
+            "shoulder": [
+              26,
+              32
+            ]
+          },
+          {
+            "hand": [
+              17,
+              33
+            ],
+            "shoulder": [
+              27,
+              31
+            ]
+          },
+          {
+            "hand": [
+              17,
+              30
+            ],
+            "shoulder": [
+              27,
+              28
+            ]
+          },
+          {
+            "hand": [
+              16,
+              26
+            ],
+            "shoulder": [
+              26,
+              24
+            ]
+          },
+          {
+            "hand": [
+              16,
+              28
+            ],
+            "shoulder": [
+              26,
+              26
+            ]
+          },
+          {
+            "hand": [
+              17,
+              29
+            ],
+            "shoulder": [
+              27,
+              27
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              14,
+              33
+            ],
+            "shoulder": [
+              23,
+              32
+            ]
+          },
+          {
+            "hand": [
+              14,
+              32
+            ],
+            "shoulder": [
+              23,
+              31
+            ]
+          },
+          {
+            "hand": [
+              14,
+              31
+            ],
+            "shoulder": [
+              23,
+              30
+            ]
+          },
+          {
+            "hand": [
+              15,
+              30
+            ],
+            "shoulder": [
+              24,
+              29
+            ]
+          },
+          {
+            "hand": [
+              15,
+              27
+            ],
+            "shoulder": [
+              24,
+              26
+            ]
+          },
+          {
+            "hand": [
+              14,
+              23
+            ],
+            "shoulder": [
+              23,
+              22
+            ]
+          },
+          {
+            "hand": [
+              14,
+              25
+            ],
+            "shoulder": [
+              23,
+              24
+            ]
+          },
+          {
+            "hand": [
+              15,
+              26
+            ],
+            "shoulder": [
+              24,
+              25
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "blade_layer": [
+        "over",
+        "behind",
+        "over",
+        "behind"
+      ],
+      "loop": false,
+      "preview_only": false,
+      "double": "player/service_unit_spawn_2x.png"
+    },
+    "player/service_unit_revive": {
+      "path": "player/service_unit_revive.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        65,
+        55,
+        50,
+        80,
+        65,
+        65
+      ],
+      "sockets": [
+        [
+          {
+            "hand": [
+              34,
+              36
+            ],
+            "shoulder": [
+              24,
+              34
+            ]
+          },
+          {
+            "hand": [
+              33,
+              34
+            ],
+            "shoulder": [
+              23,
+              32
+            ]
+          },
+          {
+            "hand": [
+              32,
+              31
+            ],
+            "shoulder": [
+              22,
+              29
+            ]
+          },
+          {
+            "hand": [
+              33,
+              24
+            ],
+            "shoulder": [
+              23,
+              22
+            ]
+          },
+          {
+            "hand": [
+              32,
+              26
+            ],
+            "shoulder": [
+              22,
+              24
+            ]
+          },
+          {
+            "hand": [
+              31,
+              29
+            ],
+            "shoulder": [
+              21,
+              27
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              36,
+              33
+            ],
+            "shoulder": [
+              27,
+              32
+            ]
+          },
+          {
+            "hand": [
+              35,
+              31
+            ],
+            "shoulder": [
+              26,
+              30
+            ]
+          },
+          {
+            "hand": [
+              34,
+              28
+            ],
+            "shoulder": [
+              25,
+              27
+            ]
+          },
+          {
+            "hand": [
+              35,
+              21
+            ],
+            "shoulder": [
+              26,
+              20
+            ]
+          },
+          {
+            "hand": [
+              34,
+              23
+            ],
+            "shoulder": [
+              25,
+              22
+            ]
+          },
+          {
+            "hand": [
+              33,
+              26
+            ],
+            "shoulder": [
+              24,
+              25
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              14,
+              36
+            ],
+            "shoulder": [
+              24,
+              34
+            ]
+          },
+          {
+            "hand": [
+              15,
+              34
+            ],
+            "shoulder": [
+              25,
+              32
+            ]
+          },
+          {
+            "hand": [
+              16,
+              31
+            ],
+            "shoulder": [
+              26,
+              29
+            ]
+          },
+          {
+            "hand": [
+              15,
+              24
+            ],
+            "shoulder": [
+              25,
+              22
+            ]
+          },
+          {
+            "hand": [
+              16,
+              26
+            ],
+            "shoulder": [
+              26,
+              24
+            ]
+          },
+          {
+            "hand": [
+              17,
+              29
+            ],
+            "shoulder": [
+              27,
+              27
+            ]
+          }
+        ],
+        [
+          {
+            "hand": [
+              12,
+              33
+            ],
+            "shoulder": [
+              21,
+              32
+            ]
+          },
+          {
+            "hand": [
+              13,
+              31
+            ],
+            "shoulder": [
+              22,
+              30
+            ]
+          },
+          {
+            "hand": [
+              14,
+              28
+            ],
+            "shoulder": [
+              23,
+              27
+            ]
+          },
+          {
+            "hand": [
+              13,
+              21
+            ],
+            "shoulder": [
+              22,
+              20
+            ]
+          },
+          {
+            "hand": [
+              14,
+              23
+            ],
+            "shoulder": [
+              23,
+              22
+            ]
+          },
+          {
+            "hand": [
+              15,
+              26
+            ],
+            "shoulder": [
+              24,
+              25
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "blade_layer": [
+        "over",
+        "behind",
+        "over",
+        "behind"
+      ],
+      "loop": false,
+      "preview_only": false,
+      "double": "player/service_unit_revive_2x.png"
+    },
+    "player/halo": {
+      "path": "player/halo.png",
+      "cell": [
+        32,
+        16
+      ],
+      "pivot": [
+        16,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        120,
+        120,
+        120,
+        120
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": true,
+      "double": "player/halo_2x.png"
     },
     "enemies/fork_scout_idle": {
       "path": "enemies/fork_scout_idle.png",
@@ -739,8 +3549,10 @@
           }
         ]
       ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
       "loop": true,
-      "blade_layer": null,
       "double": "enemies/fork_scout_idle_2x.png"
     },
     "enemies/fork_scout_windup": {
@@ -872,8 +3684,10 @@
           }
         ]
       ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
       "loop": false,
-      "blade_layer": null,
       "double": "enemies/fork_scout_windup_2x.png"
     },
     "weapons/capacitor_blade_master": {
@@ -906,7 +3720,10 @@
             ]
           }
         ]
-      ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": []
     },
     "weapons/capacitor_blade": {
       "path": "weapons/capacitor_blade.png",
@@ -1030,7 +3847,272 @@
           }
         ]
       ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
       "double": "weapons/capacitor_blade_2x.png"
+    },
+    "weapons/energized": {
+      "path": "weapons/energized.png",
+      "cell": [
+        56,
+        56
+      ],
+      "pivot": [
+        28,
+        28
+      ],
+      "rows": [
+        0.0,
+        45.0,
+        90.0,
+        135.0,
+        180.0,
+        225.0,
+        270.0,
+        315.0
+      ],
+      "frames": 2,
+      "durations_ms": [
+        42,
+        42
+      ],
+      "sockets": [
+        [
+          {
+            "grip": [
+              28,
+              28
+            ],
+            "tip": [
+              47,
+              38
+            ]
+          },
+          {
+            "grip": [
+              28,
+              28
+            ],
+            "tip": [
+              47,
+              38
+            ]
+          }
+        ],
+        [
+          {
+            "grip": [
+              28,
+              28
+            ],
+            "tip": [
+              28,
+              42
+            ]
+          },
+          {
+            "grip": [
+              28,
+              28
+            ],
+            "tip": [
+              28,
+              42
+            ]
+          }
+        ],
+        [
+          {
+            "grip": [
+              28,
+              28
+            ],
+            "tip": [
+              9,
+              38
+            ]
+          },
+          {
+            "grip": [
+              28,
+              28
+            ],
+            "tip": [
+              9,
+              38
+            ]
+          }
+        ],
+        [
+          {
+            "grip": [
+              28,
+              28
+            ],
+            "tip": [
+              2,
+              28
+            ]
+          },
+          {
+            "grip": [
+              28,
+              28
+            ],
+            "tip": [
+              2,
+              28
+            ]
+          }
+        ],
+        [
+          {
+            "grip": [
+              28,
+              28
+            ],
+            "tip": [
+              9,
+              18
+            ]
+          },
+          {
+            "grip": [
+              28,
+              28
+            ],
+            "tip": [
+              9,
+              18
+            ]
+          }
+        ],
+        [
+          {
+            "grip": [
+              28,
+              28
+            ],
+            "tip": [
+              28,
+              14
+            ]
+          },
+          {
+            "grip": [
+              28,
+              28
+            ],
+            "tip": [
+              28,
+              14
+            ]
+          }
+        ],
+        [
+          {
+            "grip": [
+              28,
+              28
+            ],
+            "tip": [
+              47,
+              18
+            ]
+          },
+          {
+            "grip": [
+              28,
+              28
+            ],
+            "tip": [
+              47,
+              18
+            ]
+          }
+        ],
+        [
+          {
+            "grip": [
+              28,
+              28
+            ],
+            "tip": [
+              54,
+              28
+            ]
+          },
+          {
+            "grip": [
+              28,
+              28
+            ],
+            "tip": [
+              54,
+              28
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "double": "weapons/energized_2x.png"
+    },
+    "weapons/forearm": {
+      "path": "weapons/forearm.png",
+      "cell": [
+        16,
+        12
+      ],
+      "pivot": [
+        3,
+        6
+      ],
+      "rows": [
+        "right",
+        "left"
+      ],
+      "frames": 2,
+      "durations_ms": [
+        102,
+        198
+      ],
+      "sockets": [
+        [
+          {
+            "joint": [
+              3,
+              6
+            ]
+          },
+          {
+            "joint": [
+              3,
+              6
+            ]
+          }
+        ],
+        [
+          {
+            "joint": [
+              13,
+              6
+            ]
+          },
+          {
+            "joint": [
+              13,
+              6
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "double": "weapons/forearm_2x.png"
     },
     "weapons/cut_1": {
       "path": "weapons/cut_1.png",
@@ -1064,7 +4146,7 @@
       "durations_ms": [
         16,
         16,
-        16,
+        20,
         16,
         16
       ],
@@ -1182,7 +4264,899 @@
           {}
         ]
       ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "preview_only": false,
       "double": "weapons/cut_1_2x.png"
+    },
+    "weapons/cut_2": {
+      "path": "weapons/cut_2.png",
+      "cell": [
+        96,
+        96
+      ],
+      "pivot": [
+        48,
+        48
+      ],
+      "rows": [
+        0.0,
+        22.5,
+        45.0,
+        67.5,
+        90.0,
+        112.5,
+        135.0,
+        157.5,
+        180.0,
+        202.5,
+        225.0,
+        247.5,
+        270.0,
+        292.5,
+        315.0,
+        337.5
+      ],
+      "frames": 5,
+      "durations_ms": [
+        16,
+        16,
+        20,
+        16,
+        16
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "preview_only": false,
+      "double": "weapons/cut_2_2x.png"
+    },
+    "weapons/finish": {
+      "path": "weapons/finish.png",
+      "cell": [
+        128,
+        128
+      ],
+      "pivot": [
+        64,
+        64
+      ],
+      "rows": [
+        0.0,
+        22.5,
+        45.0,
+        67.5,
+        90.0,
+        112.5,
+        135.0,
+        157.5,
+        180.0,
+        202.5,
+        225.0,
+        247.5,
+        270.0,
+        292.5,
+        315.0,
+        337.5
+      ],
+      "frames": 5,
+      "durations_ms": [
+        16,
+        16,
+        20,
+        16,
+        16
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "preview_only": true,
+      "double": "weapons/finish_2x.png"
+    },
+    "weapons/dash": {
+      "path": "weapons/dash.png",
+      "cell": [
+        128,
+        128
+      ],
+      "pivot": [
+        64,
+        64
+      ],
+      "rows": [
+        0.0,
+        22.5,
+        45.0,
+        67.5,
+        90.0,
+        112.5,
+        135.0,
+        157.5,
+        180.0,
+        202.5,
+        225.0,
+        247.5,
+        270.0,
+        292.5,
+        315.0,
+        337.5
+      ],
+      "frames": 4,
+      "durations_ms": [
+        21,
+        21,
+        21,
+        21
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "preview_only": false,
+      "double": "weapons/dash_2x.png"
+    },
+    "weapons/spark": {
+      "path": "weapons/spark.png",
+      "cell": [
+        24,
+        24
+      ],
+      "pivot": [
+        12,
+        12
+      ],
+      "rows": [
+        0.0,
+        22.5,
+        45.0,
+        67.5,
+        90.0,
+        112.5,
+        135.0,
+        157.5,
+        180.0,
+        202.5,
+        225.0,
+        247.5,
+        270.0,
+        292.5,
+        315.0,
+        337.5
+      ],
+      "frames": 5,
+      "durations_ms": [
+        40,
+        40,
+        40,
+        40,
+        40
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "double": "weapons/spark_2x.png"
+    },
+    "weapons/flash": {
+      "path": "weapons/flash.png",
+      "cell": [
+        24,
+        24
+      ],
+      "pivot": [
+        12,
+        12
+      ],
+      "rows": [
+        0.0,
+        22.5,
+        45.0,
+        67.5,
+        90.0,
+        112.5,
+        135.0,
+        157.5,
+        180.0,
+        202.5,
+        225.0,
+        247.5,
+        270.0,
+        292.5,
+        315.0,
+        337.5
+      ],
+      "frames": 3,
+      "durations_ms": [
+        40,
+        40,
+        40
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "double": "weapons/flash_2x.png"
+    },
+    "weapons/guard": {
+      "path": "weapons/guard.png",
+      "cell": [
+        24,
+        24
+      ],
+      "pivot": [
+        12,
+        12
+      ],
+      "rows": [
+        0.0,
+        22.5,
+        45.0,
+        67.5,
+        90.0,
+        112.5,
+        135.0,
+        157.5,
+        180.0,
+        202.5,
+        225.0,
+        247.5,
+        270.0,
+        292.5,
+        315.0,
+        337.5
+      ],
+      "frames": 4,
+      "durations_ms": [
+        60,
+        65,
+        65,
+        60
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ],
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "double": "weapons/guard_2x.png"
     },
     "world/tread": {
       "path": "world/tread.png",
@@ -1214,6 +5188,9 @@
           {}
         ]
       ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
       "states": [
         "plain_a",
         "plain_b",
@@ -1275,6 +5252,9 @@
           {}
         ]
       ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
       "masks": [
         0,
         1,
@@ -1319,6 +5299,9 @@
           {}
         ]
       ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
       "states": [
         "small",
         "medium"
@@ -1357,6 +5340,9 @@
           {}
         ]
       ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
       "loop": true,
       "double": "loot/salvage_coin_2x.png"
     },
@@ -1382,6 +5368,9 @@
           {}
         ]
       ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
       "inset": 4
     },
     "ui/button": {
@@ -1412,6 +5401,9 @@
           {}
         ]
       ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
       "inset": 4,
       "states": [
         "normal",
@@ -1446,6 +5438,9 @@
           {}
         ]
       ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
       "states": [
         "pointer",
         "ready",
@@ -1613,6 +5608,9 @@
           {}
         ]
       ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
       "ascii_start": 32,
       "fallback_index": 95,
       "double": "ui/font_2x.png"
@@ -1638,7 +5636,10 @@
         [
           {}
         ]
-      ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": []
     }
   }
 }

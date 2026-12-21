@@ -1,5 +1,6 @@
 """Generate the review kit with Pillow and integer pixel primitives."""
 from pathlib import Path
+from sprites.service import body, arm, TIMES
 import math
 import json
 from PIL import Image, ImageDraw
@@ -62,7 +63,9 @@ def emit(key,size,pivot,times,paint,rows=("fixed",),**extras):
         sheet.resize((sheet.width*2,sheet.height*2),Image.Resampling.NEAREST).save(target)
         extras["double"] = target.relative_to(OUT).as_posix()
     assets[key] = dict(path=key+".png",cell=size,pivot=pivot,rows=rows,
-                       frames=len(times),durations_ms=times,sockets=sockets,**extras)
+                       frames=len(times),durations_ms=times,sockets=sockets,
+                       palette_version=1,mirror_allowed=rows==VIEWS or key=="weapons/forearm",
+                       hit_markers=extras.pop("hit_markers",[]),**extras)
 
 
 def actor(kind,action):
@@ -236,23 +239,32 @@ def angled(c,f,r):
     return {"grip":(28,28),"tip":points(tip)}
 
 
-def cut(c,f,r):
+def cut(c,f,r,kind="cut_1"):
     # Rasterize in the ground plane. Unproject pixel centers to test radius and sweep.
     end = (-24,0,24,43,55)[f]
     span = (27,54,78,67,38)[f]
-    for y in range(26,71):
-        for x in range(5,92):
-            dx,dy = x-48,2*(y-48)
-            t = (end+ANGLES[r]+45-math.degrees(math.atan2(dy,dx)))%360/span
+    center = c.im.width//2
+    radius = {"cut_1":31,"cut_2":31,"finish":43,"dash":44}[kind]
+    if kind=="finish":
+        end += (f-2)*10
+        span += 18
+    if kind=="dash":
+        end += 10
+        span -= 12
+    sign = -1 if kind=="cut_2" else 1
+    for y in range(center-26,center+27):
+        for x in range(center-50,center+51):
+            dx,dy = x-center,2*(y-center)
+            t = (end+sign*(ANGLES[r]+45-math.degrees(math.atan2(dy,dx))))%360/span
             if t>=1:
                 continue
-            d = 35+f-math.hypot(dx,dy)
+            d = radius+f-math.hypot(dx,dy)
             width = (4,7,9,6,3)[f]*(1-t**2)*min(1,12*t)
             if 0<=d<width:
-                c.box(x,y,1,1,15 if d<width*.3 else 14 if d<width*.6 else 5)
+                c.box(x,y,1,1,15 if d<width*(.72 if kind=="finish" else .3) else 14 if d<width*.8 else 5)
     for i in range(3):
-        x,y = vec(ANGLES[r]+end-7-i*8)
-        c.box(round(48+x*(39+i)),round(48+y*(39+i)),2,1,(4,15,14,5,3)[f])
+        x,y = vec(ANGLES[r]+sign*(end-7-i*8))
+        c.box(round(center+x*(radius+4+i)),round(center+y*(radius+4+i)),2,1,(4,15,14,5,3)[f])
 
 
 def cube(c,h):
@@ -411,18 +423,60 @@ def glyph(c,f,r):
                 c.box(x,y,1,1,4)
 
 
+def halo(c,f,r):
+    for i in range(8):
+        c.d.arc((1,2,30,13),i*45+5,i*45+36,P[14 if i%4==f else 5],2)
+
+
+def burst(kind):
+    def draw(c,f,r):
+        for j in range(6):
+            a = math.radians(ANGLES[r]+j*60+17)
+            u,v = math.cos(a),math.sin(a)
+            if kind=="guard" and j in (0,1,5):
+                continue
+            radius = 3+f*1.6+j%2
+            start = max(0,radius-(5 if kind=="flash" else 3))
+            color = (15,14,5,12,3)[f]
+            c.d.line((round(12+u*start),round(12+v*start),
+                      round(12+u*radius),round(12+v*radius)),P[color],2)
+        if kind=="guard":
+            c.d.arc((3-f,5-f,17+f,18+f),100,260,P[4],2)
+    return draw
+
+
+def charged(c,f,r):
+    sockets = angled(c,f,r)
+    for y in range(56):
+        for x in range(56):
+            pixel = c.im.getpixel((x,y))
+            if pixel in (P[5],P[3]):
+                c.im.putpixel((x,y),P[(14,15)[f] if pixel==P[5] else (5,14)[f]])
+    return sockets
+
+
 def main():
-    for name,action,times in [
-        ("unit","idle",[200,160,200,160]), ("unit","run",[80,75,85,80]*2),
-        ("scout","idle",[220,170,210,180]), ("scout","windup",[100,90,70,60])]:
-        unit = name=="unit"
-        emit(("player/service_unit_" if unit else "enemies/fork_scout_")+action,
-             (48,48) if unit else (40,40),(24,40) if unit else (20,36),
-             times,actor(name,action),VIEWS,loop=action!="windup",
-             blade_layer=["over","behind","over","behind"] if unit else None)
+    for action,times in TIMES.items():
+        emit("player/service_unit_"+action,(48,48),(24,40),times,body(action,P),VIEWS,
+             blade_layer=["over","behind","over","behind"],loop=action in ("idle","run"),
+             hit_markers=[2,3] if action in ("cut_1","cut_2","dash_strike") else
+                         [4,5] if action=="finisher" else [],preview_only=action=="finisher")
+    emit("player/halo",(32,16),(16,8),[120]*4,halo,loop=True)
+    for action,times in [("idle",[220,170,210,180]),("windup",[100,90,70,60])]:
+        emit("enemies/fork_scout_"+action,(40,40),(20,36),times,actor("scout",action),
+             VIEWS,loop=action=="idle")
     emit("weapons/capacitor_blade_master",(32,12),(5,6),[0],blade)
     emit("weapons/capacitor_blade",(56,56),(28,28),[0],angled,ANGLES[::2])
-    emit("weapons/cut_1",(96,96),(48,48),[16]*5,cut,ANGLES)
+    emit("weapons/energized",(56,56),(28,28),[42,42],charged,ANGLES[::2])
+    emit("weapons/forearm",(16,12),(3,6),[102,198],arm(P),["right","left"])
+    for kind in ("cut_1","cut_2","finish","dash"):
+        n = 96 if kind.startswith("cut") else 128
+        times = [21]*4 if kind=="dash" else [16,16,20,16,16]
+        emit("weapons/"+kind,(n,n),(n//2,n//2),times,
+             lambda c,f,r: cut(c,f,r,kind),ANGLES,hit_markers=list(range(len(times))),
+             preview_only=kind=="finish")
+    for kind,n in [("spark",5),("flash",3),("guard",4)]:
+        emit("weapons/"+kind,(24,24),(12,12),[60,65,65,60] if kind=="guard" else [40]*n,burst(kind),ANGLES)
     emit("world/tread",(48,48),(24,12),[0]*5,floor,
          states=["plain_a","plain_b","plain_c","riveted","cracked"])
     emit("world/bulkhead",(48,64),(24,52),[0]*16,wall,masks=list(range(16)))

@@ -1126,9 +1126,7 @@ def draw_player(player, cam):
         active = None
         if player.attack_time and SLASH_DAMAGE_START <= phase <= SLASH_DAMAGE_END:
             active = (phase-SLASH_DAMAGE_START)/(SLASH_DAMAGE_END-SLASH_DAMAGE_START)
-        if getattr(player,"halo",False):
-            pygame.draw.ellipse(screen,GUARD,(x-10*s,y-4*s,20*s,8*s),2)
-        steel.player(screen,player,(x,y),int(s),active)
+        draw_unit(screen,player,x,y,s,steel,active)
         return
     if player.attack_time > 0:
         progress = player.attack_elapsed / max(player.attack_duration, 1e-6)
@@ -1805,6 +1803,8 @@ def play_camera():
 
 def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
     player = game.player
+    if steel:
+        steel.observe(game,dt)
     render_map.prepare(game.enemies, view.zoom)
     render_map.enemy_animations.update(game.enemies, dt if menu is None else 0)
     background.draw(screen, view, seconds)
@@ -1818,7 +1818,12 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
     draw_scene(render_map, game, view, debug)
 
     for effect in game.effects:
-        draw_effect(effect, view)
+        if steel and (effect.color==GUARD or (effect.color==DANGER and effect.max_life==.2)):
+            at = render_world_to_screen(effect.x,effect.y,view)
+            steel.impact(screen,at,int(view.zoom),effect.color==GUARD,effect.max_life-effect.life,
+                         effect.x-player.x,effect.y-player.y)
+        else:
+            draw_effect(effect, view)
 
     for cx, cy in game.rewards.drops:
         sx, sy = render_world_to_screen(cx, cy, view)
@@ -2095,7 +2100,8 @@ async def main():
         view.x, view.y = round(cam.x + shake_enabled*game.shake*35*math.sin(player.clock*130)), round(cam.y)
         draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,pygame.time.get_ticks()/1000)
         if menu is not None:
-            if menu != "gameover" or pygame.time.get_ticks()/1000-getattr(player,"sprite_death_start",0) >= .8:
+            death_start = (steel.death_start or 0) if steel else getattr(player,"sprite_death_start",0)
+            if menu != "gameover" or pygame.time.get_ticks()/1000-death_start >= .8:
                 draw_menu(menu, game)
             if menu == "pause":
                 panel(screen,pygame.Rect(164,275,312,48))

@@ -29,6 +29,10 @@ EXPECTED = {
 }
 
 
+PAINTED = ["front_right","front_left","rear_right","rear_left"]
+for name,n in dict(idle=4,move=6,windup=5,attack=5,hurt=3,death=7,block=3).items():
+    EXPECTED["enemies/gate_guard_"+name]=(56,56,n,4,28,48)
+
 for name,n in dict(idle=4,move=6,windup=5,attack=3,hurt=2,death=6).items():
     EXPECTED["enemies/optic_sentry_"+name]=(48,48,n,4,24,40)
 for name,n in {"idle":8,"lock":5,"fire":3,"hurt":2,"break":6,"ruin":1}.items():
@@ -90,11 +94,14 @@ def main():
             else:
                 state = "icon" if n==1 else "blink" if key.endswith("key") else "pulse"
                 require(a["state"]==state and (n==1 or a["loop"]),key+" state")
-        if m in (4,8,16):
+        painted = key.startswith("enemies/gate_guard_")
+        if painted:
+            require(a["rows"]==PAINTED,key+" painted directions")
+        elif m in (4,8,16):
             require(a["rows"]==(VIEWS if m==4 else ANGLES[::16//m]),key+" direction order")
         timed = m==4 or key in ("player/halo","loot/salvage_coin") or key.startswith("weapons/") and n>1
         timed = timed or key in P2 and n==4
-        if key.startswith(("enemies/fork_scout_", "enemies/stack_press_", "enemies/optic_sentry_",
+        if painted or key.startswith(("enemies/fork_scout_", "enemies/stack_press_", "enemies/optic_sentry_",
                            "enemies/mortar_column_")) or key=="enemies/elite_badge":
             timed = n>1
             state = "pulse" if key=="enemies/elite_badge" else key.split("_")[-1]
@@ -102,6 +109,8 @@ def main():
             require(a["state"]==state and a["loop"]==(state in ("idle","move","pulse")),key+" state")
             require(a["hit_markers"]==([0] if state in ("attack","fire") else []),key+" impact")
             clocks = dict(windup=320,attack=120,hurt=150,death=400)
+            if painted:
+                clocks.update(windup=880,attack=320,block=250)
             if key.startswith("enemies/stack_press_"):
                 clocks.update(windup=800,attack=200)
             if key.startswith("enemies/optic_sentry_"):
@@ -113,7 +122,7 @@ def main():
                     require(a["durations_ms"]==[160]*8,key+" idle cadence")
             if state in clocks:
                 require(sum(a["durations_ms"])==clocks[state],key+" clock")
-        require(a["palette_version"]==1 and a["mirror_allowed"]==(m==4 or key=="weapons/forearm"),key+" metadata")
+        require(a["palette_version"]==1 and a["mirror_allowed"]==((m==4 and not painted) or key=="weapons/forearm"),key+" metadata")
         require(all(0<=idx<n for idx in a["hit_markers"]),key+" markers")
         require(len(a["durations_ms"])==n and all(isinstance(t,int) and t>=int(timed)
                 for t in a["durations_ms"]),key+" duration")
@@ -162,7 +171,14 @@ def main():
                                 require(a1[3] and a1==crop.getpixel((v,23+k)),f"wall seam {i}/{u}/{k}")
                     if key=="weapons/forearm" and j:
                         require(points["joint"]==[16-a["sockets"][0][i]["joint"][0],6],"arm mirror")
-                    if m==4 and j>=2:
+                    if painted:
+                        u,v = points["shield"]
+                        require((u-x)*(1 if j in (0,2) else -1)>0,key+" shield side")
+                        if j%2:
+                            opposite = im.crop((i*w+1,(j-1)*h,(i+1)*w,j*h))
+                            reflected = opposite.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+                            require(crop.crop((1,0,w,h)).tobytes()!=reflected.tobytes(),key+" reflected art")
+                    elif m==4 and j>=2:
                         right = im.crop((i*w,(j-2)*h,(i+1)*w,(j-1)*h))
                         def feet(pic):
                             bottom = pic.getbbox()[3]-1

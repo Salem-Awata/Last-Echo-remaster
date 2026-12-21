@@ -74,6 +74,7 @@ def machine_scene(kind, state, elapsed=0, direction=0, name=None):
             phases = {"strike":"attack","warning":"windup","attack":"attack","recover":"recover","windup":"windup"}
             e.attack_phase = phases.get(state,"ready")
             e.attack_facing = ((.926,-.378),(-.378,.926),(.378,-.926),(-.926,.378))[view]
+            e.guard = e.attack_facing
             e.phase_time = elapsed
             e.hit_flash = .15-elapsed if state=="hurt" else 0
             game.enemies.append(e)
@@ -116,7 +117,40 @@ def mortar_scene(state, elapsed=0, name=None):
     return Scene("mortar_"+(name or state),wave=2,ticks=40,setup=stage)
 
 
+def guard_contact(name,view,elapsed,behind=False):
+    def stage(module, game, camera):
+        p = game.player
+        e = module.Enemy(p.x,p.y,game.wave)
+        game.enemies = [e]
+        e.kind = e.skin = "sentinel"
+        e.radius = module.ACTORS[e.kind][2]
+        e.guard = ((.926,-.378),(-.378,.926),(.378,-.926),(-.926,.378))[view]
+        e.sprite_direction = (view+1)%4  # deliberately different from guard
+        e.attack_phase = "ready"
+        e.health = e.max_health = 100
+        dx,dy = e.guard
+        distance = -1.19 if behind else 1.19
+        p.x,p.y = e.x+dx*distance,e.y+dy*distance
+        p.attack_direction = (dx,dy) if behind else (-dx,-dy)
+        p.attack_time = .17
+        p.attack_elapsed = .13
+        game.apply_player_slash()
+        if e not in p.slash_hits or (e.health<100)!=behind:
+            raise ValueError("Guard fixture did not produce the requested slash result")
+        e.hit_flash = max(0,e.hit_flash-elapsed)
+        game.update_effects(elapsed)
+    return Scene(name,ticks=40,setup=stage)
+
+
 TASKS = {
+    "T04": Task(machine_states("sentinel",.88,.32,1.15) +
+                tuple(machine_scene("sentinel","idle",.24,i,name) for i,name in enumerate(
+                    ("front_right","front_left","rear_right","rear_left"))) + (
+                guard_contact("block",0,.015),guard_contact("block_left",1,.095),
+                guard_contact("block_rear",3,.025),guard_contact("block_settle",2,.17),
+                guard_contact("back_hit",2,.075,True),
+                machine_scene("sentinel","warning",.78,name="circle")),
+                tuple("enemies/gate_guard_"+clip for clip in ("idle","move","windup","attack","hurt","death","block"))),
     "T03": Task(machine_states("ranger",.85,.18,1.2) + (
         machine_scene("ranger","warning",.78,name="lane"),
         machine_scene("ranger","strike",.02,name="line_shot"),

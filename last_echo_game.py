@@ -606,6 +606,8 @@ class Game:
                 rx,ry = player.x-enemy.x,player.y-enemy.y
                 if gx*rx+gy*ry > math.hypot(rx,ry)*.32:
                     self.effects.append(Effect(enemy.x,enemy.y,GUARD,.4))
+                    if steel:
+                        steel.blocks[enemy] = self.effects[-1]
                     continue
             damage = round(player.damage * (2+player.rush if player.special else
                             1.5+player.rush if player.swing == "DashAttack" else
@@ -1831,6 +1833,12 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
         steel.observe(game,dt)
     render_map.prepare(game.enemies, view.zoom)
     render_map.enemy_animations.update(game.enemies, dt if menu is None else 0)
+    if steel:
+        # The protected side follows the guard vector even while sidestepping.
+        # Save it on the visual snapshot so a fatal hit preserves the facing.
+        for enemy in game.enemies:
+            if enemy.kind=="sentinel" and getattr(enemy,"attack_phase","ready") in ("ready","windup"):
+                render_map.enemy_animations.pose_for(enemy).direction = screen_facing(*enemy.guard)
     background.draw(screen, view, seconds)
     render_map.draw_cached_floor(view, debug)
 
@@ -1843,7 +1851,7 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
 
     for effect in game.effects:
         if steel and (effect.color==GUARD or (effect.color==DANGER and effect.max_life==.2)):
-            at = render_world_to_screen(effect.x,effect.y,view)
+            at = steel.ricochets.get(effect) or render_world_to_screen(effect.x,effect.y,view)
             steel.impact(screen,at,int(view.zoom),effect.color==GUARD,effect.max_life-effect.life,
                          effect.x-player.x,effect.y-player.y)
         else:

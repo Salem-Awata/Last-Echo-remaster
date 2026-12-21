@@ -5342,6 +5342,1099 @@
       "wired": true,
       "double": "enemies/stack_press_death_2x.png"
     },
+    "enemies/gate_guard_idle": {
+      "path": "enemies/gate_guard_idle.png",
+      "cell": [
+        56,
+        56
+      ],
+      "pivot": [
+        28,
+        48
+      ],
+      "rows": [
+        "front_right",
+        "front_left",
+        "rear_right",
+        "rear_left"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        220,
+        165,
+        200,
+        195
+      ],
+      "sockets": [
+        [
+          {
+            "shield": [
+              41,
+              30
+            ]
+          },
+          {
+            "shield": [
+              41,
+              29
+            ]
+          },
+          {
+            "shield": [
+              42,
+              29
+            ]
+          },
+          {
+            "shield": [
+              42,
+              30
+            ]
+          }
+        ],
+        [
+          {
+            "shield": [
+              14,
+              29
+            ]
+          },
+          {
+            "shield": [
+              14,
+              28
+            ]
+          },
+          {
+            "shield": [
+              13,
+              28
+            ]
+          },
+          {
+            "shield": [
+              13,
+              29
+            ]
+          }
+        ],
+        [
+          {
+            "shield": [
+              45,
+              22
+            ]
+          },
+          {
+            "shield": [
+              45,
+              21
+            ]
+          },
+          {
+            "shield": [
+              46,
+              21
+            ]
+          },
+          {
+            "shield": [
+              46,
+              22
+            ]
+          }
+        ],
+        [
+          {
+            "shield": [
+              9,
+              23
+            ]
+          },
+          {
+            "shield": [
+              9,
+              22
+            ]
+          },
+          {
+            "shield": [
+              8,
+              22
+            ]
+          },
+          {
+            "shield": [
+              8,
+              23
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": true,
+      "state": "idle",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/gate_guard_idle_2x.png"
+    },
+    "enemies/gate_guard_move": {
+      "path": "enemies/gate_guard_move.png",
+      "cell": [
+        56,
+        56
+      ],
+      "pivot": [
+        28,
+        48
+      ],
+      "rows": [
+        "front_right",
+        "front_left",
+        "rear_right",
+        "rear_left"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        120,
+        95,
+        115,
+        120,
+        95,
+        115
+      ],
+      "sockets": [
+        [
+          {
+            "shield": [
+              41,
+              30
+            ]
+          },
+          {
+            "shield": [
+              42,
+              29
+            ]
+          },
+          {
+            "shield": [
+              42,
+              28
+            ]
+          },
+          {
+            "shield": [
+              41,
+              31
+            ]
+          },
+          {
+            "shield": [
+              42,
+              29
+            ]
+          },
+          {
+            "shield": [
+              41,
+              28
+            ]
+          }
+        ],
+        [
+          {
+            "shield": [
+              14,
+              29
+            ]
+          },
+          {
+            "shield": [
+              13,
+              28
+            ]
+          },
+          {
+            "shield": [
+              13,
+              27
+            ]
+          },
+          {
+            "shield": [
+              14,
+              30
+            ]
+          },
+          {
+            "shield": [
+              13,
+              28
+            ]
+          },
+          {
+            "shield": [
+              14,
+              27
+            ]
+          }
+        ],
+        [
+          {
+            "shield": [
+              45,
+              22
+            ]
+          },
+          {
+            "shield": [
+              46,
+              21
+            ]
+          },
+          {
+            "shield": [
+              46,
+              20
+            ]
+          },
+          {
+            "shield": [
+              45,
+              23
+            ]
+          },
+          {
+            "shield": [
+              46,
+              21
+            ]
+          },
+          {
+            "shield": [
+              45,
+              20
+            ]
+          }
+        ],
+        [
+          {
+            "shield": [
+              9,
+              23
+            ]
+          },
+          {
+            "shield": [
+              8,
+              22
+            ]
+          },
+          {
+            "shield": [
+              8,
+              21
+            ]
+          },
+          {
+            "shield": [
+              9,
+              24
+            ]
+          },
+          {
+            "shield": [
+              8,
+              22
+            ]
+          },
+          {
+            "shield": [
+              9,
+              21
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": true,
+      "state": "move",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/gate_guard_move_2x.png"
+    },
+    "enemies/gate_guard_windup": {
+      "path": "enemies/gate_guard_windup.png",
+      "cell": [
+        56,
+        56
+      ],
+      "pivot": [
+        28,
+        48
+      ],
+      "rows": [
+        "front_right",
+        "front_left",
+        "rear_right",
+        "rear_left"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        120,
+        160,
+        165,
+        185,
+        250
+      ],
+      "sockets": [
+        [
+          {
+            "shield": [
+              40,
+              31
+            ]
+          },
+          {
+            "shield": [
+              41,
+              28
+            ]
+          },
+          {
+            "shield": [
+              42,
+              25
+            ]
+          },
+          {
+            "shield": [
+              43,
+              22
+            ]
+          },
+          {
+            "shield": [
+              44,
+              20
+            ]
+          }
+        ],
+        [
+          {
+            "shield": [
+              15,
+              30
+            ]
+          },
+          {
+            "shield": [
+              14,
+              27
+            ]
+          },
+          {
+            "shield": [
+              13,
+              24
+            ]
+          },
+          {
+            "shield": [
+              12,
+              21
+            ]
+          },
+          {
+            "shield": [
+              11,
+              19
+            ]
+          }
+        ],
+        [
+          {
+            "shield": [
+              44,
+              23
+            ]
+          },
+          {
+            "shield": [
+              45,
+              20
+            ]
+          },
+          {
+            "shield": [
+              46,
+              17
+            ]
+          },
+          {
+            "shield": [
+              47,
+              14
+            ]
+          },
+          {
+            "shield": [
+              48,
+              12
+            ]
+          }
+        ],
+        [
+          {
+            "shield": [
+              10,
+              24
+            ]
+          },
+          {
+            "shield": [
+              9,
+              21
+            ]
+          },
+          {
+            "shield": [
+              8,
+              18
+            ]
+          },
+          {
+            "shield": [
+              7,
+              15
+            ]
+          },
+          {
+            "shield": [
+              6,
+              13
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": false,
+      "state": "windup",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/gate_guard_windup_2x.png"
+    },
+    "enemies/gate_guard_attack": {
+      "path": "enemies/gate_guard_attack.png",
+      "cell": [
+        56,
+        56
+      ],
+      "pivot": [
+        28,
+        48
+      ],
+      "rows": [
+        "front_right",
+        "front_left",
+        "rear_right",
+        "rear_left"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        65,
+        50,
+        45,
+        65,
+        95
+      ],
+      "sockets": [
+        [
+          {
+            "shield": [
+              43,
+              34
+            ]
+          },
+          {
+            "shield": [
+              42,
+              33
+            ]
+          },
+          {
+            "shield": [
+              42,
+              31
+            ]
+          },
+          {
+            "shield": [
+              41,
+              30
+            ]
+          },
+          {
+            "shield": [
+              40,
+              30
+            ]
+          }
+        ],
+        [
+          {
+            "shield": [
+              12,
+              33
+            ]
+          },
+          {
+            "shield": [
+              13,
+              32
+            ]
+          },
+          {
+            "shield": [
+              13,
+              30
+            ]
+          },
+          {
+            "shield": [
+              14,
+              29
+            ]
+          },
+          {
+            "shield": [
+              15,
+              29
+            ]
+          }
+        ],
+        [
+          {
+            "shield": [
+              47,
+              26
+            ]
+          },
+          {
+            "shield": [
+              46,
+              25
+            ]
+          },
+          {
+            "shield": [
+              46,
+              23
+            ]
+          },
+          {
+            "shield": [
+              45,
+              22
+            ]
+          },
+          {
+            "shield": [
+              44,
+              22
+            ]
+          }
+        ],
+        [
+          {
+            "shield": [
+              7,
+              27
+            ]
+          },
+          {
+            "shield": [
+              8,
+              26
+            ]
+          },
+          {
+            "shield": [
+              8,
+              24
+            ]
+          },
+          {
+            "shield": [
+              9,
+              23
+            ]
+          },
+          {
+            "shield": [
+              10,
+              23
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [
+        0
+      ],
+      "loop": false,
+      "state": "attack",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/gate_guard_attack_2x.png"
+    },
+    "enemies/gate_guard_hurt": {
+      "path": "enemies/gate_guard_hurt.png",
+      "cell": [
+        56,
+        56
+      ],
+      "pivot": [
+        28,
+        48
+      ],
+      "rows": [
+        "front_right",
+        "front_left",
+        "rear_right",
+        "rear_left"
+      ],
+      "frames": 3,
+      "durations_ms": [
+        55,
+        45,
+        50
+      ],
+      "sockets": [
+        [
+          {
+            "shield": [
+              44,
+              32
+            ]
+          },
+          {
+            "shield": [
+              43,
+              33
+            ]
+          },
+          {
+            "shield": [
+              41,
+              31
+            ]
+          }
+        ],
+        [
+          {
+            "shield": [
+              11,
+              31
+            ]
+          },
+          {
+            "shield": [
+              12,
+              32
+            ]
+          },
+          {
+            "shield": [
+              14,
+              30
+            ]
+          }
+        ],
+        [
+          {
+            "shield": [
+              48,
+              24
+            ]
+          },
+          {
+            "shield": [
+              47,
+              25
+            ]
+          },
+          {
+            "shield": [
+              45,
+              23
+            ]
+          }
+        ],
+        [
+          {
+            "shield": [
+              6,
+              25
+            ]
+          },
+          {
+            "shield": [
+              7,
+              26
+            ]
+          },
+          {
+            "shield": [
+              9,
+              24
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": false,
+      "state": "hurt",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/gate_guard_hurt_2x.png"
+    },
+    "enemies/gate_guard_death": {
+      "path": "enemies/gate_guard_death.png",
+      "cell": [
+        56,
+        56
+      ],
+      "pivot": [
+        28,
+        48
+      ],
+      "rows": [
+        "front_right",
+        "front_left",
+        "rear_right",
+        "rear_left"
+      ],
+      "frames": 7,
+      "durations_ms": [
+        40,
+        40,
+        45,
+        50,
+        60,
+        65,
+        100
+      ],
+      "sockets": [
+        [
+          {
+            "shield": [
+              40,
+              28
+            ]
+          },
+          {
+            "shield": [
+              42,
+              31
+            ]
+          },
+          {
+            "shield": [
+              43,
+              33
+            ]
+          },
+          {
+            "shield": [
+              44,
+              34
+            ]
+          },
+          {
+            "shield": [
+              40,
+              40
+            ]
+          },
+          {
+            "shield": [
+              40,
+              43
+            ]
+          },
+          {
+            "shield": [
+              40,
+              45
+            ]
+          }
+        ],
+        [
+          {
+            "shield": [
+              15,
+              27
+            ]
+          },
+          {
+            "shield": [
+              13,
+              30
+            ]
+          },
+          {
+            "shield": [
+              12,
+              32
+            ]
+          },
+          {
+            "shield": [
+              11,
+              33
+            ]
+          },
+          {
+            "shield": [
+              12,
+              40
+            ]
+          },
+          {
+            "shield": [
+              12,
+              43
+            ]
+          },
+          {
+            "shield": [
+              12,
+              45
+            ]
+          }
+        ],
+        [
+          {
+            "shield": [
+              44,
+              20
+            ]
+          },
+          {
+            "shield": [
+              46,
+              23
+            ]
+          },
+          {
+            "shield": [
+              47,
+              25
+            ]
+          },
+          {
+            "shield": [
+              48,
+              26
+            ]
+          },
+          {
+            "shield": [
+              44,
+              40
+            ]
+          },
+          {
+            "shield": [
+              44,
+              43
+            ]
+          },
+          {
+            "shield": [
+              44,
+              45
+            ]
+          }
+        ],
+        [
+          {
+            "shield": [
+              10,
+              21
+            ]
+          },
+          {
+            "shield": [
+              8,
+              24
+            ]
+          },
+          {
+            "shield": [
+              7,
+              26
+            ]
+          },
+          {
+            "shield": [
+              6,
+              27
+            ]
+          },
+          {
+            "shield": [
+              7,
+              40
+            ]
+          },
+          {
+            "shield": [
+              7,
+              43
+            ]
+          },
+          {
+            "shield": [
+              7,
+              45
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": false,
+      "state": "death",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/gate_guard_death_2x.png"
+    },
+    "enemies/gate_guard_block": {
+      "path": "enemies/gate_guard_block.png",
+      "cell": [
+        56,
+        56
+      ],
+      "pivot": [
+        28,
+        48
+      ],
+      "rows": [
+        "front_right",
+        "front_left",
+        "rear_right",
+        "rear_left"
+      ],
+      "frames": 3,
+      "durations_ms": [
+        60,
+        75,
+        115
+      ],
+      "sockets": [
+        [
+          {
+            "shield": [
+              37,
+              29
+            ]
+          },
+          {
+            "shield": [
+              39,
+              28
+            ]
+          },
+          {
+            "shield": [
+              42,
+              30
+            ]
+          }
+        ],
+        [
+          {
+            "shield": [
+              18,
+              28
+            ]
+          },
+          {
+            "shield": [
+              16,
+              27
+            ]
+          },
+          {
+            "shield": [
+              13,
+              29
+            ]
+          }
+        ],
+        [
+          {
+            "shield": [
+              41,
+              21
+            ]
+          },
+          {
+            "shield": [
+              43,
+              20
+            ]
+          },
+          {
+            "shield": [
+              46,
+              22
+            ]
+          }
+        ],
+        [
+          {
+            "shield": [
+              13,
+              22
+            ]
+          },
+          {
+            "shield": [
+              11,
+              21
+            ]
+          },
+          {
+            "shield": [
+              8,
+              23
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": false,
+      "state": "block",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/gate_guard_block_2x.png"
+    },
     "enemies/optic_sentry_idle": {
       "path": "enemies/optic_sentry_idle.png",
       "cell": [

@@ -3,13 +3,14 @@ import json
 import math
 from functools import lru_cache
 from pathlib import Path
+from weakref import WeakKeyDictionary
 import pygame as pg
 
 ROOT = Path(__file__).resolve().parents[1]/"assets/steel_archive"
 BLADE = "weapons/capacitor_blade"
 SLASH = "weapons/cut_1"
 ENEMY_KITS = {"stalker": "enemies/fork_scout_", "brute": "enemies/stack_press_",
-              "ranger": "enemies/optic_sentry_"}
+              "ranger": "enemies/optic_sentry_", "sentinel":"enemies/gate_guard_"}
 MORTAR = "enemies/mortar_column_"
 ENEMY_CLIPS = {"idle":"idle", "walk":"move", "windup":"windup", "attack":"attack",
                "recover":"attack", "hurt":"hurt", "die":"death"}
@@ -62,6 +63,8 @@ class SteelArt:
         self.entries = data["assets"]
         self.cells = {}
         self.flashes = {}
+        self.blocks = WeakKeyDictionary()
+        self.ricochets = {}
         self.fonts = {z:Bitmap(self,z) for z in (1,2)}
         for key,a in self.entries.items():
             for z,field in ((1,"path"),(2,"double")):
@@ -117,6 +120,7 @@ class SteelArt:
                 self.death_start = pg.time.get_ticks()/1000
             self.dead += dt
         self.age = p.clock-game.started
+        self.ricochets = {}
         # Track all pillars, even off camera. Keep the simulation and Tower.frame
         # untouched. A cancelled lock has no cooldown reset and never fires.
         previous = getattr(self,"pillars",{})
@@ -234,6 +238,10 @@ class SteelArt:
             phase = t / DEATH_TIME.get(pose.skin or pose.kind,.4)
         elif state=="hurt" and enemy is not None:
             t = max(0,.15-enemy.hit_flash)
+        if pose.kind=="sentinel" and enemy is not None and state in ("idle","walk","windup"):
+            effect = self.blocks.get(enemy)
+            if effect and effect.life>0:
+                clip,t,phase = "block",effect.max_life-effect.life,None
         key = prefix+clip
         name = ("front_right","front_left","rear_right","rear_left")[pose.direction]
         return key,self.frame(key,t,phase),self.entries[key]["rows"].index(name),state=="hurt" and t<.034
@@ -241,10 +249,15 @@ class SteelArt:
     def draw_enemy(self,dst,pos,z,pose,enemy=None):
         key,i,row,flash = self.enemy_frame(pose,enemy)
         self.blit(dst,key,pos,z,i,row,flash=flash)
-        if pose.kind=="ranger":
+        if pose.kind=="ranger" or key.endswith("_block"):
             a = self.entries[key]
             x,y = origin(pos,a["pivot"],z)
-            u,v = a["sockets"][row][i]["lens"]
+            sockets = a["sockets"][row][i]
+            if "shield" in sockets:
+                u,v = sockets["shield"]
+                self.ricochets[self.blocks[enemy]] = (x+u*z,y+v*z)
+                return
+            u,v = sockets["lens"]
             return x+u*z,y+v*z
 
     def elite_badge(self,dst,pos,z):

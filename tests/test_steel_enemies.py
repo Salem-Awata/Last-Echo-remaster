@@ -1,5 +1,6 @@
 import json
 import unittest
+from unittest.mock import patch
 
 import pygame as pg
 
@@ -30,7 +31,8 @@ class SteelEnemies(unittest.TestCase):
             self.assertEqual(frame("recover",recovery),frame("idle",0))
             self.assertTrue(frame("hurt",.015)[3])
             self.assertFalse(frame("hurt",.05)[3])
-            self.assertEqual([frame("walk",0,i)[2] for i in range(4)],[0,2,1,3])
+            self.assertEqual([frame("walk",0,i)[2] for i in range(4)],
+                             [0,1,2,3] if kind=="sentinel" else [0,2,1,3])
             self.assertEqual(frame("walk",0)[0],prefix+"move")
 
     def test_flash_mask(self):
@@ -46,3 +48,33 @@ class SteelEnemies(unittest.TestCase):
                     if p.a:
                         colors.add(tuple(p[:3]))
             self.assertEqual(colors,{(166,245,241),(244,255,255)})
+
+    def test_guard_contacts_and_clocks(self):
+        import last_echo_game as game
+        self.art.blocks = {}
+        g = game.Game(42,1)
+        p = g.player
+        e = game.Enemy(p.x+1,p.y,1)
+        e.kind = e.skin = "sentinel"
+        e.radius = .30
+        e.health = e.max_health = 100
+        e.attack_phase = "windup"
+        e.guard = (-1,0)
+        p.attack_direction = (1,0)
+        g.enemies = [e]
+        pose = EnemyPose(e.x,e.y,e.kind,game.screen_facing(*e.guard),"windup",.54)
+        with patch.object(game,"steel",self.art):
+            g.apply_player_slash()
+            self.assertEqual(e.health,100)
+            for dt,index in ((0,0),(.07,1),(.08,2)):
+                g.update_effects(dt)
+                self.assertEqual(self.art.enemy_frame(pose,e),("enemies/gate_guard_block",index,3,False))
+            g.update_effects(.11)
+            self.assertEqual(self.art.enemy_frame(pose,e),self.art.enemy_frame(pose))
+            p.slash_hits.clear()
+            e.guard = (1,0)
+            g.apply_player_slash()
+            self.assertLess(e.health,100)
+            self.assertEqual(e.hit_flash,.15)
+            pose.state = "hurt"
+            self.assertEqual(self.art.enemy_frame(pose,e)[0],"enemies/gate_guard_hurt")

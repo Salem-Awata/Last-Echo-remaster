@@ -36,8 +36,8 @@ def tests(output):
 def benchmark():
     import last_echo_game as game
     game.init_display(42)
-    if not game.steel:
-        raise RuntimeError("Benchmark requires the steel renderer")
+    if bool(game.steel) != (os.environ["LAST_ECHO_ART"] == "steel"):
+        raise RuntimeError("Benchmark renderer mismatch")
     timings = []
     for wave in (2, 5):
         random.seed(42)

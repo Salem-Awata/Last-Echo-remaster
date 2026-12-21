@@ -448,6 +448,9 @@ def weld(module,game,camera):
 
 
 TASKS = {
+    "T18": Task((Scene("title",menu="title"),Scene("play",ticks=42),
+                 Scene("boss",wave=5,setup=hud_boss),card_scene("hover")),
+                ("ui/title_logo","player/service_unit_idle","boss/architect_idle","ui/card")),
     "T17": Task((Scene("dust",ticks=55),Scene("cinder",wave=6),Scene("droplet",wave=11),
                  Scene("footfall",ticks=50,setup=footfall),Scene("glint",ticks=45,setup=salvage),
                  Scene("weld",wave=2,setup=weld),support_scene("heal_cross",.11),

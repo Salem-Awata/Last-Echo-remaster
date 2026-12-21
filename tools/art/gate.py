@@ -111,7 +111,7 @@ def task_keys(task, base):
     return keys
 
 
-def performance(base, out):
+def performance(base, out, *, compare_flags=False):
     # Alternate order to distribute cache warmup and clock drift between builds.
     samples = {"before": [], "after": []}
     for trial in range(4):
@@ -121,7 +121,7 @@ def performance(base, out):
             for label, root in (("before", base), ("after", ROOT)):
                 workers[label] = stack.enter_context(subprocess.Popen(
                     [sys.executable, "-B", WORKER, "benchmark"], cwd=root,
-                    env=dict(ENV, LAST_ECHO_ART="steel"), text=True,
+                    env=dict(ENV, LAST_ECHO_ART="off" if compare_flags and label=="before" else "steel"), text=True,
                     stdin=subprocess.PIPE, stdout=subprocess.PIPE))
             # Only one process runs at a time. IPC is outside the frame timer.
             for block in range(54):
@@ -138,8 +138,11 @@ def performance(base, out):
             if len(ns) != 480 or min(ns) <= 0:
                 raise ValueError("Invalid benchmark samples")
             samples[label].append(sorted(ns)[math.ceil(.95 * len(ns)) - 1] / 1e6)
-    (out / "p95_ms.json").write_text(json.dumps(samples, indent=2) + "\n", encoding="utf8")
+    filename = "off_on_ms.json" if compare_flags else "p95_ms.json"
+    (out / filename).write_text(json.dumps(samples, indent=2) + "\n", encoding="utf8")
     old, new = (statistics.median(samples[k]) for k in ("before", "after"))
+    if compare_flags:
+        return f"OFF {old:.3f} ms, Steel {new:.3f} ms p95 ({100*(new/old-1):+.2f}%). [Samples](off_on_ms.json)"
     msg = f"Steel p95 {old:.3f} -> {new:.3f} ms ({100*(new/old-1):+.2f}%, limit +10%)"
     if new > old * 1.10:
         raise ValueError(msg)
@@ -210,6 +213,8 @@ def main():
         step("Screenshots", lambda: review_task("screenshots"))
         step("Review boards", lambda: review_task("boards"))
         step("Performance", lambda: performance(base, out))
+        if task_id == "T18":
+            step("Renderer comparison", lambda: performance(ROOT, out, compare_flags=True))
 
     status = "FAIL" if errors else "PASS"
     images = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.png"))

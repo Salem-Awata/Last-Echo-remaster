@@ -8,7 +8,22 @@ import pygame as pg
 ROOT = Path(__file__).resolve().parents[1]/"assets/steel_archive"
 BLADE = "weapons/capacitor_blade"
 SLASH = "weapons/cut_1"
-SCOUT = "enemies/fork_scout_"
+ENEMY_KITS = {"stalker": "enemies/fork_scout_"}
+ENEMY_CLIPS = {"idle":"idle", "walk":"move", "windup":"windup", "attack":"attack",
+               "recover":"attack", "hurt":"hurt", "die":"death"}
+BADGE = "enemies/elite_badge"
+
+
+def hit_variant(cell):
+    """Keep alpha and separate light panels from the recessed metal."""
+    variant = cell.copy()
+    with pg.PixelArray(variant) as pixels:
+        for y in range(cell.get_height()):
+            for x in range(cell.get_width()):
+                r,g,b,a = cell.get_at((x,y))
+                if a:
+                    pixels[x,y] = (244,255,255) if 3*r+6*g+b >= 850 else (166,245,241)
+    return variant
 
 
 def wall_mask(cells, col, row):
@@ -44,6 +59,7 @@ class SteelArt:
         data = json.loads((root/"manifest.json").read_bytes())
         self.entries = data["assets"]
         self.cells = {}
+        self.flashes = {}
         self.fonts = {z:Bitmap(self,z) for z in (1,2)}
         for key,a in self.entries.items():
             for z,field in ((1,"path"),(2,"double")):
@@ -55,6 +71,8 @@ class SteelArt:
                 for r in range(len(a["rows"])):
                     for i in range(a["frames"]):
                         self.cells[key,z,r,i] = sheet.subsurface(i*w,r*h,w,h)
+                        if a.get("state")=="hurt" and key.startswith("enemies/") and i==0:
+                            self.flashes[key,z,r,i] = hit_variant(self.cells[key,z,r,i])
 
     def frame(self,key,seconds=0,progress=None):
         a = self.entries[key]
@@ -70,9 +88,9 @@ class SteelArt:
                 return i
         return a["frames"]-1
 
-    def blit(self,dst,key,pos,z=1,i=0,r=0):
+    def blit(self,dst,key,pos,z=1,i=0,r=0,*,flash=False):
         at = origin(pos,self.entries[key]["pivot"],z)
-        dst.blit(self.cells[key,z,r,i],at)
+        dst.blit((self.flashes if flash else self.cells)[key,z,r,i],at)
         return at
 
     def angle(self,key,dx,dy):
@@ -158,13 +176,41 @@ class SteelArt:
             if elapsed*1000 < sum(self.entries[key]["durations_ms"]):
                 self.blit(dst,key,pos,z,self.frame(key,elapsed),self.angle(key,dx,dy))
 
-    def scout(self,enemy,pose,z):
-        wind = getattr(enemy,"attack_phase","")=="windup"
-        key = SCOUT+("windup" if wind else "idle")
-        direction = getattr(enemy,"sprite_direction",0)
-        row = self.entries[key]["rows"].index(("front_right","front_left","rear_right","rear_left")[direction])
-        t = enemy.phase_time if wind else (pose.elapsed if pose else 0)
-        return key,self.frame(key,t),row
+    def has_enemy(self,kind):
+        return kind in ENEMY_KITS
+
+    def enemy_frame(self,pose,enemy=None):
+        from last_echo.assets_config import DEATH_TIME
+        from last_echo.npc_states import ATTACK_PROFILES
+        prefix = ENEMY_KITS[pose.kind]
+        state,t = pose.state,pose.elapsed
+        clip = ENEMY_CLIPS[state]
+        phase = None
+        if state in ("windup","attack","recover"):
+            wind,active,recovery,_ = ATTACK_PROFILES[pose.kind]
+            if state=="recover":
+                # Settle on the last follow-through, then the low idle and neutral.
+                if t < recovery*.38:
+                    phase = 1
+                else:
+                    clip = "idle"
+                    phase = .99 if t < recovery*.68 else 0
+            else:
+                phase = t / (wind if state=="windup" else active)
+        elif state=="die":
+            phase = t / DEATH_TIME.get(pose.skin or pose.kind,.4)
+        elif state=="hurt" and enemy is not None:
+            t = max(0,.15-enemy.hit_flash)
+        key = prefix+clip
+        name = ("front_right","front_left","rear_right","rear_left")[pose.direction]
+        return key,self.frame(key,t,phase),self.entries[key]["rows"].index(name),state=="hurt" and t<.034
+
+    def draw_enemy(self,dst,pos,z,pose,enemy=None):
+        key,i,row,flash = self.enemy_frame(pose,enemy)
+        self.blit(dst,key,pos,z,i,row,flash=flash)
+
+    def elite_badge(self,dst,pos,z):
+        self.blit(dst,BADGE,pos,z,self.frame(BADGE,getattr(self,"age",0)))
 
     @lru_cache(64)
     def nine(self,key,size,state):

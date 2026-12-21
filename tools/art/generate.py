@@ -1,7 +1,7 @@
 """Generate the review kit with Pillow and integer pixel primitives."""
 from pathlib import Path
 from sprites.blade import ANGLES as BLADE_CELS
-from sprites import p2
+from sprites import p2, scout
 from sprites.service import body, arm, TIMES
 import math
 import json
@@ -427,7 +427,13 @@ def main():
     emit("player/halo",(32,16),(16,8),[120]*4,halo,loop=True)
     for action,times in [("idle",[220,170,210,180]),("windup",[100,90,70,60])]:
         emit("enemies/fork_scout_"+action,(40,40),(20,36),times,actor("scout",action),
-             VIEWS,loop=action=="idle")
+             VIEWS,loop=action=="idle",state=action,priority="P0",wired=True)
+    for action,times in scout.TIMES.items():
+        emit("enemies/fork_scout_"+action,(40,40),(20,36),times,scout.paint(action,P),
+             VIEWS,loop=action=="move",state=action,priority="P0",wired=True,
+             hit_markers=[0] if action=="attack" else [])
+    emit("enemies/elite_badge",(16,16),(8,8),[180,95,115,180],scout.badge(P),
+         loop=True,state="pulse",priority="P0",wired=True)
     emit("weapons/capacitor_blade_master",(32,12),(5,6),[0],blade)
     emit("weapons/capacitor_blade",(56,56),(28,28),[0],angled,ANGLES[::2])
     emit("weapons/energized",(56,56),(28,28),[42,42],charged,ANGLES[::2])

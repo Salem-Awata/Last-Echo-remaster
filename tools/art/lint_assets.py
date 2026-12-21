@@ -9,6 +9,11 @@ EXPECTED = {
     "player/service_unit_run": (48,48,8,4,24,40),
     "enemies/fork_scout_idle": (40,40,4,4,20,36),
     "enemies/fork_scout_windup": (40,40,4,4,20,36),
+    "enemies/fork_scout_move": (40,40,6,4,20,36),
+    "enemies/fork_scout_attack": (40,40,4,4,20,36),
+    "enemies/fork_scout_hurt": (40,40,2,4,20,36),
+    "enemies/fork_scout_death": (40,40,6,4,20,36),
+    "enemies/elite_badge": (16,16,4,1,8,8),
     "weapons/capacitor_blade_master": (32,12,1,1,5,6),
     "weapons/capacitor_blade": (56,56,1,8,28,28),
     "weapons/cut_1": (96,96,5,16,48,48),
@@ -81,6 +86,15 @@ def main():
             require(a["rows"]==(VIEWS if m==4 else ANGLES[::16//m]),key+" direction order")
         timed = m==4 or key in ("player/halo","loot/salvage_coin") or key.startswith("weapons/") and n>1
         timed = timed or key in P2 and n==4
+        if key.startswith("enemies/fork_scout_") or key=="enemies/elite_badge":
+            timed = True
+            state = "pulse" if m==1 else key.split("_")[-1]
+            require(a.get("wired") is True and a.get("priority")=="P0" and "double" in a,key+" wiring")
+            require(a["state"]==state and a["loop"]==(state in ("idle","move","pulse")),key+" state")
+            require(a["hit_markers"]==([0] if state=="attack" else []),key+" impact")
+            clocks = dict(windup=320,attack=120,hurt=150,death=400)
+            if state in clocks:
+                require(sum(a["durations_ms"])==clocks[state],key+" clock")
         require(a["palette_version"]==1 and a["mirror_allowed"]==(m==4 or key=="weapons/forearm"),key+" metadata")
         require(all(0<=idx<n for idx in a["hit_markers"]),key+" markers")
         require(len(a["durations_ms"])==n and all(isinstance(t,int) and t>=int(timed)

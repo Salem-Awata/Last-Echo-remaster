@@ -44,6 +44,8 @@ def render(scene, clean=False):
     x, y = cam.world_to_screen(*aim)
     cursor = round(x), round(y + cam.zoomed_half_height - 14 * cam.zoom)
     rm = game.RenderMap(g.generator, scene.seed)
+    if scene.prime:
+        scene.prime(g, rm.enemy_animations)
     if clean:
         rm.floor_marks.clear()
     game.text_image.cache_clear()
@@ -80,10 +82,10 @@ def screenshots(out, task, keys):
     seen = set()
     original = art.blit
 
-    def trace(dst, key, pos, z=1, i=0, r=0):
+    def trace(dst, key, pos, z=1, i=0, r=0, **options):
         check(z == 1, f"Wrong source scale for {key}")
         seen.add(key)
-        return original(dst, key, pos, z, i, r)
+        return original(dst, key, pos, z, i, r, **options)
 
     def blank(*args, **kwargs):
         return pg.Surface((1, 1), pg.SRCALPHA)

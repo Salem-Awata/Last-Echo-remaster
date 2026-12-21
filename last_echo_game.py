@@ -1191,16 +1191,21 @@ def draw_enemy(enemy, cam, pose=None):
         steel.blit(screen,"world/contact_shadow",(x,y),int(s),int(enemy.radius>.27))
     else:
         pygame.draw.ellipse(screen,(19,23,37),shadow)
-    if enemy.elite:
+    if enemy.elite and not steel:
         pygame.draw.ellipse(screen,GUARD,shadow.inflate(8,4),2)
-    if steel and enemy.kind=="stalker":
-        key,i,row = steel.scout(enemy,pose,int(s))
-        steel.blit(screen,key,(x,y),int(s),i,row)
+    if steel and steel.has_enemy(enemy.kind):
+        if pose is None:
+            from last_echo.enemy_visuals import EnemyPose
+            pose = EnemyPose(enemy.x,enemy.y,enemy.kind,getattr(enemy,"sprite_direction",0),"idle",0)
+        steel.draw_enemy(screen,(x,y),int(s),pose,enemy)
     else:
         draw_enemy_sprite(screen, enemy, x, y, s, pose)
     if enemy.elite:
         top = y-round((ACTORS[getattr(enemy,"skin",enemy.kind)][1]+10)*s)
-        pygame.draw.polygon(screen,GUARD,[(x-7,top),(x,top-8),(x+7,top),(x,top+8)])
+        if steel:
+            steel.elite_badge(screen,(x,top-6*s),int(s))
+        else:
+            pygame.draw.polygon(screen,GUARD,[(x-7,top),(x,top-8),(x+7,top),(x,top+8)])
     if enemy.kind == "ranger" and getattr(enemy,"attack_phase","") == "attack":
         vx,vy = enemy.attack_facing
         end = render_world_to_screen(enemy.x+4.6*vx,enemy.y+4.6*vy,cam)
@@ -1290,10 +1295,10 @@ def draw_scene(render, game, cam, debug=False, verify=False):
             if pose is None:
                 continue
             x,y = item.foot_anchor
-            if steel and item.data.kind=="stalker":
+            if steel and steel.has_enemy(item.data.kind):
                 from last_echo.steel_art import origin
                 z = int(cam.zoom)
-                key,i,row = steel.scout(item.data,pose,z)
+                key,i,row,_ = steel.enemy_frame(pose,item.data)
                 image = steel.cells[key,z,row,i]
                 box = image.get_rect(topleft=origin((x,y),steel.entries[key]["pivot"],z))
             else:
@@ -1346,7 +1351,12 @@ def draw_render_item(item, cam, animations=None):
         pose = animations.pose_for(item.data) if animations else None
         draw_enemy(item.data, cam, pose)
     elif item.kind == "enemy_ghost":
-        draw_enemy_pose(screen, item.data, *item.foot_anchor, cam.zoom)
+        if steel and steel.has_enemy(item.data.kind):
+            z = int(cam.zoom)
+            steel.blit(screen,"world/contact_shadow",item.foot_anchor,z,int(ACTORS[item.data.kind][2]>.27))
+            steel.draw_enemy(screen,item.foot_anchor,z,item.data)
+        else:
+            draw_enemy_pose(screen, item.data, *item.foot_anchor, cam.zoom)
 
 
 class RenderMap:

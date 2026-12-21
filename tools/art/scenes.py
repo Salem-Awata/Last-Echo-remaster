@@ -13,6 +13,7 @@ class Scene:
     dash: bool = False
     angle: float = 0  # world degrees
     setup: Callable | None = None  # (game module, game, camera) after centering
+    prime: Callable | None = None  # (game, enemy animations) before the captured tick
 
 
 @dataclass(frozen=True)
@@ -51,7 +52,51 @@ REFERENCE = (
     Scene("boss", wave=5),
 )
 
+def machine_scene(kind, state, elapsed=0, direction=0, name=None):
+    """Stage a real controller transition, including the departed snapshot."""
+    def stage(module, game, camera):
+        x,y = game.player.x,game.player.y
+        game.enemies.clear()
+        spots = [(0,0,direction)]
+        if state=="surround":
+            spots = [(-1.5,.75,0),(.75,-1.5,1),(1.25,1.25,2)]
+        elif state=="strike":
+            spots = [(-.91,.37,0)]
+        else:
+            game.player.x += 24
+        for dx,dy,view in spots:
+            e = module.Enemy(x+dx,y+dy,1)
+            e.kind = e.skin = kind
+            e.radius = module.ACTORS[kind][2]
+            e.sprite_direction = view
+            e.elite = state=="elite"
+            e.visual_direction = (1,0) if state in ("walk","surround") else (0,0)
+            e.attack_phase = "attack" if state=="strike" else state if state in ("windup","attack","recover") else "ready"
+            e.attack_facing = (.926,-.378)
+            e.phase_time = elapsed
+            e.hit_flash = .15-elapsed if state=="hurt" else 0
+            game.enemies.append(e)
+
+    def prime(game, controller):
+        controller.update(game.enemies,0)
+        if state=="die":
+            game.enemies.clear()
+            controller.update([],0)
+        controller.update(game.enemies,max(0,elapsed-1/60))
+    return Scene(name or state, ticks=40, setup=stage, prime=prime)
+
+
+def machine_states(kind,wind,attack,recovery):
+    return tuple(machine_scene(kind,*args) for args in (
+        ("idle",.25),("walk",.16,3),("windup",wind*.94),("attack",attack*.1),
+        ("recover",recovery*.2,1),("hurt",0,1,"flash"),("hurt",.052),
+        ("hurt",.11,2,"settle"),("die",.19,1,"collapse"),("die",.37)))
+
+
 TASKS = {
+    "T01": Task(machine_states("stalker",.32,.12,.48) +
+                (machine_scene("stalker","surround",.10),machine_scene("stalker","elite")),
+                ("enemies/fork_scout_idle","enemies/fork_scout_windup")),
     # Existing clips exercise the review pipeline without adding any art.
     "T00": Task(REFERENCE + (Scene("coin", setup=coin), Scene("architect", wave=5, setup=architect)),
                 ("player/service_unit_run", "enemies/fork_scout_windup",

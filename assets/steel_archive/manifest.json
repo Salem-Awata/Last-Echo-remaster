@@ -3553,6 +3553,9 @@
       "mirror_allowed": true,
       "hit_markers": [],
       "loop": true,
+      "state": "idle",
+      "priority": "P0",
+      "wired": true,
       "double": "enemies/fork_scout_idle_2x.png"
     },
     "enemies/fork_scout_windup": {
@@ -3688,7 +3691,651 @@
       "mirror_allowed": true,
       "hit_markers": [],
       "loop": false,
+      "state": "windup",
+      "priority": "P0",
+      "wired": true,
       "double": "enemies/fork_scout_windup_2x.png"
+    },
+    "enemies/fork_scout_move": {
+      "path": "enemies/fork_scout_move.png",
+      "cell": [
+        40,
+        40
+      ],
+      "pivot": [
+        20,
+        36
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        70,
+        65,
+        85,
+        70,
+        65,
+        85
+      ],
+      "sockets": [
+        [
+          {
+            "fork": [
+              33,
+              12
+            ]
+          },
+          {
+            "fork": [
+              36,
+              13
+            ]
+          },
+          {
+            "fork": [
+              34,
+              12
+            ]
+          },
+          {
+            "fork": [
+              33,
+              12
+            ]
+          },
+          {
+            "fork": [
+              35,
+              16
+            ]
+          },
+          {
+            "fork": [
+              33,
+              11
+            ]
+          }
+        ],
+        [
+          {
+            "fork": [
+              33,
+              12
+            ]
+          },
+          {
+            "fork": [
+              36,
+              13
+            ]
+          },
+          {
+            "fork": [
+              34,
+              12
+            ]
+          },
+          {
+            "fork": [
+              33,
+              12
+            ]
+          },
+          {
+            "fork": [
+              35,
+              16
+            ]
+          },
+          {
+            "fork": [
+              33,
+              11
+            ]
+          }
+        ],
+        [
+          {
+            "fork": [
+              7,
+              12
+            ]
+          },
+          {
+            "fork": [
+              4,
+              13
+            ]
+          },
+          {
+            "fork": [
+              6,
+              12
+            ]
+          },
+          {
+            "fork": [
+              7,
+              12
+            ]
+          },
+          {
+            "fork": [
+              5,
+              16
+            ]
+          },
+          {
+            "fork": [
+              7,
+              11
+            ]
+          }
+        ],
+        [
+          {
+            "fork": [
+              7,
+              12
+            ]
+          },
+          {
+            "fork": [
+              4,
+              13
+            ]
+          },
+          {
+            "fork": [
+              6,
+              12
+            ]
+          },
+          {
+            "fork": [
+              7,
+              12
+            ]
+          },
+          {
+            "fork": [
+              5,
+              16
+            ]
+          },
+          {
+            "fork": [
+              7,
+              11
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": true,
+      "state": "move",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/fork_scout_move_2x.png"
+    },
+    "enemies/fork_scout_attack": {
+      "path": "enemies/fork_scout_attack.png",
+      "cell": [
+        40,
+        40
+      ],
+      "pivot": [
+        20,
+        36
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        36,
+        24,
+        27,
+        33
+      ],
+      "sockets": [
+        [
+          {
+            "fork": [
+              38,
+              29
+            ]
+          },
+          {
+            "fork": [
+              38,
+              32
+            ]
+          },
+          {
+            "fork": [
+              35,
+              32
+            ]
+          },
+          {
+            "fork": [
+              35,
+              16
+            ]
+          }
+        ],
+        [
+          {
+            "fork": [
+              38,
+              15
+            ]
+          },
+          {
+            "fork": [
+              38,
+              18
+            ]
+          },
+          {
+            "fork": [
+              35,
+              15
+            ]
+          },
+          {
+            "fork": [
+              35,
+              16
+            ]
+          }
+        ],
+        [
+          {
+            "fork": [
+              2,
+              29
+            ]
+          },
+          {
+            "fork": [
+              2,
+              32
+            ]
+          },
+          {
+            "fork": [
+              5,
+              32
+            ]
+          },
+          {
+            "fork": [
+              5,
+              16
+            ]
+          }
+        ],
+        [
+          {
+            "fork": [
+              2,
+              15
+            ]
+          },
+          {
+            "fork": [
+              2,
+              18
+            ]
+          },
+          {
+            "fork": [
+              5,
+              15
+            ]
+          },
+          {
+            "fork": [
+              5,
+              16
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [
+        0
+      ],
+      "loop": false,
+      "state": "attack",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/fork_scout_attack_2x.png"
+    },
+    "enemies/fork_scout_hurt": {
+      "path": "enemies/fork_scout_hurt.png",
+      "cell": [
+        40,
+        40
+      ],
+      "pivot": [
+        20,
+        36
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 2,
+      "durations_ms": [
+        65,
+        85
+      ],
+      "sockets": [
+        [
+          {
+            "fork": [
+              30,
+              13
+            ]
+          },
+          {
+            "fork": [
+              31,
+              16
+            ]
+          }
+        ],
+        [
+          {
+            "fork": [
+              30,
+              13
+            ]
+          },
+          {
+            "fork": [
+              31,
+              16
+            ]
+          }
+        ],
+        [
+          {
+            "fork": [
+              10,
+              13
+            ]
+          },
+          {
+            "fork": [
+              9,
+              16
+            ]
+          }
+        ],
+        [
+          {
+            "fork": [
+              10,
+              13
+            ]
+          },
+          {
+            "fork": [
+              9,
+              16
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "hurt",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/fork_scout_hurt_2x.png"
+    },
+    "enemies/fork_scout_death": {
+      "path": "enemies/fork_scout_death.png",
+      "cell": [
+        40,
+        40
+      ],
+      "pivot": [
+        20,
+        36
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        45,
+        50,
+        55,
+        60,
+        75,
+        115
+      ],
+      "sockets": [
+        [
+          {
+            "fork": [
+              31,
+              12
+            ]
+          },
+          {
+            "fork": [
+              29,
+              18
+            ]
+          },
+          {
+            "fork": [
+              38,
+              32
+            ]
+          },
+          {
+            "fork": [
+              38,
+              33
+            ]
+          },
+          {
+            "fork": [
+              38,
+              34
+            ]
+          },
+          {
+            "fork": [
+              38,
+              35
+            ]
+          }
+        ],
+        [
+          {
+            "fork": [
+              31,
+              12
+            ]
+          },
+          {
+            "fork": [
+              29,
+              18
+            ]
+          },
+          {
+            "fork": [
+              38,
+              32
+            ]
+          },
+          {
+            "fork": [
+              38,
+              33
+            ]
+          },
+          {
+            "fork": [
+              38,
+              34
+            ]
+          },
+          {
+            "fork": [
+              38,
+              35
+            ]
+          }
+        ],
+        [
+          {
+            "fork": [
+              9,
+              12
+            ]
+          },
+          {
+            "fork": [
+              11,
+              18
+            ]
+          },
+          {
+            "fork": [
+              2,
+              32
+            ]
+          },
+          {
+            "fork": [
+              2,
+              33
+            ]
+          },
+          {
+            "fork": [
+              2,
+              34
+            ]
+          },
+          {
+            "fork": [
+              2,
+              35
+            ]
+          }
+        ],
+        [
+          {
+            "fork": [
+              9,
+              12
+            ]
+          },
+          {
+            "fork": [
+              11,
+              18
+            ]
+          },
+          {
+            "fork": [
+              2,
+              32
+            ]
+          },
+          {
+            "fork": [
+              2,
+              33
+            ]
+          },
+          {
+            "fork": [
+              2,
+              34
+            ]
+          },
+          {
+            "fork": [
+              2,
+              35
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "death",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/fork_scout_death_2x.png"
+    },
+    "enemies/elite_badge": {
+      "path": "enemies/elite_badge.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        180,
+        95,
+        115,
+        180
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": true,
+      "state": "pulse",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/elite_badge_2x.png"
     },
     "weapons/capacitor_blade_master": {
       "path": "weapons/capacitor_blade_master.png",

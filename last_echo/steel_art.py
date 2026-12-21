@@ -474,8 +474,8 @@ class SteelArt:
         change = self.shifts.get(enemy)
         if change:
             target,fx = change
-            if target==phase and fx.life>0:
-                key = CORE+"open_"+str(target)
+            key = CORE+"open_"+str(target)
+            if target==phase and fx.life>0 and key in self.entries:
                 return key,self.frame(key,progress=1-fx.life/fx.max_life)
         return CORE+"plates",phase-1
 

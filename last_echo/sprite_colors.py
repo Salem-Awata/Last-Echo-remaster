@@ -6,7 +6,7 @@ import pygame
 from last_echo.assets_config import PALETTES, BIOMES
 
 def biome_for_wave(wave):
-    if wave <= 5:
+    if wave is None or wave <= 5:
         return "cold"
     if wave <= 10:
         return "ash"

@@ -109,6 +109,11 @@ def screenshots(out, task, keys):
     art = game.steel
     seen = set()
     original = art.blit
+    pattern = art.patterned_shape
+
+    def trace_pattern(dst,key,points,progress,outline=None):
+        seen.add(key)
+        return pattern(dst,key,points,progress,outline)
     instruments = set()
     cards = set()
     card = art.card
@@ -148,7 +153,8 @@ def screenshots(out, task, keys):
     counts = []
     for scene in task.scenes:
         with (patch.object(art, "blit", trace), patch.object(art,"meter",trace_meter),
-              patch.object(art,"bezel",trace_bezel),patch.object(art,"card",trace_card)):
+              patch.object(art,"bezel",trace_bezel),patch.object(art,"card",trace_card),
+              patch.object(art,"patterned_shape",trace_pattern)):
             native = render(scene,overlay=out if task is scenes.TASKS["T10"] else None)
         if task is scenes.TASKS["T12"]:
             # Compare opaque pixels at each actual card, including locked services.
@@ -171,7 +177,7 @@ def screenshots(out, task, keys):
         with patch("last_echo.enemy_visuals.rim", without_rim):
             clean = render(scene, True)
             with patch.object(art, "blit"), patch.object(art, "panel"), patch.object(art, "button"), \
-                    patch.object(art,"meter"), patch.object(art,"bezel"), patch.object(art,"overview"), patch.object(art,"card"), \
+                    patch.object(art,"meter"), patch.object(art,"bezel"), patch.object(art,"overview"), patch.object(art,"card"), patch.object(art,"patterned_shape"), \
                     patch.object(art.fonts[1], "render", blank), patch.object(art.fonts[2], "render", blank):
                 # The opaque base is itself a Steel draw. Never compare with
                 # the previous frame left in the framebuffer when it is muted.
@@ -184,6 +190,8 @@ def screenshots(out, task, keys):
         changed = sum(a != b and a not in PALETTE for a, b in zip(samples(clean), samples(legacy)))
         full = sum(n for n, rgb in native.getcolors(640 * 400) if rgb not in PALETTE)
         counts.append(f"{scene.name}: {changed} unexpected, {full} outside palette in full composite")
+    if task is scenes.TASKS["T16"]:
+        check(set(keys)<={k for k in seen},f"FX draw coverage {set(keys)-seen}")
     if task is scenes.TASKS["T14"]:
         expected = {(key,s) for key in keys for s in art.entries[key]["states"]}
         check(cards==expected,f"Card and command coverage {expected ^ cards}")

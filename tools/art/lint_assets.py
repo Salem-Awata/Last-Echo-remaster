@@ -91,6 +91,14 @@ for name in ("repair_kit","charge_cell","access_key"):
 for name in ("resonance","laminate","slipstream","magnet","health","speed","dash"):
     P2["icons/"+name] = (16,16,1,1,8,8)
 EXPECTED.update(P2)
+EXPECTED.update({
+    "fx/warning_patterns":(8,8,4,1,0,0),
+    "fx/sentry_beam":(16,8,4,1,0,4),
+    "fx/mortar_impact":(48,48,6,1,24,24),
+    "fx/shutdown_small":(64,64,6,1,32,32),
+    "fx/shutdown_core":(64,64,10,1,32,32),
+    "fx/dash_wake":(48,24,4,1,24,12),
+})
 EXPECTED.update({"ui/title_logo":(216,40,1,1,108,20),"ui/menu_plates":(320,168,6,1,160,84)})
 HUD = {
     "ui/card": (24,24,0,"idle hover locked sold denied"),
@@ -132,6 +140,8 @@ def main():
         require(a["path"]==key+".png" and a["cell"]==[w,h],key+" path/cell")
         require(a["pivot"]==[x,y] and 0<=x<w and 0<=y<h,key+" pivot")
         require(a["frames"]==n and len(a["rows"])==m,key+" layout")
+        if key.startswith("fx/"):
+            require(a["state"]=="effect" and a["wired"] and all(t>0 for t in a["durations_ms"]),key+" FX timing")
         if key in HUD:
             priority = "P0" if key in ("ui/instrument_bezels","ui/meter_strips","ui/hud_symbols","ui/card") else "P1"
             require(a["states"]==HUD[key][3].split() and a["state"]=="static"
@@ -374,7 +384,7 @@ def main():
                         if key.endswith("death") and i:
                             require(bounds[1]>previous_top,key+" collapse")
                         previous_top = bounds[1]
-                    if timed or key=="world/shutter":
+                    if timed or key=="world/shutter" or key.startswith("fx/"):
                         raw = crop.tobytes()
                         require(raw not in seen,f"{key} row {j} duplicate {i} and {seen.get(raw)}")
                         seen[raw] = i

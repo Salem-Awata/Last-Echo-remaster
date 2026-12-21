@@ -406,7 +406,34 @@ def card_scene(name):
     return Scene(name,setup=setup,cursor=(320,154) if name=="hover" else (0,0))
 
 
+def fx_scene(name):
+    def stage(module,game,camera):
+        p = game.player
+        if name=="mortar_impact":
+            fx = module.Effect(p.x+1,p.y-1,module.DANGER,.72)
+            fx.art_kind = "mortar_impact"
+            fx.life = fx.max_life*.66
+            game.effects.append(fx)
+        elif name=="kill_burst":
+            fx = module.Effect(p.x+1,p.y-1,module.DANGER,.5,.4,2.5)
+            fx.art_kind = "shutdown_small"
+            fx.life = .18
+            game.effects.append(fx)
+        elif name=="dash_wake":
+            p.dash_trail = [(p.x-.5*i,p.y,.13-.035*i) for i in range(4)]
+    return Scene(name,setup=stage)
+
+
 TASKS = {
+    "T16": Task((machine_scene("brute","warning",.77,name="arc_warning"),
+                 machine_scene("ranger","warning",.81,name="lane_warning"),
+                 machine_scene("sentinel","warning",.84,name="circle_warning"),
+                 machine_scene("ranger","strike",.05,name="sentry_lane"),
+                 mortar_scene("fire",.07,"mortar_fire"),
+                 machine_scene("architect","die",1.3,name="boss_death"),
+                 *(fx_scene(name) for name in ("mortar_impact","kill_burst","dash_wake"))),
+                tuple("fx/"+k for k in ("warning_patterns","sentry_beam","mortar_impact",
+                                        "shutdown_small","shutdown_core","dash_wake"))),
     "T15": Task(tuple(Scene(name,menu=name,cursor=(250,170)) for name in ("title","pause","gameover","win","loading"))+(card_scene("sold"),Scene("cursor_ready"),Scene("cursor_busy",attack=True)),("ui/title_logo","ui/menu_plates","ui/reticle","ui/button")),
     "T14": Task(tuple(card_scene(name) for name in ("rarities","sold","locked","hover","denied"))+
                 (Scene("controls",ticks=42),)+tuple(Scene(name,menu=name) for name in

@@ -21901,6 +21901,248 @@
       "wired": true,
       "priority": "P1"
     },
+    "fx/warning_patterns": {
+      "path": "fx/warning_patterns.png",
+      "cell": [
+        8,
+        8
+      ],
+      "pivot": [
+        0,
+        0
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        100,
+        100,
+        100,
+        100
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "effect",
+      "loop": false,
+      "wired": true,
+      "priority": "P0",
+      "double": "fx/warning_patterns_2x.png"
+    },
+    "fx/sentry_beam": {
+      "path": "fx/sentry_beam.png",
+      "cell": [
+        16,
+        8
+      ],
+      "pivot": [
+        0,
+        4
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        50,
+        50,
+        50,
+        50
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "effect",
+      "loop": false,
+      "wired": true,
+      "priority": "P0",
+      "double": "fx/sentry_beam_2x.png"
+    },
+    "fx/mortar_impact": {
+      "path": "fx/mortar_impact.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        24
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        42,
+        41,
+        42,
+        42,
+        41,
+        42
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "effect",
+      "loop": false,
+      "wired": true,
+      "priority": "P0",
+      "double": "fx/mortar_impact_2x.png"
+    },
+    "fx/shutdown_small": {
+      "path": "fx/shutdown_small.png",
+      "cell": [
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        32
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        67,
+        66,
+        67,
+        67,
+        66,
+        67
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "effect",
+      "loop": false,
+      "wired": true,
+      "priority": "P0",
+      "double": "fx/shutdown_small_2x.png"
+    },
+    "fx/shutdown_core": {
+      "path": "fx/shutdown_core.png",
+      "cell": [
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        32
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 10,
+      "durations_ms": [
+        330,
+        330,
+        330,
+        330,
+        330,
+        330,
+        330,
+        330,
+        330,
+        330
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "effect",
+      "loop": false,
+      "wired": true,
+      "priority": "P0",
+      "double": "fx/shutdown_core_2x.png"
+    },
+    "fx/dash_wake": {
+      "path": "fx/dash_wake.png",
+      "cell": [
+        48,
+        24
+      ],
+      "pivot": [
+        24,
+        12
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        38,
+        37,
+        37,
+        38
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "effect",
+      "loop": false,
+      "wired": true,
+      "priority": "P0",
+      "double": "fx/dash_wake_2x.png"
+    },
     "world/shutter": {
       "path": "world/shutter.png",
       "cell": [

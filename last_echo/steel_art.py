@@ -526,6 +526,62 @@ class SteelArt:
     def panel(self,dst,rect):
         dst.blit(self.nine("ui/panel",rect.size,0),rect)
 
+    def fx_index(self,key,progress):
+        return self.frame(key,progress=max(0,min(1,progress)))
+
+    def effect(self,dst,key,pos,progress,z=1):
+        self.blit(dst,key,pos,z,self.fx_index(key,progress))
+
+    @lru_cache(8)
+    def pattern_plane(self,key,index):
+        tile = self.cells[key,1,0,index]
+        w,h = tile.get_size()
+        plane = pg.Surface((640,400),pg.SRCALPHA)
+        plane.blits([(tile,(x,y)) for y in range(0,400,h) for x in range(0,640,w)])
+        return plane
+
+    def patterned_shape(self,dst,key,points,progress,outline=None):
+        # A binary polygon mask clips the native repeating pattern exactly.
+        if len(points)<3:
+            return
+        left = math.floor(min(x for x,y in points))
+        top = math.floor(min(y for x,y in points))
+        right = math.ceil(max(x for x,y in points))
+        bottom = math.ceil(max(y for x,y in points))
+        bounds = pg.Rect(left,top,right-left+1,bottom-top+1).clip(dst.get_rect())
+        if not bounds.width or not bounds.height:
+            return
+        surface = self.pattern_plane(key,self.fx_index(key,progress)).subsurface(bounds).copy()
+        mask = pg.Surface(bounds.size,pg.SRCALPHA)
+        pg.draw.polygon(mask,(255,255,255,255),[(round(x-bounds.x),round(y-bounds.y)) for x,y in points])
+        surface.blit(mask,(0,0),special_flags=pg.BLEND_RGBA_MULT)
+        dst.blit(surface,bounds)
+        if outline:
+            pg.draw.lines(dst,outline,True,points,1)
+
+    def warning(self,dst,points,progress):
+        x,y = (sum(c)/len(points) for c in zip(*points))
+        f = max(0,min(1,progress))
+        fill = [(x+(u-x)*f,y+(v-y)*f) for u,v in points]
+        self.patterned_shape(dst,"fx/warning_patterns",fill,f)
+        pg.draw.lines(dst,(144,45,66),True,points,3)
+        pg.draw.lines(dst,(204,228,232),True,points,1)
+        for (u,v),(x,y) in zip(points,points[1:]+points[:1]):
+            length = math.hypot(x-u,y-v)
+            if length>=12:
+                for d in range(6,int(length),12):
+                    t=d/length
+                    pg.draw.rect(dst,(244,255,255),(round(u+(x-u)*t),round(v+(y-v)*t),2,2))
+
+    def sentry_beam(self,dst,start,end,progress):
+        dx,dy = end[0]-start[0],end[1]-start[1]
+        length = max(1,math.hypot(dx,dy))
+        nx,ny = -dy*2/length,dx*2/length
+        points = [(start[0]+nx,start[1]+ny),(end[0]+nx,end[1]+ny),
+                  (end[0]-nx,end[1]-ny),(start[0]-nx,start[1]-ny)]
+        self.patterned_shape(dst,"fx/sentry_beam",points,progress,(231,66,74))
+        pg.draw.line(dst,(244,255,255),start,end,1)
+
     def cursor(self,dst,pos,state):
         key = "ui/reticle"
         entry = self.entries[key]

@@ -3,7 +3,7 @@ from pathlib import Path
 from sprites.blade import ANGLES as BLADE_CELS
 from sprites import architect, excavators, guard, hazards, interceptors, p2, press, ranged, scout, support
 from sprites import architect_attacks as attacks
-from sprites import shaft, shop_icons, instruments, cards, menus
+from sprites import shaft, shop_icons, instruments, cards, menus, combat_fx
 from sprites.service import body, arm, TIMES
 import math
 import json
@@ -62,7 +62,7 @@ def emit(key,size,pivot,times,paint,rows=("fixed",),**extras):
     path = OUT/(key+".png")
     path.parent.mkdir(parents=True,exist_ok=True)
     sheet.save(path)
-    if key=="ui/font" or key.split("/")[0] in ("world","player","enemies","weapons","loot","traps","boss") and not key.endswith("_master"):
+    if key=="ui/font" or key.split("/")[0] in ("world","player","enemies","weapons","loot","traps","boss","fx") and not key.endswith("_master"):
         target = path.with_name(path.stem+"_2x.png")
         sheet.resize((sheet.width*2,sheet.height*2),Image.Resampling.NEAREST).save(target)
         extras["double"] = target.relative_to(OUT).as_posix()
@@ -528,6 +528,7 @@ def main():
     instruments.export(emit)
     cards.export(emit)
     menus.export(emit)
+    combat_fx.export(emit)
     p2.export(emit,P)
     data = dict(palette=HEX,screen=[640,400],diamond=[48,24],
                 layout="Columns per row. Zero ms holds a static cell. Sockets indexed [row][frame].",

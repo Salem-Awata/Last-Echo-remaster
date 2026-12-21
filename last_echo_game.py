@@ -209,7 +209,9 @@ class Tower:
         if self.target:
             if math.dist((p.x,p.y),self.target)<.72 and not p.dash_time:
                 g.take_hit("turret",6)
-            g.effects.append(Effect(*self.target,DANGER,.72))
+            impact = Effect(*self.target,DANGER,.72)
+            impact.art_kind = "mortar_impact"
+            g.effects.append(impact)
             self.target = None
             self.timer = 3.5
         elif math.dist((self.x,self.y),(p.x,p.y)) < 4:
@@ -636,7 +638,9 @@ class Game:
                            elite=500 if enemy.kind=="architect" else 150 if enemy.elite else 0)
                 self.rewards.coins += player.bounty
                 self.rewards.drop(enemy.x, enemy.y)
-                self.effects.append(Effect(enemy.x, enemy.y, DANGER, 0.5, 0.4, 2.5))
+                burst = Effect(enemy.x, enemy.y, DANGER, 0.5, 0.4, 2.5)
+                burst.art_kind = "shutdown_small"
+                self.effects.append(burst)
 
     def trap_time(self):
         return (self.player.clock-self.started)/max(0.8, 3.0-.45*((self.wave-1)//5))
@@ -1132,7 +1136,10 @@ def draw_player(player, cam):
     x, y = actor_foot_anchor(player, cam)
     for tx, ty, life in player.dash_trail:
         px, py = render_world_to_screen(tx, ty, cam)
-        pygame.draw.line(screen,CYAN,(px,py),(px+3*s,py),2)
+        if steel:
+            steel.effect(screen,"fx/dash_wake",(px,py+cam.zoomed_half_height),1-life/.15,int(s))
+        else:
+            pygame.draw.line(screen,CYAN,(px,py),(px+3*s,py),2)
     if steel:
         phase = player.attack_elapsed / player.attack_duration
         active = None
@@ -1182,12 +1189,12 @@ def draw_enemy(enemy, cam, pose=None):
         progress = min(1.0, enemy.phase_time / windup)
         if enemy.kind=="borer":
             u,v = render_world_to_screen(*enemy.target,cam)
-            warning_ring(screen,(u,v+cam.zoomed_half_height),26*s,progress)
+            warning_ring(screen,(u,v+cam.zoomed_half_height),26*s,progress,steel)
         if enemy.kind=="ram":
             pygame.draw.circle(screen,DANGER,(x,y),round(4*s*(1+math.sin(30*progress))),2)
         points = [] if enemy.kind in ("borer","courier") else enemy_warning_points(enemy,cam)
         if len(points) > 2:
-            warning(screen,points,progress)
+            (steel.warning if steel else warning)(screen,points,progress)
             if steel and enemy.kind=="architect" and enemy.pattern!=3 and pose and pose.direction>=2:
                 rear_edge = points+[points[0]]
     elif steel and enemy.kind=="architect" and pose and pose.state=="attack":
@@ -1254,9 +1261,13 @@ def draw_enemy(enemy, cam, pose=None):
     if enemy.kind == "ranger" and getattr(enemy,"attack_phase","") == "attack":
         vx,vy = enemy.attack_facing
         end = render_world_to_screen(enemy.x+4.6*vx,enemy.y+4.6*vy,cam)
-        pygame.draw.line(screen,DANGER,lens or (x,y-round(cam.zoomed_half_height)),end,3)
-        if lens:
-            pygame.draw.line(screen,GUARD,lens,end,1)
+        if steel:
+            steel.sentry_beam(screen,lens or (x,y-round(cam.zoomed_half_height)),end,
+                             enemy.phase_time/ATTACK_PROFILES["ranger"][1])
+        else:
+            pygame.draw.line(screen,DANGER,lens or (x,y-round(cam.zoomed_half_height)),end,3)
+            if lens:
+                pygame.draw.line(screen,GUARD,lens,end,1)
     if enemy.health < enemy.max_health or enemy.elite:
         w = max(2, round(24 * s))
         h = max(2, round(3 * s))
@@ -1273,6 +1284,19 @@ def draw_enemy(enemy, cam, pose=None):
 def draw_effect(effect, cam):
     sx, sy = render_world_to_screen(effect.x, effect.y, cam)
     ratio = max(0.0, effect.life / effect.max_life)
+    if steel:
+        name = getattr(effect,"art_kind",None)
+        if name:
+            steel.effect(screen,"fx/"+name,(sx,sy+cam.zoomed_half_height),1-ratio,int(cam.zoom))
+        else:
+            # Existing generic cues retain their role colors in stepped sparks.
+            tone = effect.color if ratio>.5 else (135,167,184)
+            for i in range(4):
+                a = i*math.pi/2
+                d = max(3,round(effect.radius*cam.zoomed_half_width))
+                x,y = round(sx+d*math.cos(a)),round(sy+d*.5*math.sin(a))
+                pygame.draw.rect(screen,tone,(x,y,2,2))
+        return
     color = tuple(round(c * ratio) for c in effect.color)
     r = max(1, round(effect.radius * cam.zoomed_half_width))
     pygame.draw.circle(screen, color, (round(sx), round(sy)), r, 2)
@@ -1420,6 +1444,9 @@ def draw_render_item(item, cam, animations=None):
                 if item.data.kind=="architect":
                     steel.track_shadows(screen,item.foot_anchor,z)
             steel.draw_enemy(screen,item.foot_anchor,z,item.data)
+            if item.data.kind=="architect" and item.data.state=="die":
+                steel.effect(screen,"fx/shutdown_core",(item.foot_anchor[0],item.foot_anchor[1]-25*z),
+                             item.data.elapsed/DEATH_TIME["architect"],z)
         else:
             draw_enemy_pose(screen, item.data, *item.foot_anchor, cam.zoom)
 

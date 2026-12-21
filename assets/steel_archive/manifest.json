@@ -20809,7 +20809,581 @@
       ],
       "palette_version": 1,
       "mirror_allowed": false,
-      "hit_markers": []
+      "hit_markers": [],
+      "state": "icon",
+      "loop": false,
+      "priority": "P0",
+      "wired": true
+    },
+    "icons/reach": {
+      "path": "icons/reach.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "loop": false,
+      "priority": "P0",
+      "wired": true
+    },
+    "icons/sweep": {
+      "path": "icons/sweep.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "loop": false,
+      "priority": "P0",
+      "wired": true
+    },
+    "icons/fang": {
+      "path": "icons/fang.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "loop": false,
+      "priority": "P0",
+      "wired": true
+    },
+    "icons/crush": {
+      "path": "icons/crush.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "loop": false,
+      "priority": "P0",
+      "wired": true
+    },
+    "icons/cull": {
+      "path": "icons/cull.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "loop": false,
+      "priority": "P0",
+      "wired": true
+    },
+    "icons/refrain": {
+      "path": "icons/refrain.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "loop": false,
+      "priority": "P0",
+      "wired": true
+    },
+    "icons/heart": {
+      "path": "icons/heart.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "loop": false,
+      "priority": "P0",
+      "wired": true
+    },
+    "icons/guard": {
+      "path": "icons/guard.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "loop": false,
+      "priority": "P0",
+      "wired": true
+    },
+    "icons/phoenix": {
+      "path": "icons/phoenix.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "loop": false,
+      "priority": "P0",
+      "wired": true
+    },
+    "icons/stride": {
+      "path": "icons/stride.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "loop": false,
+      "priority": "P0",
+      "wired": true
+    },
+    "icons/lunge": {
+      "path": "icons/lunge.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "loop": false,
+      "priority": "P0",
+      "wired": true
+    },
+    "icons/reflex": {
+      "path": "icons/reflex.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "loop": false,
+      "priority": "P0",
+      "wired": true
+    },
+    "icons/afterimage": {
+      "path": "icons/afterimage.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "loop": false,
+      "priority": "P0",
+      "wired": true
+    },
+    "icons/rhythm": {
+      "path": "icons/rhythm.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "loop": false,
+      "priority": "P0",
+      "wired": true
+    },
+    "icons/tempo": {
+      "path": "icons/tempo.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "loop": false,
+      "priority": "P0",
+      "wired": true
+    },
+    "icons/mend": {
+      "path": "icons/mend.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "loop": false,
+      "priority": "P0",
+      "wired": true
+    },
+    "icons/toll": {
+      "path": "icons/toll.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "loop": false,
+      "priority": "P0",
+      "wired": true
+    },
+    "icons/repair": {
+      "path": "icons/repair.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "loop": false,
+      "priority": "P0",
+      "wired": true
+    },
+    "icons/overclock": {
+      "path": "icons/overclock.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "icon",
+      "loop": false,
+      "priority": "P0",
+      "wired": true
     },
     "world/shutter": {
       "path": "world/shutter.png",

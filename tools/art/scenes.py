@@ -350,7 +350,23 @@ def attack_scene(pattern,slot,i,rear=False):
     return Scene(f"{name}_{i+1}"+("_rear" if rear else ""),wave=5,setup=stage)
 
 
+CARDS = ("Edge Reach Sweep Fang Crush Cull Refrain Heart Guard Phoenix Stride Lunge "
+         "Reflex Afterimage Rhythm Tempo Mend Toll").split()
+
+
+def shop_page(page):
+    def setup(module, game, camera):
+        game.state = "shop"
+        game.shop_options = CARDS[3*page:3*page+3]
+        if page:
+            game.rewards.coins = 45
+            game.player.health -= 35
+    return Scene(f"shop_{page+1}",setup=setup)
+
+
 TASKS = {
+    "T12": Task(tuple(shop_page(i) for i in range(6)),
+                tuple("icons/"+name.lower() for name in CARDS+["Repair","Overclock"])),
     "T11": Task((Scene("archive",wave=1), Scene("furnace",wave=6), Scene("coolant",wave=11)),
                 tuple("sky/"+k for k in ("archive_shaft","gantry","cables","furnace_well",
                                         "coolant_well","vignette"))),

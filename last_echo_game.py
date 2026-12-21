@@ -1709,7 +1709,11 @@ def draw_shop(game):
         if not locked and rect.collidepoint(pointer()):
             pygame.draw.rect(screen,CYAN,rect,1)
         x,y=rect.centerx,rect.top
-        screen.blit(icon(key,accent),(x-8 if i<3 else rect.left+14,y+10 if i<3 else y+21))
+        pos = (x if i<3 else rect.left+22, y+18 if i<3 else y+29)
+        if steel:
+            steel.blit(screen,"icons/"+key.lower(),pos)
+        else:
+            screen.blit(icon(key,accent),(pos[0]-8,pos[1]-8))
         label("123HB"[i]+" / "+key,x,y+(39 if i<3 else 14),accent)
         desc=PERKS[key][2] if i<3 else ("Heal 30 HP" if i==3 else "+6 damage next sector")
         label(desc,x,y+(57 if i<3 else 29),ink)

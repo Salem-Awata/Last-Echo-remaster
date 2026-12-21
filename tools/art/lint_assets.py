@@ -91,6 +91,10 @@ for name in ("repair_kit","charge_cell","access_key"):
 for name in ("resonance","laminate","slipstream","magnet","health","speed","dash"):
     P2["icons/"+name] = (16,16,1,1,8,8)
 EXPECTED.update(P2)
+SHOP = ("reach sweep fang crush cull refrain heart guard phoenix stride lunge reflex "
+        "afterimage rhythm tempo mend toll repair overclock").split()
+for name in SHOP:
+    EXPECTED["icons/"+name] = (16,16,1,1,8,8)
 
 
 def require(ok,msg):
@@ -106,6 +110,7 @@ def main():
     doubles = {v["double"][:-4] for v in entries.values() if "double" in v}
     for group in (files-doubles,set(EXPECTED)):
         require(group==entries.keys(),f"manifest mismatch {group ^ entries.keys()}")
+    stamps = {}
     count = 0
     allowed = {p[:3] for p in P}
     for key,(w,h,n,m,x,y) in EXPECTED.items():
@@ -206,6 +211,20 @@ def main():
         require(len(a["sockets"])==m,key+" socket rows")
         with Image.open(OUT/a["path"]) as im:
             require(im.mode=="RGBA" and im.size==(w*n,h*m),key+" sheet size/mode")
+            if key.startswith("icons/"):
+                if key not in P2:
+                    require(a["wired"] is True and a["priority"]=="P0" and a["rows"]==["fixed"]
+                            and a["state"]=="icon" and a["loop"] is False
+                            and a["durations_ms"]==[0] and a["sockets"]==[[{}]]
+                            and not a["hit_markers"],key+" static shop metadata")
+                panel = Image.new("RGB",(16,16),P[1][:3])
+                panel.paste(im,mask=im.getchannel("A"))
+                gray = panel.convert("L").tobytes()
+                require(sum(v>=144 for v in gray)>=8,key+" faint stamp")
+                for other, values in stamps.items():
+                    require(sum(abs(u-v)>=60 for u,v in zip(gray,values))>=16,
+                            key+" too close in grayscale to "+other)
+                stamps[key] = gray
             if key.startswith("sky/"):
                 require(im.getchannel("A").getextrema()==((255,255) if w==640 else (0,255)),key+" coverage")
                 if w==320:

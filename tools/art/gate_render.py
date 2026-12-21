@@ -109,6 +109,18 @@ def screenshots(out, task, keys):
     for scene in task.scenes:
         with patch.object(art, "blit", trace):
             native = render(scene,overlay=out if task is scenes.TASKS["T10"] else None)
+        if task is scenes.TASKS["T12"]:
+            # Compare opaque pixels at each actual card, including locked services.
+            page = int(scene.name.split("_")[1])-1
+            cards = scenes.CARDS[3*page:3*page+3]+["Repair","Overclock"]
+            for i,(rect,name) in enumerate(zip(game.shop_buttons(),cards)):
+                x = rect.centerx-8 if i<3 else rect.left+14
+                y = rect.top+(10 if i<3 else 21)
+                tile = preview.cell("icons/"+name.lower())
+                crop = native.crop((x,y,x+16,y+16))
+                expected = crop.copy()
+                expected.paste(tile,(0,0),tile.getchannel("A"))
+                check(expected.tobytes()==crop.tobytes(),name+" icon position or overlap")
         presented(native)
         native.save(out / (scene.name + ".png"))
         native.convert("L").save(out / (scene.name + "_gray.png"))
@@ -134,6 +146,8 @@ def screenshots(out, task, keys):
                                     "\n".join(sorted(seen)) + "\n", encoding="utf8")
     check(all(": 0 unexpected," in line for line in counts), "Unexpected colors, see pixels.txt")
     check(seen, "No steel blits observed")
+    if task is scenes.TASKS["T12"]:
+        check(set(keys) == {k for k in seen if k.startswith("icons/")}, "Shop draw coverage")
     for key in keys:
         a = art.entries[key]
         for r in range(len(a["rows"])):
@@ -272,6 +286,21 @@ def shaft_boards(out):
         pic.convert("L").save(out/(name+"_layers_gray.png"))
 
 
+def shop_boards(out, keys):
+    gallery = list(keys)+["icons/"+k for k in
+                          ("resonance","laminate","slipstream","magnet","health","speed","dash")]
+    for zoom in (1,4):
+        h = 16*zoom+30
+        sheet = Image.new("RGBA",(9*90,3*h),preview.P[1])
+        for i,key in enumerate(gallery):
+            x,y = i%9*90+45,i//9*h
+            label = key.split("/")[-1].upper()
+            sheet.alpha_composite(preview.scale(preview.cell(key),zoom),(x-8*zoom,y+8))
+            preview.text(sheet,x-3*len(label),y+h-16,label,4 if i<20 else 12)
+        sheet.convert("RGB").save(out/f"icons_{zoom}x.png")
+        sheet.convert("L").save(out/f"icons_{zoom}x_gray.png")
+
+
 def boards(out, keys):
     import batch1_shots
     roster = out / "roster"
@@ -302,6 +331,8 @@ def boards(out, keys):
     lineup.convert("RGB").save(out / "lineup.png")
     lineup.convert("L").save(out / "lineup_gray.png")
     shadow.convert("RGB").save(out / "silhouettes.png")
+    if "icons/reach" in keys:
+        shop_boards(out,keys)
     if "sky/archive_shaft" in keys:
         shaft_boards(out)
     if "enemies/indexer_split" in keys and (out/"split_0.png").exists():

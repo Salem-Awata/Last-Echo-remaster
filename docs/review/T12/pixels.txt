@@ -1,0 +1,38 @@
+shop_1: 0 unexpected, 0 outside palette in full composite
+shop_2: 0 unexpected, 0 outside palette in full composite
+shop_3: 0 unexpected, 0 outside palette in full composite
+shop_4: 0 unexpected, 0 outside palette in full composite
+shop_5: 0 unexpected, 0 outside palette in full composite
+shop_6: 0 unexpected, 0 outside palette in full composite
+Direct steel blits
+enemies/fork_scout_move
+icons/afterimage
+icons/crush
+icons/cull
+icons/edge
+icons/fang
+icons/guard
+icons/heart
+icons/lunge
+icons/mend
+icons/overclock
+icons/phoenix
+icons/reach
+icons/reflex
+icons/refrain
+icons/repair
+icons/rhythm
+icons/stride
+icons/sweep
+icons/tempo
+icons/toll
+player/service_unit_spawn
+sky/archive_shaft
+sky/cables
+sky/gantry
+sky/vignette
+weapons/capacitor_blade
+weapons/forearm
+world/bulkhead
+world/contact_shadow
+world/tread

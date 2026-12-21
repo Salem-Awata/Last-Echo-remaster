@@ -61,7 +61,7 @@ def machine_scene(kind, state, elapsed=0, direction=0, name=None):
         if state=="surround":
             spots = [(-1.5,.75,0),(.75,-1.5,1),(1.25,1.25,2)]
         elif state in ("strike","warning"):
-            spots = [(-.91,.37,0)]
+            spots = [(-3.24,1.32,0)] if kind=="ranger" else [(-.91,.37,0)]
         else:
             game.player.x += 24
         for dx,dy,view in spots:
@@ -73,7 +73,7 @@ def machine_scene(kind, state, elapsed=0, direction=0, name=None):
             e.visual_direction = (1,0) if state in ("walk","surround") else (0,0)
             phases = {"strike":"attack","warning":"windup","attack":"attack","recover":"recover","windup":"windup"}
             e.attack_phase = phases.get(state,"ready")
-            e.attack_facing = (.926,-.378)
+            e.attack_facing = ((.926,-.378),(-.378,.926),(.378,-.926),(-.926,.378))[view]
             e.phase_time = elapsed
             e.hit_flash = .15-elapsed if state=="hurt" else 0
             game.enemies.append(e)
@@ -94,7 +94,38 @@ def machine_states(kind,wind,attack,recovery):
         ("hurt",.11,2,"settle"),("die",.19,1,"collapse"),("die",.37)))
 
 
+def mortar_scene(state, elapsed=0, name=None):
+    def stage(module, game, camera):
+        tower, = game.towers.values()
+        camera.center_on(tower.x,tower.y)
+        game.player.x,game.player.y = tower.x+2,tower.y-1
+        art = module.steel
+        art.observe(game,0)
+        if state in ("lock","fire"):
+            tower.timer = 0
+            tower.update(game,0)
+            art.observe(game,0)
+            game.player.y += 1
+            tower.update(game,1 if state=="fire" else elapsed)
+        if state in ("hurt","break","ruin"):
+            tower.hp = int(state=="hurt")
+            tower.timer = 1.5
+        art.observe(game,0)
+        game.player.clock += elapsed
+        game.enemies.clear()
+    return Scene("mortar_"+(name or state),wave=2,ticks=40,setup=stage)
+
+
 TASKS = {
+    "T03": Task(machine_states("ranger",.85,.18,1.2) + (
+        machine_scene("ranger","warning",.78,name="lane"),
+        machine_scene("ranger","strike",.02,name="line_shot"),
+        machine_scene("ranger","windup",.77,3,"rear_lock"),
+        mortar_scene("idle"),mortar_scene("lock",.87),mortar_scene("fire"),
+        mortar_scene("fire",.07,"recoil"),mortar_scene("hurt",.05),
+        mortar_scene("break",.21),mortar_scene("ruin",.6)),
+        tuple("enemies/optic_sentry_"+clip for clip in ("idle","move","windup","attack","hurt","death")) +
+        tuple("enemies/mortar_column_"+clip for clip in ("idle","lock","fire","hurt","break","ruin"))),
     "T02": Task(machine_states("brute",.80,.20,.85) +
                 (machine_scene("brute","warning",.72),machine_scene("brute","strike",.02),
                  machine_scene("brute","strike",.075,name="sweep"),

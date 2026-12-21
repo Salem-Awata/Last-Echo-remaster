@@ -140,8 +140,9 @@ def boards(out, keys):
         batch1_shots.silhouettes()
     # Compare one representative exposure per sheet at the same pixel pitch.
     samples = [(preview.UNIT, 0), ("enemies/fork_scout_idle", 0)]
-    samples += [(k, 0 if k == "loot/salvage_coin" else preview.INFO[k]["frames"] // 2)
-                for k in keys if k not in dict(samples)]
+    keyframes = {"loot/salvage_coin":0, "enemies/mortar_column_fire":0,
+                 "enemies/mortar_column_lock":4, "enemies/optic_sentry_windup":4}
+    samples += [(k, keyframes.get(k,preview.INFO[k]["frames"] // 2)) for k in keys if k not in dict(samples)]
     pics = [(key, preview.cell(key, i)) for key, i in samples]
     width = max(max(pic.width + 12, 6 * len(key.split("/")[-1]) + 12) for key, pic in pics)
     height = max(pic.height for _, pic in pics) + 32

@@ -1193,11 +1193,12 @@ def draw_enemy(enemy, cam, pose=None):
         pygame.draw.ellipse(screen,(19,23,37),shadow)
     if enemy.elite and not steel:
         pygame.draw.ellipse(screen,GUARD,shadow.inflate(8,4),2)
+    lens = None
     if steel and steel.has_enemy(enemy.kind):
         if pose is None:
             from last_echo.enemy_visuals import EnemyPose
             pose = EnemyPose(enemy.x,enemy.y,enemy.kind,getattr(enemy,"sprite_direction",0),"idle",0)
-        steel.draw_enemy(screen,(x,y),int(s),pose,enemy)
+        lens = steel.draw_enemy(screen,(x,y),int(s),pose,enemy)
     else:
         draw_enemy_sprite(screen, enemy, x, y, s, pose)
     if enemy.elite or enemy.health < enemy.max_health:
@@ -1213,7 +1214,9 @@ def draw_enemy(enemy, cam, pose=None):
     if enemy.kind == "ranger" and getattr(enemy,"attack_phase","") == "attack":
         vx,vy = enemy.attack_facing
         end = render_world_to_screen(enemy.x+4.6*vx,enemy.y+4.6*vy,cam)
-        pygame.draw.line(screen,DANGER,(x,y-round(cam.zoomed_half_height)),end,3)
+        pygame.draw.line(screen,DANGER,lens or (x,y-round(cam.zoomed_half_height)),end,3)
+        if lens:
+            pygame.draw.line(screen,GUARD,lens,end,1)
     if enemy.health < enemy.max_health or enemy.elite:
         w = max(2, round(24 * s))
         h = max(2, round(3 * s))
@@ -1255,8 +1258,11 @@ def build_render_queue(render_map, game, cam, debug=False):
         if on_screen(sx, sy, margin=max(120, math.ceil(70 * cam.zoom))):
             tower = game.towers.get((round((wx/HALF_WIDTH+wy/HALF_HEIGHT)/2),
                                      round((wy/HALF_HEIGHT-wx/HALF_WIDTH)/2)))
+            frame = tower.frame() if tower else None
+            if steel and tower:
+                frame = steel.mortar_frame(tower,frame)
             add(depth, PROP_LAYER, "prop", (wx, wy, kind, render_map.room_palettes.get((wx, wy), "cold"),
-                                           tower.frame() if tower else None),
+                                           frame),
                 (sx, sy + cam.zoomed_half_height))
 
     for enemy in game.enemies:
@@ -1340,6 +1346,10 @@ def draw_render_item(item, cam, animations=None):
         palette = item.data[3] if len(item.data) > 3 else "cold"
         sx, sy = projected_world(wx, wy, cam)
         if on_screen(sx, sy, margin=max(120, math.ceil(70 * cam.zoom))):
+            if steel and kind=="pillar" and isinstance(item.data[4],tuple):
+                key,index,flash = item.data[4]
+                steel.blit(screen,key,item.foot_anchor,int(cam.zoom),index,flash=flash)
+                return
             if kind == "pillar" and draw_tower(screen, round(sx), round(sy + cam.zoomed_half_height), cam.zoom, palette, item.data[4]):
                 return
             if kind != "pillar" and draw_moon_prop(screen, kind, sx, sy + cam.zoomed_half_height, cam.zoom, palette):

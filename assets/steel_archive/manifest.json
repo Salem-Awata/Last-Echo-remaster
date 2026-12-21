@@ -5342,6 +5342,1232 @@
       "wired": true,
       "double": "enemies/stack_press_death_2x.png"
     },
+    "enemies/optic_sentry_idle": {
+      "path": "enemies/optic_sentry_idle.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        210,
+        180,
+        200,
+        170
+      ],
+      "sockets": [
+        [
+          {
+            "lens": [
+              34,
+              16
+            ]
+          },
+          {
+            "lens": [
+              35,
+              15
+            ]
+          },
+          {
+            "lens": [
+              35,
+              16
+            ]
+          },
+          {
+            "lens": [
+              34,
+              17
+            ]
+          }
+        ],
+        [
+          {
+            "lens": [
+              34,
+              10
+            ]
+          },
+          {
+            "lens": [
+              35,
+              9
+            ]
+          },
+          {
+            "lens": [
+              35,
+              10
+            ]
+          },
+          {
+            "lens": [
+              34,
+              11
+            ]
+          }
+        ],
+        [
+          {
+            "lens": [
+              14,
+              16
+            ]
+          },
+          {
+            "lens": [
+              13,
+              15
+            ]
+          },
+          {
+            "lens": [
+              13,
+              16
+            ]
+          },
+          {
+            "lens": [
+              14,
+              17
+            ]
+          }
+        ],
+        [
+          {
+            "lens": [
+              14,
+              10
+            ]
+          },
+          {
+            "lens": [
+              13,
+              9
+            ]
+          },
+          {
+            "lens": [
+              13,
+              10
+            ]
+          },
+          {
+            "lens": [
+              14,
+              11
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": true,
+      "state": "idle",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/optic_sentry_idle_2x.png"
+    },
+    "enemies/optic_sentry_move": {
+      "path": "enemies/optic_sentry_move.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        90,
+        75,
+        95,
+        85,
+        80,
+        95
+      ],
+      "sockets": [
+        [
+          {
+            "lens": [
+              35,
+              16
+            ]
+          },
+          {
+            "lens": [
+              36,
+              15
+            ]
+          },
+          {
+            "lens": [
+              36,
+              14
+            ]
+          },
+          {
+            "lens": [
+              35,
+              17
+            ]
+          },
+          {
+            "lens": [
+              36,
+              15
+            ]
+          },
+          {
+            "lens": [
+              35,
+              14
+            ]
+          }
+        ],
+        [
+          {
+            "lens": [
+              35,
+              10
+            ]
+          },
+          {
+            "lens": [
+              36,
+              9
+            ]
+          },
+          {
+            "lens": [
+              36,
+              8
+            ]
+          },
+          {
+            "lens": [
+              35,
+              11
+            ]
+          },
+          {
+            "lens": [
+              36,
+              9
+            ]
+          },
+          {
+            "lens": [
+              35,
+              8
+            ]
+          }
+        ],
+        [
+          {
+            "lens": [
+              13,
+              16
+            ]
+          },
+          {
+            "lens": [
+              12,
+              15
+            ]
+          },
+          {
+            "lens": [
+              12,
+              14
+            ]
+          },
+          {
+            "lens": [
+              13,
+              17
+            ]
+          },
+          {
+            "lens": [
+              12,
+              15
+            ]
+          },
+          {
+            "lens": [
+              13,
+              14
+            ]
+          }
+        ],
+        [
+          {
+            "lens": [
+              13,
+              10
+            ]
+          },
+          {
+            "lens": [
+              12,
+              9
+            ]
+          },
+          {
+            "lens": [
+              12,
+              8
+            ]
+          },
+          {
+            "lens": [
+              13,
+              11
+            ]
+          },
+          {
+            "lens": [
+              12,
+              9
+            ]
+          },
+          {
+            "lens": [
+              13,
+              8
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": true,
+      "state": "move",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/optic_sentry_move_2x.png"
+    },
+    "enemies/optic_sentry_windup": {
+      "path": "enemies/optic_sentry_windup.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        145,
+        160,
+        160,
+        165,
+        220
+      ],
+      "sockets": [
+        [
+          {
+            "lens": [
+              33,
+              18
+            ]
+          },
+          {
+            "lens": [
+              36,
+              19
+            ]
+          },
+          {
+            "lens": [
+              39,
+              19
+            ]
+          },
+          {
+            "lens": [
+              42,
+              20
+            ]
+          },
+          {
+            "lens": [
+              44,
+              20
+            ]
+          }
+        ],
+        [
+          {
+            "lens": [
+              33,
+              12
+            ]
+          },
+          {
+            "lens": [
+              36,
+              13
+            ]
+          },
+          {
+            "lens": [
+              39,
+              13
+            ]
+          },
+          {
+            "lens": [
+              42,
+              14
+            ]
+          },
+          {
+            "lens": [
+              44,
+              14
+            ]
+          }
+        ],
+        [
+          {
+            "lens": [
+              15,
+              18
+            ]
+          },
+          {
+            "lens": [
+              12,
+              19
+            ]
+          },
+          {
+            "lens": [
+              9,
+              19
+            ]
+          },
+          {
+            "lens": [
+              6,
+              20
+            ]
+          },
+          {
+            "lens": [
+              4,
+              20
+            ]
+          }
+        ],
+        [
+          {
+            "lens": [
+              15,
+              12
+            ]
+          },
+          {
+            "lens": [
+              12,
+              13
+            ]
+          },
+          {
+            "lens": [
+              9,
+              13
+            ]
+          },
+          {
+            "lens": [
+              6,
+              14
+            ]
+          },
+          {
+            "lens": [
+              4,
+              14
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "windup",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/optic_sentry_windup_2x.png"
+    },
+    "enemies/optic_sentry_attack": {
+      "path": "enemies/optic_sentry_attack.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 3,
+      "durations_ms": [
+        45,
+        60,
+        75
+      ],
+      "sockets": [
+        [
+          {
+            "lens": [
+              42,
+              19
+            ]
+          },
+          {
+            "lens": [
+              35,
+              16
+            ]
+          },
+          {
+            "lens": [
+              34,
+              18
+            ]
+          }
+        ],
+        [
+          {
+            "lens": [
+              42,
+              13
+            ]
+          },
+          {
+            "lens": [
+              35,
+              10
+            ]
+          },
+          {
+            "lens": [
+              34,
+              12
+            ]
+          }
+        ],
+        [
+          {
+            "lens": [
+              6,
+              19
+            ]
+          },
+          {
+            "lens": [
+              13,
+              16
+            ]
+          },
+          {
+            "lens": [
+              14,
+              18
+            ]
+          }
+        ],
+        [
+          {
+            "lens": [
+              6,
+              13
+            ]
+          },
+          {
+            "lens": [
+              13,
+              10
+            ]
+          },
+          {
+            "lens": [
+              14,
+              12
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [
+        0
+      ],
+      "loop": false,
+      "state": "attack",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/optic_sentry_attack_2x.png"
+    },
+    "enemies/optic_sentry_hurt": {
+      "path": "enemies/optic_sentry_hurt.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 2,
+      "durations_ms": [
+        65,
+        85
+      ],
+      "sockets": [
+        [
+          {
+            "lens": [
+              28,
+              13
+            ]
+          },
+          {
+            "lens": [
+              32,
+              19
+            ]
+          }
+        ],
+        [
+          {
+            "lens": [
+              28,
+              7
+            ]
+          },
+          {
+            "lens": [
+              32,
+              13
+            ]
+          }
+        ],
+        [
+          {
+            "lens": [
+              20,
+              13
+            ]
+          },
+          {
+            "lens": [
+              16,
+              19
+            ]
+          }
+        ],
+        [
+          {
+            "lens": [
+              20,
+              7
+            ]
+          },
+          {
+            "lens": [
+              16,
+              13
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "hurt",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/optic_sentry_hurt_2x.png"
+    },
+    "enemies/optic_sentry_death": {
+      "path": "enemies/optic_sentry_death.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        45,
+        45,
+        55,
+        65,
+        75,
+        115
+      ],
+      "sockets": [
+        [
+          {
+            "lens": [
+              30,
+              14
+            ]
+          },
+          {
+            "lens": [
+              33,
+              20
+            ]
+          },
+          {
+            "lens": [
+              35,
+              25
+            ]
+          },
+          {
+            "lens": [
+              37,
+              32
+            ]
+          },
+          {
+            "lens": [
+              39,
+              35
+            ]
+          },
+          {
+            "lens": [
+              41,
+              35
+            ]
+          }
+        ],
+        [
+          {
+            "lens": [
+              30,
+              8
+            ]
+          },
+          {
+            "lens": [
+              33,
+              14
+            ]
+          },
+          {
+            "lens": [
+              35,
+              19
+            ]
+          },
+          {
+            "lens": [
+              37,
+              32
+            ]
+          },
+          {
+            "lens": [
+              39,
+              35
+            ]
+          },
+          {
+            "lens": [
+              41,
+              35
+            ]
+          }
+        ],
+        [
+          {
+            "lens": [
+              18,
+              14
+            ]
+          },
+          {
+            "lens": [
+              15,
+              20
+            ]
+          },
+          {
+            "lens": [
+              13,
+              25
+            ]
+          },
+          {
+            "lens": [
+              11,
+              32
+            ]
+          },
+          {
+            "lens": [
+              9,
+              35
+            ]
+          },
+          {
+            "lens": [
+              7,
+              35
+            ]
+          }
+        ],
+        [
+          {
+            "lens": [
+              18,
+              8
+            ]
+          },
+          {
+            "lens": [
+              15,
+              14
+            ]
+          },
+          {
+            "lens": [
+              13,
+              19
+            ]
+          },
+          {
+            "lens": [
+              11,
+              32
+            ]
+          },
+          {
+            "lens": [
+              9,
+              35
+            ]
+          },
+          {
+            "lens": [
+              7,
+              35
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "death",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/optic_sentry_death_2x.png"
+    },
+    "enemies/mortar_column_idle": {
+      "path": "enemies/mortar_column_idle.png",
+      "cell": [
+        48,
+        72
+      ],
+      "pivot": [
+        24,
+        60
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 8,
+      "durations_ms": [
+        160,
+        160,
+        160,
+        160,
+        160,
+        160,
+        160,
+        160
+      ],
+      "sockets": [
+        [
+          {
+            "bore": [
+              24,
+              21
+            ]
+          },
+          {
+            "bore": [
+              24,
+              20
+            ]
+          },
+          {
+            "bore": [
+              24,
+              19
+            ]
+          },
+          {
+            "bore": [
+              24,
+              18
+            ]
+          },
+          {
+            "bore": [
+              24,
+              19
+            ]
+          },
+          {
+            "bore": [
+              24,
+              20
+            ]
+          },
+          {
+            "bore": [
+              24,
+              21
+            ]
+          },
+          {
+            "bore": [
+              24,
+              22
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": true,
+      "state": "idle",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/mortar_column_idle_2x.png"
+    },
+    "enemies/mortar_column_lock": {
+      "path": "enemies/mortar_column_lock.png",
+      "cell": [
+        48,
+        72
+      ],
+      "pivot": [
+        24,
+        60
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        200,
+        200,
+        200,
+        200,
+        200
+      ],
+      "sockets": [
+        [
+          {
+            "bore": [
+              24,
+              20
+            ]
+          },
+          {
+            "bore": [
+              24,
+              18
+            ]
+          },
+          {
+            "bore": [
+              24,
+              15
+            ]
+          },
+          {
+            "bore": [
+              24,
+              12
+            ]
+          },
+          {
+            "bore": [
+              24,
+              9
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": false,
+      "state": "lock",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/mortar_column_lock_2x.png"
+    },
+    "enemies/mortar_column_fire": {
+      "path": "enemies/mortar_column_fire.png",
+      "cell": [
+        48,
+        72
+      ],
+      "pivot": [
+        24,
+        60
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 3,
+      "durations_ms": [
+        45,
+        65,
+        90
+      ],
+      "sockets": [
+        [
+          {
+            "bore": [
+              24,
+              16
+            ]
+          },
+          {
+            "bore": [
+              24,
+              23
+            ]
+          },
+          {
+            "bore": [
+              24,
+              20
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [
+        0
+      ],
+      "loop": false,
+      "state": "fire",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/mortar_column_fire_2x.png"
+    },
+    "enemies/mortar_column_hurt": {
+      "path": "enemies/mortar_column_hurt.png",
+      "cell": [
+        48,
+        72
+      ],
+      "pivot": [
+        24,
+        60
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 2,
+      "durations_ms": [
+        60,
+        90
+      ],
+      "sockets": [
+        [
+          {
+            "bore": [
+              21,
+              18
+            ]
+          },
+          {
+            "bore": [
+              25,
+              22
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": false,
+      "state": "hurt",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/mortar_column_hurt_2x.png"
+    },
+    "enemies/mortar_column_break": {
+      "path": "enemies/mortar_column_break.png",
+      "cell": [
+        48,
+        72
+      ],
+      "pivot": [
+        24,
+        60
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        45,
+        50,
+        60,
+        65,
+        80,
+        100
+      ],
+      "sockets": [
+        [
+          {
+            "bore": [
+              22,
+              17
+            ]
+          },
+          {
+            "bore": [
+              26,
+              24
+            ]
+          },
+          {
+            "bore": [
+              21,
+              31
+            ]
+          },
+          {
+            "bore": [
+              28,
+              38
+            ]
+          },
+          {
+            "bore": [
+              30,
+              45
+            ]
+          },
+          {
+            "bore": [
+              32,
+              52
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": false,
+      "state": "break",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/mortar_column_break_2x.png"
+    },
+    "enemies/mortar_column_ruin": {
+      "path": "enemies/mortar_column_ruin.png",
+      "cell": [
+        48,
+        72
+      ],
+      "pivot": [
+        24,
+        60
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": false,
+      "state": "ruin",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/mortar_column_ruin_2x.png"
+    },
     "weapons/capacitor_blade_master": {
       "path": "weapons/capacitor_blade_master.png",
       "cell": [

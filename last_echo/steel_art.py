@@ -8,7 +8,9 @@ import pygame as pg
 ROOT = Path(__file__).resolve().parents[1]/"assets/steel_archive"
 BLADE = "weapons/capacitor_blade"
 SLASH = "weapons/cut_1"
-ENEMY_KITS = {"stalker": "enemies/fork_scout_", "brute": "enemies/stack_press_"}
+ENEMY_KITS = {"stalker": "enemies/fork_scout_", "brute": "enemies/stack_press_",
+              "ranger": "enemies/optic_sentry_"}
+MORTAR = "enemies/mortar_column_"
 ENEMY_CLIPS = {"idle":"idle", "walk":"move", "windup":"windup", "attack":"attack",
                "recover":"attack", "hurt":"hurt", "die":"death"}
 BADGE = "enemies/elite_badge"
@@ -115,6 +117,29 @@ class SteelArt:
                 self.death_start = pg.time.get_ticks()/1000
             self.dead += dt
         self.age = p.clock-game.started
+        # Track all pillars, even off camera. Keep the simulation and Tower.frame
+        # untouched. A cancelled lock has no cooldown reset and never fires.
+        previous = getattr(self,"pillars",{})
+        self.pillars = {}
+        for tower in getattr(game,"towers",{}).values():
+            hp,timer,clip,start = previous.get(tower,(tower.hp,tower.timer,None,0))
+            if tower.hp < hp:
+                clip,start = ("hurt" if tower.hp else "break"),p.clock
+            elif tower.timer>3 and timer<=1 and not tower.target:
+                clip,start = "fire",p.clock
+            self.pillars[tower] = tower.hp,tower.timer,clip,start
+
+    def mortar_frame(self,tower,slot):
+        from last_echo.assets_config import TOWER_RUIN
+        _,_,clip,start = getattr(self,"pillars",{}).get(tower,(0,0,None,0))
+        elapsed = self.subject.clock-start if clip else 0
+        if clip and elapsed*1000 < sum(self.entries[MORTAR+clip]["durations_ms"]):
+            return MORTAR+clip,self.frame(MORTAR+clip,elapsed),clip=="hurt" and elapsed<.034
+        if slot==TOWER_RUIN:
+            return MORTAR+"ruin",0,False
+        if slot is not None:
+            return MORTAR+"lock",self.frame(MORTAR+"lock",progress=1-tower.timer),False
+        return MORTAR+"idle",self.frame(MORTAR+"idle",pg.time.get_ticks()/1000),False
 
     def pose(self,p):
         if p.health<=0:
@@ -216,6 +241,11 @@ class SteelArt:
     def draw_enemy(self,dst,pos,z,pose,enemy=None):
         key,i,row,flash = self.enemy_frame(pose,enemy)
         self.blit(dst,key,pos,z,i,row,flash=flash)
+        if pose.kind=="ranger":
+            a = self.entries[key]
+            x,y = origin(pos,a["pivot"],z)
+            u,v = a["sockets"][row][i]["lens"]
+            return x+u*z,y+v*z
 
     def elite_badge(self,dst,pos,z):
         self.blit(dst,BADGE,pos,z,self.frame(BADGE,getattr(self,"age",0)))

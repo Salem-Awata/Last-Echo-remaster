@@ -1,0 +1,62 @@
+relay_idle: 0 unexpected, 120049 outside palette in full composite
+relay_walk: 0 unexpected, 120049 outside palette in full composite
+relay_windup: 0 unexpected, 120049 outside palette in full composite
+relay_attack: 0 unexpected, 120049 outside palette in full composite
+relay_recover: 0 unexpected, 120049 outside palette in full composite
+relay_flash: 0 unexpected, 120049 outside palette in full composite
+relay_hurt: 0 unexpected, 120049 outside palette in full composite
+relay_settle: 0 unexpected, 120049 outside palette in full composite
+relay_collapse: 0 unexpected, 120049 outside palette in full composite
+relay_die: 0 unexpected, 120049 outside palette in full composite
+dispatch_idle: 0 unexpected, 120049 outside palette in full composite
+dispatch_walk: 0 unexpected, 120049 outside palette in full composite
+dispatch_windup: 0 unexpected, 120049 outside palette in full composite
+dispatch_attack: 0 unexpected, 120049 outside palette in full composite
+dispatch_recover: 0 unexpected, 120049 outside palette in full composite
+dispatch_flash: 0 unexpected, 120049 outside palette in full composite
+dispatch_hurt: 0 unexpected, 120049 outside palette in full composite
+dispatch_settle: 0 unexpected, 120049 outside palette in full composite
+dispatch_collapse: 0 unexpected, 120049 outside palette in full composite
+dispatch_die: 0 unexpected, 120049 outside palette in full composite
+heal_ready: 0 unexpected, 120121 outside palette in full composite
+heal_group: 0 unexpected, 120191 outside palette in full composite
+support_cover: 0 unexpected, 120049 outside palette in full composite
+heal_1: 0 unexpected, 120121 outside palette in full composite
+heal_2: 0 unexpected, 120121 outside palette in full composite
+heal_3: 0 unexpected, 120121 outside palette in full composite
+heal_4: 0 unexpected, 120121 outside palette in full composite
+heal_5: 0 unexpected, 120121 outside palette in full composite
+flee_1: 0 unexpected, 120049 outside palette in full composite
+flee_2: 0 unexpected, 120049 outside palette in full composite
+flee_3: 0 unexpected, 120049 outside palette in full composite
+flee_4: 0 unexpected, 120049 outside palette in full composite
+flee_5: 0 unexpected, 120049 outside palette in full composite
+depart_1: 0 unexpected, 120049 outside palette in full composite
+depart_2: 0 unexpected, 120049 outside palette in full composite
+depart_3: 0 unexpected, 120049 outside palette in full composite
+depart_4: 0 unexpected, 120049 outside palette in full composite
+depart_5: 0 unexpected, 120049 outside palette in full composite
+Direct steel blits
+enemies/dispatch_unit_attack
+enemies/dispatch_unit_death
+enemies/dispatch_unit_escape
+enemies/dispatch_unit_hurt
+enemies/dispatch_unit_idle
+enemies/dispatch_unit_move
+enemies/dispatch_unit_windup
+enemies/fork_scout_move
+enemies/indexer_move
+enemies/relay_attack
+enemies/relay_death
+enemies/relay_heal
+enemies/relay_hurt
+enemies/relay_idle
+enemies/relay_move
+enemies/relay_windup
+player/service_unit_idle
+ui/reticle
+weapons/capacitor_blade
+weapons/forearm
+world/bulkhead
+world/contact_shadow
+world/tread

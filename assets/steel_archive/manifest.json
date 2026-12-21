@@ -5342,6 +5342,2070 @@
       "wired": true,
       "double": "enemies/stack_press_death_2x.png"
     },
+    "enemies/relay_idle": {
+      "path": "enemies/relay_idle.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        180,
+        180,
+        210,
+        190
+      ],
+      "sockets": [
+        [
+          {
+            "antenna": [
+              24,
+              11
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              8
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              8
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              10
+            ]
+          }
+        ],
+        [
+          {
+            "antenna": [
+              24,
+              11
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              8
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              8
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              10
+            ]
+          }
+        ],
+        [
+          {
+            "antenna": [
+              24,
+              11
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              8
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              8
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              10
+            ]
+          }
+        ],
+        [
+          {
+            "antenna": [
+              24,
+              11
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              8
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              8
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              10
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": true,
+      "state": "idle",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/relay_idle_2x.png"
+    },
+    "enemies/relay_move": {
+      "path": "enemies/relay_move.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        95,
+        100,
+        95,
+        110
+      ],
+      "sockets": [
+        [
+          {
+            "antenna": [
+              25,
+              10
+            ]
+          },
+          {
+            "antenna": [
+              27,
+              9
+            ]
+          },
+          {
+            "antenna": [
+              28,
+              9
+            ]
+          },
+          {
+            "antenna": [
+              26,
+              11
+            ]
+          }
+        ],
+        [
+          {
+            "antenna": [
+              25,
+              10
+            ]
+          },
+          {
+            "antenna": [
+              27,
+              9
+            ]
+          },
+          {
+            "antenna": [
+              28,
+              9
+            ]
+          },
+          {
+            "antenna": [
+              26,
+              11
+            ]
+          }
+        ],
+        [
+          {
+            "antenna": [
+              23,
+              10
+            ]
+          },
+          {
+            "antenna": [
+              21,
+              9
+            ]
+          },
+          {
+            "antenna": [
+              20,
+              9
+            ]
+          },
+          {
+            "antenna": [
+              22,
+              11
+            ]
+          }
+        ],
+        [
+          {
+            "antenna": [
+              23,
+              10
+            ]
+          },
+          {
+            "antenna": [
+              21,
+              9
+            ]
+          },
+          {
+            "antenna": [
+              20,
+              9
+            ]
+          },
+          {
+            "antenna": [
+              22,
+              11
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": true,
+      "state": "move",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/relay_move_2x.png"
+    },
+    "enemies/relay_windup": {
+      "path": "enemies/relay_windup.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        140,
+        125,
+        120,
+        105,
+        110
+      ],
+      "sockets": [
+        [
+          {
+            "antenna": [
+              24,
+              12
+            ]
+          },
+          {
+            "antenna": [
+              23,
+              10
+            ]
+          },
+          {
+            "antenna": [
+              22,
+              8
+            ]
+          },
+          {
+            "antenna": [
+              22,
+              6
+            ]
+          },
+          {
+            "antenna": [
+              21,
+              4
+            ]
+          }
+        ],
+        [
+          {
+            "antenna": [
+              24,
+              12
+            ]
+          },
+          {
+            "antenna": [
+              23,
+              10
+            ]
+          },
+          {
+            "antenna": [
+              22,
+              8
+            ]
+          },
+          {
+            "antenna": [
+              22,
+              6
+            ]
+          },
+          {
+            "antenna": [
+              21,
+              4
+            ]
+          }
+        ],
+        [
+          {
+            "antenna": [
+              24,
+              12
+            ]
+          },
+          {
+            "antenna": [
+              25,
+              10
+            ]
+          },
+          {
+            "antenna": [
+              26,
+              8
+            ]
+          },
+          {
+            "antenna": [
+              26,
+              6
+            ]
+          },
+          {
+            "antenna": [
+              27,
+              4
+            ]
+          }
+        ],
+        [
+          {
+            "antenna": [
+              24,
+              12
+            ]
+          },
+          {
+            "antenna": [
+              25,
+              10
+            ]
+          },
+          {
+            "antenna": [
+              26,
+              8
+            ]
+          },
+          {
+            "antenna": [
+              26,
+              6
+            ]
+          },
+          {
+            "antenna": [
+              27,
+              4
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "windup",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/relay_windup_2x.png"
+    },
+    "enemies/relay_attack": {
+      "path": "enemies/relay_attack.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        45,
+        45,
+        50,
+        60
+      ],
+      "sockets": [
+        [
+          {
+            "antenna": [
+              29,
+              10
+            ]
+          },
+          {
+            "antenna": [
+              27,
+              9
+            ]
+          },
+          {
+            "antenna": [
+              25,
+              9
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              10
+            ]
+          }
+        ],
+        [
+          {
+            "antenna": [
+              29,
+              10
+            ]
+          },
+          {
+            "antenna": [
+              27,
+              9
+            ]
+          },
+          {
+            "antenna": [
+              25,
+              9
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              10
+            ]
+          }
+        ],
+        [
+          {
+            "antenna": [
+              19,
+              10
+            ]
+          },
+          {
+            "antenna": [
+              21,
+              9
+            ]
+          },
+          {
+            "antenna": [
+              23,
+              9
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              10
+            ]
+          }
+        ],
+        [
+          {
+            "antenna": [
+              19,
+              10
+            ]
+          },
+          {
+            "antenna": [
+              21,
+              9
+            ]
+          },
+          {
+            "antenna": [
+              23,
+              9
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              10
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [
+        0
+      ],
+      "loop": false,
+      "state": "attack",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/relay_attack_2x.png"
+    },
+    "enemies/relay_hurt": {
+      "path": "enemies/relay_hurt.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 2,
+      "durations_ms": [
+        65,
+        85
+      ],
+      "sockets": [
+        [
+          {
+            "antenna": [
+              19,
+              14
+            ]
+          },
+          {
+            "antenna": [
+              22,
+              11
+            ]
+          }
+        ],
+        [
+          {
+            "antenna": [
+              19,
+              14
+            ]
+          },
+          {
+            "antenna": [
+              22,
+              11
+            ]
+          }
+        ],
+        [
+          {
+            "antenna": [
+              29,
+              14
+            ]
+          },
+          {
+            "antenna": [
+              26,
+              11
+            ]
+          }
+        ],
+        [
+          {
+            "antenna": [
+              29,
+              14
+            ]
+          },
+          {
+            "antenna": [
+              26,
+              11
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "hurt",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/relay_hurt_2x.png"
+    },
+    "enemies/relay_death": {
+      "path": "enemies/relay_death.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        45,
+        55,
+        60,
+        65,
+        75,
+        100
+      ],
+      "sockets": [
+        [
+          {
+            "antenna": [
+              21,
+              14
+            ]
+          },
+          {
+            "antenna": [
+              23,
+              18
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              23
+            ]
+          },
+          {
+            "antenna": [
+              23,
+              24
+            ]
+          },
+          {
+            "antenna": [
+              22,
+              26
+            ]
+          },
+          {
+            "antenna": [
+              21,
+              28
+            ]
+          }
+        ],
+        [
+          {
+            "antenna": [
+              21,
+              14
+            ]
+          },
+          {
+            "antenna": [
+              23,
+              18
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              23
+            ]
+          },
+          {
+            "antenna": [
+              23,
+              24
+            ]
+          },
+          {
+            "antenna": [
+              22,
+              26
+            ]
+          },
+          {
+            "antenna": [
+              21,
+              28
+            ]
+          }
+        ],
+        [
+          {
+            "antenna": [
+              27,
+              14
+            ]
+          },
+          {
+            "antenna": [
+              25,
+              18
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              23
+            ]
+          },
+          {
+            "antenna": [
+              25,
+              24
+            ]
+          },
+          {
+            "antenna": [
+              26,
+              26
+            ]
+          },
+          {
+            "antenna": [
+              27,
+              28
+            ]
+          }
+        ],
+        [
+          {
+            "antenna": [
+              27,
+              14
+            ]
+          },
+          {
+            "antenna": [
+              25,
+              18
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              23
+            ]
+          },
+          {
+            "antenna": [
+              25,
+              24
+            ]
+          },
+          {
+            "antenna": [
+              26,
+              26
+            ]
+          },
+          {
+            "antenna": [
+              27,
+              28
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "death",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/relay_death_2x.png"
+    },
+    "enemies/relay_heal": {
+      "path": "enemies/relay_heal.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        50,
+        50,
+        50,
+        50,
+        50
+      ],
+      "sockets": [
+        [
+          {
+            "antenna": [
+              24,
+              10
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              7
+            ]
+          },
+          {
+            "antenna": [
+              25,
+              4
+            ]
+          },
+          {
+            "antenna": [
+              26,
+              6
+            ]
+          },
+          {
+            "antenna": [
+              25,
+              9
+            ]
+          }
+        ],
+        [
+          {
+            "antenna": [
+              24,
+              10
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              7
+            ]
+          },
+          {
+            "antenna": [
+              25,
+              4
+            ]
+          },
+          {
+            "antenna": [
+              26,
+              6
+            ]
+          },
+          {
+            "antenna": [
+              25,
+              9
+            ]
+          }
+        ],
+        [
+          {
+            "antenna": [
+              24,
+              10
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              7
+            ]
+          },
+          {
+            "antenna": [
+              23,
+              4
+            ]
+          },
+          {
+            "antenna": [
+              22,
+              6
+            ]
+          },
+          {
+            "antenna": [
+              23,
+              9
+            ]
+          }
+        ],
+        [
+          {
+            "antenna": [
+              24,
+              10
+            ]
+          },
+          {
+            "antenna": [
+              24,
+              7
+            ]
+          },
+          {
+            "antenna": [
+              23,
+              4
+            ]
+          },
+          {
+            "antenna": [
+              22,
+              6
+            ]
+          },
+          {
+            "antenna": [
+              23,
+              9
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "heal",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/relay_heal_2x.png"
+    },
+    "enemies/dispatch_unit_idle": {
+      "path": "enemies/dispatch_unit_idle.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        185,
+        195,
+        210,
+        180
+      ],
+      "sockets": [
+        [
+          {
+            "case": [
+              16,
+              25
+            ]
+          },
+          {
+            "case": [
+              15,
+              24
+            ]
+          },
+          {
+            "case": [
+              16,
+              23
+            ]
+          },
+          {
+            "case": [
+              17,
+              24
+            ]
+          }
+        ],
+        [
+          {
+            "case": [
+              18,
+              26
+            ]
+          },
+          {
+            "case": [
+              17,
+              25
+            ]
+          },
+          {
+            "case": [
+              18,
+              24
+            ]
+          },
+          {
+            "case": [
+              19,
+              25
+            ]
+          }
+        ],
+        [
+          {
+            "case": [
+              32,
+              25
+            ]
+          },
+          {
+            "case": [
+              33,
+              24
+            ]
+          },
+          {
+            "case": [
+              32,
+              23
+            ]
+          },
+          {
+            "case": [
+              31,
+              24
+            ]
+          }
+        ],
+        [
+          {
+            "case": [
+              30,
+              26
+            ]
+          },
+          {
+            "case": [
+              31,
+              25
+            ]
+          },
+          {
+            "case": [
+              30,
+              24
+            ]
+          },
+          {
+            "case": [
+              29,
+              25
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": true,
+      "state": "idle",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/dispatch_unit_idle_2x.png"
+    },
+    "enemies/dispatch_unit_move": {
+      "path": "enemies/dispatch_unit_move.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 8,
+      "durations_ms": [
+        70,
+        65,
+        70,
+        75,
+        70,
+        65,
+        70,
+        75
+      ],
+      "sockets": [
+        [
+          {
+            "case": [
+              14,
+              24
+            ]
+          },
+          {
+            "case": [
+              16,
+              26
+            ]
+          },
+          {
+            "case": [
+              17,
+              25
+            ]
+          },
+          {
+            "case": [
+              18,
+              23
+            ]
+          },
+          {
+            "case": [
+              18,
+              24
+            ]
+          },
+          {
+            "case": [
+              17,
+              26
+            ]
+          },
+          {
+            "case": [
+              15,
+              25
+            ]
+          },
+          {
+            "case": [
+              14,
+              23
+            ]
+          }
+        ],
+        [
+          {
+            "case": [
+              16,
+              25
+            ]
+          },
+          {
+            "case": [
+              18,
+              27
+            ]
+          },
+          {
+            "case": [
+              19,
+              26
+            ]
+          },
+          {
+            "case": [
+              20,
+              24
+            ]
+          },
+          {
+            "case": [
+              20,
+              25
+            ]
+          },
+          {
+            "case": [
+              19,
+              27
+            ]
+          },
+          {
+            "case": [
+              17,
+              26
+            ]
+          },
+          {
+            "case": [
+              16,
+              24
+            ]
+          }
+        ],
+        [
+          {
+            "case": [
+              34,
+              24
+            ]
+          },
+          {
+            "case": [
+              32,
+              26
+            ]
+          },
+          {
+            "case": [
+              31,
+              25
+            ]
+          },
+          {
+            "case": [
+              30,
+              23
+            ]
+          },
+          {
+            "case": [
+              30,
+              24
+            ]
+          },
+          {
+            "case": [
+              31,
+              26
+            ]
+          },
+          {
+            "case": [
+              33,
+              25
+            ]
+          },
+          {
+            "case": [
+              34,
+              23
+            ]
+          }
+        ],
+        [
+          {
+            "case": [
+              32,
+              25
+            ]
+          },
+          {
+            "case": [
+              30,
+              27
+            ]
+          },
+          {
+            "case": [
+              29,
+              26
+            ]
+          },
+          {
+            "case": [
+              28,
+              24
+            ]
+          },
+          {
+            "case": [
+              28,
+              25
+            ]
+          },
+          {
+            "case": [
+              29,
+              27
+            ]
+          },
+          {
+            "case": [
+              31,
+              26
+            ]
+          },
+          {
+            "case": [
+              32,
+              24
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": true,
+      "state": "move",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/dispatch_unit_move_2x.png"
+    },
+    "enemies/dispatch_unit_windup": {
+      "path": "enemies/dispatch_unit_windup.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 3,
+      "durations_ms": [
+        130,
+        110,
+        140
+      ],
+      "sockets": [
+        [
+          {
+            "case": [
+              16,
+              26
+            ]
+          },
+          {
+            "case": [
+              17,
+              27
+            ]
+          },
+          {
+            "case": [
+              18,
+              28
+            ]
+          }
+        ],
+        [
+          {
+            "case": [
+              18,
+              27
+            ]
+          },
+          {
+            "case": [
+              19,
+              28
+            ]
+          },
+          {
+            "case": [
+              20,
+              29
+            ]
+          }
+        ],
+        [
+          {
+            "case": [
+              32,
+              26
+            ]
+          },
+          {
+            "case": [
+              31,
+              27
+            ]
+          },
+          {
+            "case": [
+              30,
+              28
+            ]
+          }
+        ],
+        [
+          {
+            "case": [
+              30,
+              27
+            ]
+          },
+          {
+            "case": [
+              29,
+              28
+            ]
+          },
+          {
+            "case": [
+              28,
+              29
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "windup",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/dispatch_unit_windup_2x.png"
+    },
+    "enemies/dispatch_unit_attack": {
+      "path": "enemies/dispatch_unit_attack.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        55,
+        65,
+        70,
+        90
+      ],
+      "sockets": [
+        [
+          {
+            "case": [
+              14,
+              24
+            ]
+          },
+          {
+            "case": [
+              13,
+              21
+            ]
+          },
+          {
+            "case": [
+              15,
+              23
+            ]
+          },
+          {
+            "case": [
+              17,
+              26
+            ]
+          }
+        ],
+        [
+          {
+            "case": [
+              16,
+              25
+            ]
+          },
+          {
+            "case": [
+              15,
+              22
+            ]
+          },
+          {
+            "case": [
+              17,
+              24
+            ]
+          },
+          {
+            "case": [
+              19,
+              27
+            ]
+          }
+        ],
+        [
+          {
+            "case": [
+              34,
+              24
+            ]
+          },
+          {
+            "case": [
+              35,
+              21
+            ]
+          },
+          {
+            "case": [
+              33,
+              23
+            ]
+          },
+          {
+            "case": [
+              31,
+              26
+            ]
+          }
+        ],
+        [
+          {
+            "case": [
+              32,
+              25
+            ]
+          },
+          {
+            "case": [
+              33,
+              22
+            ]
+          },
+          {
+            "case": [
+              31,
+              24
+            ]
+          },
+          {
+            "case": [
+              29,
+              27
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "attack",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/dispatch_unit_attack_2x.png"
+    },
+    "enemies/dispatch_unit_hurt": {
+      "path": "enemies/dispatch_unit_hurt.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 2,
+      "durations_ms": [
+        65,
+        85
+      ],
+      "sockets": [
+        [
+          {
+            "case": [
+              14,
+              27
+            ]
+          },
+          {
+            "case": [
+              15,
+              26
+            ]
+          }
+        ],
+        [
+          {
+            "case": [
+              16,
+              28
+            ]
+          },
+          {
+            "case": [
+              17,
+              27
+            ]
+          }
+        ],
+        [
+          {
+            "case": [
+              34,
+              27
+            ]
+          },
+          {
+            "case": [
+              33,
+              26
+            ]
+          }
+        ],
+        [
+          {
+            "case": [
+              32,
+              28
+            ]
+          },
+          {
+            "case": [
+              31,
+              27
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "hurt",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/dispatch_unit_hurt_2x.png"
+    },
+    "enemies/dispatch_unit_death": {
+      "path": "enemies/dispatch_unit_death.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        45,
+        55,
+        60,
+        65,
+        75,
+        100
+      ],
+      "sockets": [
+        [
+          {
+            "case": [
+              15,
+              26
+            ]
+          },
+          {
+            "case": [
+              13,
+              28
+            ]
+          },
+          {
+            "case": [
+              12,
+              33
+            ]
+          },
+          {
+            "case": [
+              11,
+              33
+            ]
+          },
+          {
+            "case": [
+              10,
+              33
+            ]
+          },
+          {
+            "case": [
+              9,
+              33
+            ]
+          }
+        ],
+        [
+          {
+            "case": [
+              17,
+              27
+            ]
+          },
+          {
+            "case": [
+              15,
+              29
+            ]
+          },
+          {
+            "case": [
+              12,
+              33
+            ]
+          },
+          {
+            "case": [
+              11,
+              33
+            ]
+          },
+          {
+            "case": [
+              10,
+              33
+            ]
+          },
+          {
+            "case": [
+              9,
+              33
+            ]
+          }
+        ],
+        [
+          {
+            "case": [
+              33,
+              26
+            ]
+          },
+          {
+            "case": [
+              35,
+              28
+            ]
+          },
+          {
+            "case": [
+              36,
+              33
+            ]
+          },
+          {
+            "case": [
+              37,
+              33
+            ]
+          },
+          {
+            "case": [
+              38,
+              33
+            ]
+          },
+          {
+            "case": [
+              39,
+              33
+            ]
+          }
+        ],
+        [
+          {
+            "case": [
+              31,
+              27
+            ]
+          },
+          {
+            "case": [
+              33,
+              29
+            ]
+          },
+          {
+            "case": [
+              36,
+              33
+            ]
+          },
+          {
+            "case": [
+              37,
+              33
+            ]
+          },
+          {
+            "case": [
+              38,
+              33
+            ]
+          },
+          {
+            "case": [
+              39,
+              33
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "death",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/dispatch_unit_death_2x.png"
+    },
+    "enemies/dispatch_unit_escape": {
+      "path": "enemies/dispatch_unit_escape.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        40
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        70,
+        80,
+        85,
+        85,
+        80
+      ],
+      "sockets": [
+        [
+          {
+            "case": [
+              16,
+              26
+            ]
+          },
+          {
+            "case": [
+              17,
+              21
+            ]
+          },
+          {
+            "case": [
+              17,
+              15
+            ]
+          },
+          {
+            "case": [
+              17,
+              10
+            ]
+          },
+          {}
+        ],
+        [
+          {
+            "case": [
+              18,
+              27
+            ]
+          },
+          {
+            "case": [
+              19,
+              22
+            ]
+          },
+          {
+            "case": [
+              19,
+              16
+            ]
+          },
+          {
+            "case": [
+              17,
+              10
+            ]
+          },
+          {}
+        ],
+        [
+          {
+            "case": [
+              32,
+              26
+            ]
+          },
+          {
+            "case": [
+              31,
+              21
+            ]
+          },
+          {
+            "case": [
+              31,
+              15
+            ]
+          },
+          {
+            "case": [
+              31,
+              10
+            ]
+          },
+          {}
+        ],
+        [
+          {
+            "case": [
+              30,
+              27
+            ]
+          },
+          {
+            "case": [
+              29,
+              22
+            ]
+          },
+          {
+            "case": [
+              29,
+              16
+            ]
+          },
+          {
+            "case": [
+              31,
+              10
+            ]
+          },
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "escape",
+      "priority": "P1",
+      "wired": true,
+      "double": "enemies/dispatch_unit_escape_2x.png"
+    },
     "enemies/rail_plow_idle": {
       "path": "enemies/rail_plow_idle.png",
       "cell": [

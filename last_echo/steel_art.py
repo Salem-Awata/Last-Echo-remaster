@@ -12,10 +12,11 @@ SLASH = "weapons/cut_1"
 ENEMY_KITS = {"stalker": "enemies/fork_scout_", "brute": "enemies/stack_press_",
               "drone": "enemies/indexer_", "phantom": "enemies/phase_skid_",
               "ram": "enemies/rail_plow_", "borer": "enemies/core_drill_",
+              "ravager":"enemies/relay_", "courier":"enemies/dispatch_unit_",
               "ranger": "enemies/optic_sentry_", "sentinel":"enemies/gate_guard_"}
 MORTAR = "enemies/mortar_column_"
 ENEMY_CLIPS = {"idle":"idle", "walk":"move", "windup":"windup", "attack":"attack",
-               "recover":"attack", "hurt":"hurt", "die":"death"}
+               "recover":"attack", "hurt":"hurt", "die":"death", "escape":"escape"}
 BADGE = "enemies/elite_badge"
 
 
@@ -123,6 +124,12 @@ class SteelArt:
                 self.death_start = pg.time.get_ticks()/1000
             self.dead += dt
         self.age = p.clock-game.started
+        self.repairs = {}
+        for fx in getattr(game,"effects",()):
+            if hasattr(fx,"repair_pair") and fx.life>0:
+                source,ally = fx.repair_pair
+                if ally in game.enemies:
+                    self.repairs.setdefault(source,[]).append((ally,fx.max_life-fx.life))
         self.ricochets = {}
         # Track all pillars, even off camera. Keep the simulation and Tower.frame
         # untouched. A cancelled lock has no cooldown reset and never fires.
@@ -256,8 +263,50 @@ class SteelArt:
         if (pose.kind=="drone" and enemy is not None and clip=="attack"
                 and self.split_attacks.get(enemy)==getattr(enemy,"attack_count",0)):
             key = prefix+"split"
-        name = ("front_right","front_left","rear_right","rear_left")[pose.direction]
+        direction = pose.direction
+        if pose.kind=="courier" and clip in ("windup","attack"):
+            # The simulation locks onto the threat but slides away from it.
+            if enemy is not None and hasattr(enemy,"attack_facing"):
+                vx,vy = enemy.attack_facing
+                direction = 2*int(vx+vy>0)+int(vx>vy)
+            else:
+                direction ^= 3
+        if pose.kind=="ravager" and state in ("idle","walk","recover"):
+            targets = getattr(self,"repairs",{}).get(enemy)
+            if targets:
+                ally,t = targets[0]
+                dx,dy = ally.x-enemy.x,ally.y-enemy.y
+                direction = 2*int(dx+dy<0)+int(dx<dy)
+                key,phase = prefix+"heal",None
+        name = ("front_right","front_left","rear_right","rear_left")[direction]
         return key,self.frame(key,t,phase),self.entries[key]["rows"].index(name),state=="hurt" and t<.034
+
+    def repair_pulse(self,dst,pos,z,pose,enemy,anchor):
+        green,frost = (104,214,161),(244,255,255)
+        def cross(x,y):
+            pg.draw.rect(dst,green,(x-3*z,y-z,7*z,3*z))
+            pg.draw.rect(dst,green,(x-z,y-3*z,3*z,7*z))
+            pg.draw.rect(dst,frost,(x,y,z,z))
+        if enemy.aura<.8:
+            pg.draw.ellipse(dst,green,(pos[0]-102*z,pos[1]-51*z,204*z,102*z),z)
+            cross(pos[0],pos[1]-45*z)
+        targets = self.repairs.get(enemy)
+        if not targets:
+            return
+        key,i,row,_ = self.enemy_frame(pose,enemy)
+        entry = self.entries[key]
+        x,y = origin(pos,entry["pivot"],z)
+        u,v = entry["sockets"][row][i]["antenna"]
+        x,y = x+u*z,y+v*z
+        for ally,t in targets:
+            a,b = anchor(ally)
+            # Keep the cross above the recipient's health bar and elite badge.
+            height = self.enemy_height(ally.kind) if self.has_enemy(ally.kind) else 32
+            dx,dy = (a-x)/z,(b-y)/z-height-(28 if ally.elite else 15)
+            step = self.frame("enemies/relay_heal",t)+1
+            for j in range(1,step*2):
+                pg.draw.rect(dst,green,(x+round(dx*j/10)*z,y+round(dy*j/10)*z,2*z,2*z))
+            cross(x+round(dx*step/5)*z,y+round(dy*step/5)*z)
 
     def draw_enemy(self,dst,pos,z,pose,enemy=None):
         key,i,row,flash = self.enemy_frame(pose,enemy)

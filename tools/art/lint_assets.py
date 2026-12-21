@@ -30,6 +30,10 @@ EXPECTED = {
 
 
 PAINTED = ["front_right","front_left","rear_right","rear_left"]
+for name,n in dict(idle=4,move=4,windup=5,attack=4,hurt=2,death=6,heal=5).items():
+    EXPECTED["enemies/relay_"+name]=(48,48,n,4,24,40)
+for name,n in dict(idle=4,move=8,windup=3,attack=4,hurt=2,death=6,escape=5).items():
+    EXPECTED["enemies/dispatch_unit_"+name]=(48,48,n,4,24,40)
 for name,n in dict(idle=4,move=6,windup=5,attack=4,hurt=2,death=7).items():
     EXPECTED["enemies/rail_plow_"+name]=(56,48,n,4,28,40)
 for name,n in dict(idle=4,move=6,windup=6,attack=5,hurt=2,death=6).items():
@@ -111,18 +115,24 @@ def main():
         timed = timed or key in P2 and n==4
         plow = key.startswith("enemies/rail_plow_")
         drill = key.startswith("enemies/core_drill_")
-        if plow or drill or painted or key.startswith(("enemies/fork_scout_", "enemies/stack_press_", "enemies/optic_sentry_",
+        relay = key.startswith("enemies/relay_")
+        courier = key.startswith("enemies/dispatch_unit_")
+        if relay or courier or plow or drill or painted or key.startswith(("enemies/fork_scout_", "enemies/stack_press_", "enemies/optic_sentry_",
                            "enemies/mortar_column_", "enemies/indexer_", "enemies/phase_skid_")) or key=="enemies/elite_badge":
             timed = n>1
             state = "pulse" if key=="enemies/elite_badge" else key.split("_")[-1]
-            priority = "P1" if plow or drill or key.startswith("enemies/phase_skid_") else "P0"
+            priority = "P1" if relay or courier or plow or drill or key.startswith("enemies/phase_skid_") else "P0"
             require(a.get("wired") is True and a.get("priority")==priority and "double" in a,key+" wiring")
             require(a["state"]==state and a["loop"]==(state in ("idle","move","pulse")),key+" state")
-            markers = [0] if state in ("attack","fire","split") else []
+            markers = [0] if not courier and state in ("attack","fire","split") else []
             if plow and state=="attack":
                 markers = [0,1,2,3]
             require(a["hit_markers"]==markers,key+" impact")
             clocks = dict(windup=320,attack=120,hurt=150,death=400)
+            if relay:
+                clocks.update(windup=600,attack=200,heal=250)
+            if courier:
+                clocks.update(windup=380,attack=280,escape=400)
             if painted:
                 clocks.update(windup=880,attack=320,block=250)
             if plow:
@@ -166,6 +176,17 @@ def main():
                 for i,points in enumerate(row):
                     require(all(0<=u<w and 0<=v<h for u,v in points.values()),key+" socket bounds")
                     crop = im.crop((i*w,j*h,(i+1)*w,(j+1)*h))
+                    if relay and state=="heal":
+                        u,v = points["antenna"]
+                        require(crop.getpixel((u,v))==P[15] and crop.getpixel((u,v-3))==P[21],key+" repair cross")
+                    if relay and state=="idle":
+                        require(crop.getbbox()[3]<=y-4,key+" hover")
+                    if courier and state!="death" and (state!="escape" or i<4):
+                        require(any(color==P[19] for _,color in crop.getcolors()),key+" case highlight")
+                    if courier and state=="escape":
+                        bottom = crop.getbbox()[3]
+                        require(not i or bottom<prev_boot,key+" lift")
+                        prev_boot = bottom
                     if plow or drill:
                         l,t,right,bottom = crop.getbbox()
                         if state in ("idle","move"):

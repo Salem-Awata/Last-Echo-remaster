@@ -45,8 +45,50 @@ class SteelEnemies(unittest.TestCase):
             pose = EnemyPose(0,0,kind,0,clip,t)
             self.assertEqual(self.art.enemy_frame(pose)[:2],(ENEMY_KITS[kind]+clip,index))
 
+    def test_relay_targets_and_pulse(self):
+        import last_echo_game as game
+        g = game.Game(42,1)
+        p = g.player
+        source,a,b,far = [game.Enemy(p.x+dx,p.y,1) for dx in (0,-2,2,4)]
+        source.kind = source.skin = "ravager"
+        source.aura = .001
+        p.y += 4
+        g.enemies = [source,a,b,far]
+        for ally in (a,b,far):
+            ally.health -= 8
+        with patch.object(game,"steel",self.art):
+            g.update_enemies(.01)
+        self.assertEqual([e.max_health-e.health for e in (a,b,far)],[3,3,8])
+        pose = EnemyPose(source.x,source.y,"ravager",0,"idle",0)
+        for i in range(5):
+            self.art.observe(g,0)
+            self.assertEqual([e for e,t in self.art.repairs[source]],[a,b])
+            self.assertEqual(self.art.enemy_frame(pose,source)[:3],("enemies/relay_heal",i,3))
+            g.update_effects(.051)
+        self.art.observe(g,0)
+        self.assertEqual(self.art.enemy_frame(pose,source)[0],"enemies/relay_idle")
+
+    def test_courier_departure(self):
+        from last_echo.enemy_visuals import EnemyAnimations
+        import last_echo_game as game
+        for steel,expired in ((True,True),(True,False),(False,True)):
+            animations = EnemyAnimations()
+            e = game.Enemy(0,0,1)
+            e.kind = e.skin = "courier"
+            animations.update([e],0,steel=steel)
+            e.escape = 0 if expired else 4
+            animations.update([],0,steel=steel)
+            pose, = animations.departed
+            self.assertEqual(pose.state,"escape" if steel and expired else "die")
+            if steel and expired:
+                for i,t in enumerate((0,.1,.2,.3,.39)):
+                    pose.elapsed = t
+                    self.assertEqual(self.art.enemy_frame(pose)[:2],("enemies/dispatch_unit_escape",i))
+                animations.update([],.02,steel=True)
+                self.assertFalse(animations.departed)
+
     def test_connected_machine_bodies(self):
-        for kind in ("drone","phantom","ram","borer"):
+        for kind in ("drone","phantom","ram","borer","ravager","courier"):
             clips = ("idle","move","hurt") if kind=="borer" else ("idle","windup","hurt")
             for clip in clips:
                 key = ENEMY_KITS[kind]+clip

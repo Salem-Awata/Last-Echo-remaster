@@ -138,6 +138,8 @@ def machine_lineups(out,labels):
         clips = ["idle","move","windup","attack","hurt","death"]
         if label=="indexer":
             clips.append("split")
+        if label in ("relay","dispatch_unit"):
+            clips.append("heal" if label=="relay" else "escape")
         board = Image.new("RGBA",(63*len(clips)+2,150),preview.P[9])
         for j in range(2):
             preview.text(board,6,6+j*75,("FRONT","REAR")[j],5)
@@ -145,7 +147,8 @@ def machine_lineups(out,labels):
                 key = "enemies/"+label+"_"+clip
                 entry = preview.INFO[key]
                 u,v = entry["pivot"]
-                frame = {"windup":entry["frames"]-1,"move":1,"death":entry["frames"]-1,"split":2}.get(clip,0)
+                frame = {"windup":entry["frames"]-1,"move":1,"death":entry["frames"]-1,
+                         "split":2,"heal":2,"escape":2}.get(clip,0)
                 if label=="core_drill" and clip in ("windup","attack"):
                     frame = 2
                 x,y = 32+i*63,57+j*75
@@ -219,6 +222,16 @@ def boards(out, keys):
         flight_boards(out)
     if "enemies/core_drill_idle" in keys and (out/"sink_1.png").exists():
         excavation_boards(out)
+    if "enemies/relay_idle" in keys and (out/"heal_1.png").exists():
+        machine_lineups(out,("relay","dispatch_unit"))
+        for action in ("heal","flee","depart"):
+            strip = Image.new("RGB",(5*140,96),preview.P[9][:3])
+            for i in range(5):
+                with Image.open(out/f"{action}_{i+1}.png") as shot:
+                    strip.paste(shot.crop((250,144,388,240)),(140*i,0))
+            strip = preview.scale(strip,2)
+            strip.save(out/(action+"_sequence.png"))
+            strip.convert("L").save(out/(action+"_sequence_gray.png"))
 
     # Use full paths in names so two different clips named idle cannot collide.
     for key in keys:

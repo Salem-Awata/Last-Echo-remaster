@@ -214,7 +214,74 @@ def excavation(name,kind,ticks):
     return Scene(name,ticks=40,setup=stage)
 
 
+def support_scene(name,elapsed):
+    def stage(module, game, camera):
+        p = game.player
+        x,y = p.x,p.y
+        game.effects.clear()
+        if name=="support_cover":
+            game.enemies.clear()
+            for kind,offset in (("courier",-1),("ravager",1)):
+                a,b = round(x)+offset,round(y)-offset
+                while game.grid.is_traversable(a+1,b+1):
+                    a,b = a+1,b+1
+                e = module.Enemy(a+.2,b+.2,1)
+                e.kind = e.skin = kind
+                game.enemies.append(e)
+        elif name.startswith("heal"):
+            e = module.Enemy(x-1,y+.8,1)
+            e.kind = e.skin = "ravager"
+            ally = module.Enemy(x+1.2,y-.7,1)
+            ally.skin = "stalker"
+            ally.health -= 8
+            e.aura = .001 if elapsed>=0 else .5
+            game.enemies = [e,ally]
+            if name=="heal_group":
+                second = module.Enemy(x-2,y+2.4,1)
+                second.kind = second.skin = "drone"
+                second.health -= 8
+                game.enemies.append(second)
+            p.x,p.y = x+3,y-2
+            game.update_enemies(1/60)
+            if elapsed>=0:
+                assert ally.health==ally.max_health-3
+                game.update_effects(elapsed)
+        else:
+            e = module.Enemy(x,y,1)
+            e.kind = e.skin = "courier"
+            e.radius = module.ACTORS[e.kind][2]
+            game.enemies = [e]
+            p.x,p.y = x-1,y+.6
+            if name.startswith("flee"):
+                e.attack_phase,e.phase_time,e.attack_count = "windup",0,0
+                e.attack_facing = (-.8,.6)
+                for _ in range(elapsed):
+                    game.update_enemies(1/60)
+            else:
+                e.escape = .001
+
+    def prime(game,controller):
+        if name.startswith("depart"):
+            controller.update(game.enemies,0,steel=True)
+            game.update_enemies(1/60)
+            assert not game.enemies
+            controller.update([],0,steel=True)
+            assert controller.departed[0].state=="escape"
+            controller.update([],elapsed-1/60,steel=True)
+    return Scene(name,ticks=40,setup=stage,prime=prime)
+
+
 TASKS = {
+    "T07": Task(named_states("ravager","relay",(.60,.20,.95))+
+                named_states("courier","dispatch",(.38,.28,.45)) + (
+        support_scene("heal_ready",-1),
+        support_scene("heal_group",.17),
+        support_scene("support_cover",0),
+        *(support_scene("heal_"+str(i),t) for i,t in enumerate((.01,.06,.11,.16,.21),1)),
+        *(support_scene("flee_"+str(i),t) for i,t in enumerate((21,24,28,32,37),1)),
+        *(support_scene("depart_"+str(i),t) for i,t in enumerate((.03,.10,.18,.27,.36),1))),
+        tuple("enemies/"+unit+"_"+clip for unit,extra in (("relay","heal"),("dispatch_unit","escape"))
+              for clip in ("idle","move","windup","attack","hurt","death",extra))),
     "T06": Task(named_states("ram","plow",(.88,.43,1.1))+
                 named_states("borer","drill",(1.25,.32,.88)) + (
         *(excavation(name,"ram",t) for name,t in zip(

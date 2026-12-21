@@ -717,6 +717,8 @@ class Game:
                         if ally is not enemy and math.hypot(enemy.x-ally.x,enemy.y-ally.y)<3:
                             ally.health = min(ally.max_health, ally.health+5)
                             self.effects.append(Effect(ally.x,ally.y,HEAL))
+                            if steel:
+                                self.effects[-1].repair_pair = enemy,ally
             enemy.trail = [(x,y,t-dt) for x,y,t in enemy.trail if t>dt]
             if enemy.kind == "architect":
                 phase = architect_phase(enemy.health, enemy.max_health)
@@ -1174,7 +1176,7 @@ def draw_enemy(enemy, cam, pose=None):
             points.append((sx, sy + round(cam.zoomed_half_height)))
         if len(points) > 2:
             warning(screen,points,progress)
-    if enemy.kind=="ravager" and enemy.aura<.8:
+    if enemy.kind=="ravager" and enemy.aura<.8 and not steel:
         pygame.draw.ellipse(screen,HEAL,(x-102*s,y-51*s,204*s,102*s),3)
         pygame.draw.line(screen,HEAL,(x-6*s,y-45*s),(x+6*s,y-45*s),3)
         pygame.draw.line(screen,HEAL,(x,y-51*s),(x,y-39*s),3)
@@ -1210,6 +1212,8 @@ def draw_enemy(enemy, cam, pose=None):
             from last_echo.enemy_visuals import EnemyPose
             pose = EnemyPose(enemy.x,enemy.y,enemy.kind,getattr(enemy,"sprite_direction",0),"idle",0)
         lens = steel.draw_enemy(screen,(x,y),int(s),pose,enemy)
+        if enemy.kind=="ravager":
+            steel.repair_pulse(screen,(x,y),int(s),pose,enemy,lambda ally: actor_foot_anchor(ally,cam))
     else:
         draw_enemy_sprite(screen, enemy, x, y, s, pose)
     if enemy.elite or enemy.health < enemy.max_health:
@@ -1316,7 +1320,8 @@ def draw_scene(render, game, cam, debug=False, verify=False):
             if pose is None:
                 continue
             x,y = item.foot_anchor
-            if steel and steel.has_enemy(item.data.kind):
+            steel_mask = steel and steel.has_enemy(item.data.kind)
+            if steel_mask:
                 from last_echo.steel_art import origin
                 z = int(cam.zoom)
                 key,i,row,_ = steel.enemy_frame(pose,item.data)
@@ -1328,13 +1333,15 @@ def draw_scene(render, game, cam, debug=False, verify=False):
             rect = box.clip(screen.get_rect())
             if rect:
                 covered.append((rect,screen.subsurface(rect).convert_alpha(),
-                                image.subsurface(rect.move(-box.x,-box.y))))
-    for rect,original,mask in covered:
+                                image.subsurface(rect.move(-box.x,-box.y)),steel_mask))
+    for rect,original,mask,steel_mask in covered:
         overlay = pygame.Surface(rect.size,pygame.SRCALPHA)
+        # Use the changed pixels and the sprite alpha as a binary intersection.
+        tint = (135,167,184,255) if steel_mask else (191,205,234,130)
         pygame.transform.threshold(overlay,original,None,(0,0,0,255),
-                                   (191,205,234,130),1,screen.subsurface(rect).convert_alpha())
+                                   tint,1,screen.subsurface(rect).convert_alpha())
         overlay.blit(mask,(0,0),special_flags=pygame.BLEND_RGBA_MIN)
-        overlay.fill((191,205,234),special_flags=pygame.BLEND_RGB_MAX)
+        overlay.fill(tint[:3],special_flags=pygame.BLEND_RGB_MAX)
         screen.blit(overlay,rect)
     if verify:
         x,y = actor_foot_anchor(game.player,cam)
@@ -1378,7 +1385,8 @@ def draw_render_item(item, cam, animations=None):
     elif item.kind == "enemy_ghost":
         if steel and steel.has_enemy(item.data.kind):
             z = int(cam.zoom)
-            steel.blit(screen,"world/contact_shadow",item.foot_anchor,z,int(ACTORS[item.data.kind][2]>.27))
+            if item.data.state!="escape" or item.data.elapsed<.15:
+                steel.blit(screen,"world/contact_shadow",item.foot_anchor,z,int(ACTORS[item.data.kind][2]>.27))
             steel.draw_enemy(screen,item.foot_anchor,z,item.data)
         else:
             draw_enemy_pose(screen, item.data, *item.foot_anchor, cam.zoom)
@@ -1841,7 +1849,7 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
     if steel:
         steel.observe(game,dt)
     render_map.prepare(game.enemies, view.zoom)
-    render_map.enemy_animations.update(game.enemies, dt if menu is None else 0)
+    render_map.enemy_animations.update(game.enemies, dt if menu is None else 0,steel=bool(steel))
     if steel:
         # The protected side follows the guard vector even while sidestepping.
         # Save it on the visual snapshot so a fatal hit preserves the facing.
@@ -1859,6 +1867,8 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
     draw_scene(render_map, game, view, debug)
 
     for effect in game.effects:
+        if steel and hasattr(effect,"repair_pair"):
+            continue
         if steel and (effect.color==GUARD or (effect.color==DANGER and effect.max_life==.2)):
             at = steel.ricochets.get(effect) or render_world_to_screen(effect.x,effect.y,view)
             steel.impact(screen,at,int(view.zoom),effect.color==GUARD,effect.max_life-effect.life,

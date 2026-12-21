@@ -10,7 +10,7 @@ SKID = {
     "hurt":[70,80], "death":[45,55,60,65,70,105],
 }
 INK = dict(k=0,b=1,s=2,m=3,f=4,o=6,r=7,l=12,h=13,w=15,t=16,u=17,a=18,d=20,
-           v=22,p=23)
+           v=22,p=23,g=21,y=19)
 
 
 def layer(cell,palette,left):

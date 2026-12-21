@@ -140,6 +140,10 @@ def silhouettes():
             pic = preview.cell("enemies/indexer_idle")
         elif name=="phantom" and "enemies/phase_skid_idle" in preview.INFO:
             pic = preview.cell("enemies/phase_skid_idle")
+        elif name=="ravager" and "enemies/relay_idle" in preview.INFO:
+            pic = preview.cell("enemies/relay_idle")
+        elif name=="courier" and "enemies/dispatch_unit_idle" in preview.INFO:
+            pic = preview.cell("enemies/dispatch_unit_idle")
         elif name=="ram" and "enemies/rail_plow_idle" in preview.INFO:
             pic = preview.cell("enemies/rail_plow_idle")
         elif name=="borer" and "enemies/core_drill_idle" in preview.INFO:

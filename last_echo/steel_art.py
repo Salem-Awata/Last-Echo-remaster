@@ -526,12 +526,27 @@ class SteelArt:
     def panel(self,dst,rect):
         dst.blit(self.nine("ui/panel",rect.size,0),rect)
 
-    def button(self,dst,rect,label,font,selected=False):
+    def card(self,dst,rect,state,rarity=None):
+        for key,name in (("ui/card",state),("ui/rarity_trim",rarity)):
+            if name:
+                index = self.entries[key]["states"].index(name)
+                dst.blit(self.nine(key,rect.size,index),rect)
+
+    def keycap(self,dst,pos,char):
+        self.marker(dst,"ui/input_caps","blank",pos)
+        glyph = self.fonts[1].render(char,False,(244,255,255))
+        dst.blit(glyph,glyph.get_rect(center=(pos[0],pos[1]-1)))
+
+    def button(self,dst,rect,label,font,selected=False,*,command=None,disabled=False):
         hot = selected or rect.collidepoint(tuple(v//2 for v in pg.mouse.get_pos()))
-        state = 2 if hot and pg.mouse.get_pressed()[0] else int(hot)
+        state = 3 if disabled else 2 if hot and pg.mouse.get_pressed()[0] else int(hot)
         dst.blit(self.nine("ui/button",rect.size,state),rect)
-        pic = font.render(label,False,(204,228,232))
-        dst.blit(pic,pic.get_rect(center=rect.center))
+        pic = font.render(label,False,(135,167,184) if disabled else (204,228,232))
+        center = rect.center
+        if command:
+            self.marker(dst,"ui/commands",command,(rect.left+16,rect.centery))
+            center = rect.centerx+8,rect.centery
+        dst.blit(pic,pic.get_rect(center=center))
 
 
 class ArchiveBackground:

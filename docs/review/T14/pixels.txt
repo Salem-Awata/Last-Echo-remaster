@@ -1,0 +1,58 @@
+rarities: 0 unexpected, 0 outside palette in full composite
+sold: 0 unexpected, 0 outside palette in full composite
+locked: 0 unexpected, 0 outside palette in full composite
+hover: 0 unexpected, 0 outside palette in full composite
+denied: 0 unexpected, 0 outside palette in full composite
+controls: 0 unexpected, 27 outside palette in full composite
+title: 0 unexpected, 19 outside palette in full composite
+pause: 0 unexpected, 19 outside palette in full composite
+gameover: 0 unexpected, 19 outside palette in full composite
+win: 0 unexpected, 19 outside palette in full composite
+Direct steel blits
+enemies/fork_scout_move
+icons/edge
+icons/guard
+icons/overclock
+icons/phoenix
+icons/repair
+player/service_unit_idle
+player/service_unit_spawn
+sky/archive_shaft
+sky/cables
+sky/gantry
+sky/vignette
+ui/card/denied
+ui/card/hover
+ui/card/idle
+ui/card/locked
+ui/card/sold
+ui/commands
+ui/commands/continue
+ui/commands/effects
+ui/commands/map
+ui/commands/menu
+ui/commands/pause
+ui/commands/play
+ui/commands/quit
+ui/commands/reroll
+ui/commands/restart
+ui/commands/resume
+ui/commands/retry
+ui/commands/shake
+ui/commands/sound
+ui/hud_symbols
+ui/input_caps
+ui/input_caps/blank
+ui/input_caps/group
+ui/input_caps/mouse_l
+ui/input_caps/mouse_r
+ui/rarity_trim/common
+ui/rarity_trim/legendary
+ui/rarity_trim/rare
+ui/reticle
+ui/status_chips
+weapons/capacitor_blade
+weapons/forearm
+world/bulkhead
+world/contact_shadow
+world/tread

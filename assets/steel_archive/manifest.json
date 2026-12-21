@@ -21626,6 +21626,203 @@
       "wired": true,
       "priority": "P1"
     },
+    "ui/card": {
+      "path": "ui/card.png",
+      "cell": [
+        24,
+        24
+      ],
+      "pivot": [
+        0,
+        0
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "states": [
+        "idle",
+        "hover",
+        "locked",
+        "sold",
+        "denied"
+      ],
+      "state": "static",
+      "loop": false,
+      "wired": true,
+      "priority": "P0",
+      "inset": 10
+    },
+    "ui/rarity_trim": {
+      "path": "ui/rarity_trim.png",
+      "cell": [
+        24,
+        24
+      ],
+      "pivot": [
+        0,
+        0
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 3,
+      "durations_ms": [
+        0,
+        0,
+        0
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "states": [
+        "common",
+        "rare",
+        "legendary"
+      ],
+      "state": "static",
+      "loop": false,
+      "wired": true,
+      "priority": "P1",
+      "inset": 11
+    },
+    "ui/commands": {
+      "path": "ui/commands.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 13,
+      "durations_ms": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "states": [
+        "reroll",
+        "continue",
+        "play",
+        "retry",
+        "restart",
+        "resume",
+        "menu",
+        "quit",
+        "pause",
+        "map",
+        "sound",
+        "shake",
+        "effects"
+      ],
+      "state": "static",
+      "loop": false,
+      "wired": true,
+      "priority": "P1"
+    },
+    "ui/input_caps": {
+      "path": "ui/input_caps.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        8,
+        8
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "states": [
+        "group",
+        "mouse_l",
+        "mouse_r",
+        "blank"
+      ],
+      "state": "static",
+      "loop": false,
+      "wired": true,
+      "priority": "P1"
+    },
     "world/shutter": {
       "path": "world/shutter.png",
       "cell": [

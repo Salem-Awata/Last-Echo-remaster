@@ -15,6 +15,8 @@ class Scene:
     setup: Callable | None = None  # (game module, game, camera) after centering
     prime: Callable | None = None  # (game, enemy animations) before the captured tick
     overview: bool = False
+    cursor: tuple[int,int] | None = None
+    menu: str | None = None
 
 
 @dataclass(frozen=True)
@@ -391,7 +393,24 @@ def hud_map(module, game, camera):
     game.explored.update((0,1))
 
 
+def card_scene(name):
+    def setup(module,game,camera):
+        game.state = "shop"
+        game.shop_options = ["Edge","Guard","Phoenix"]
+        game.rewards.coins = 8 if name in ("locked","denied") else 45
+        game.player.health -= 30
+        if name=="sold":
+            assert game.buy_shop_option(1)
+        if name=="denied":
+            game.denied = (4,960)  # 40ms into the live 250ms shake
+    return Scene(name,setup=setup,cursor=(320,154) if name=="hover" else (0,0))
+
+
 TASKS = {
+    "T14": Task(tuple(card_scene(name) for name in ("rarities","sold","locked","hover","denied"))+
+                (Scene("controls",ticks=42),)+tuple(Scene(name,menu=name) for name in
+                                                    ("title","pause","gameover","win")),
+                ("ui/card","ui/rarity_trim","ui/commands","ui/input_caps")),
     "T13": Task((Scene("wave_1",ticks=42),Scene("boss_hud",wave=5,setup=hud_boss),
                  Scene("low_hp",attack=True,setup=hud_low),
                  Scene("overview",wave=10,setup=hud_map,overview=True)),

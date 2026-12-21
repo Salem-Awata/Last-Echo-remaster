@@ -92,6 +92,10 @@ for name in ("resonance","laminate","slipstream","magnet","health","speed","dash
     P2["icons/"+name] = (16,16,1,1,8,8)
 EXPECTED.update(P2)
 HUD = {
+    "ui/card": (24,24,0,"idle hover locked sold denied"),
+    "ui/rarity_trim": (24,24,0,"common rare legendary"),
+    "ui/commands": (16,16,8,"reroll continue play retry restart resume menu quit pause map sound shake effects"),
+    "ui/input_caps": (16,16,8,"group mouse_l mouse_r blank"),
     "ui/instrument_bezels": (16,16,0,"vitals wave score boss hint"),
     "ui/meter_strips": (16,10,0,"hp dash boss enemy"),
     "ui/hud_symbols": (12,12,6,"hp dash coin threat wave score streak boss remaining"),
@@ -128,13 +132,15 @@ def main():
         require(a["pivot"]==[x,y] and 0<=x<w and 0<=y<h,key+" pivot")
         require(a["frames"]==n and len(a["rows"])==m,key+" layout")
         if key in HUD:
-            priority = "P1" if key in ("ui/status_chips","ui/map_pins") else "P0"
+            priority = "P0" if key in ("ui/instrument_bezels","ui/meter_strips","ui/hud_symbols","ui/card") else "P1"
             require(a["states"]==HUD[key][3].split() and a["state"]=="static"
                     and a["rows"]==["fixed"] and a["durations_ms"]==[0]*n
                     and a["wired"] is True and a["priority"]==priority and not a["loop"]
                     and a["sockets"]==[[{}]*n] and not a["hit_markers"],key+" instrument metadata")
             require(a.get("preview_only",[])==(["combo_3"] if key=="ui/status_chips" else []),
                     key+" reserved chips")
+            if w==24:
+                require(a["inset"]==(10 if key=="ui/card" else 11),key+" corner size")
             if key=="ui/instrument_bezels":
                 require(a["inset"]==5,key+" cap size")
         if key.startswith("sky/"):
@@ -268,7 +274,16 @@ def main():
                     if key in HUD:
                         require(crop.tobytes() not in seen,key+" duplicate instrument")
                         seen[crop.tobytes()] = i
-                        if key=="ui/instrument_bezels":
+                        if w==24:
+                            b = a["inset"]
+                            for t in range(b+1,w-b):
+                                require(all(crop.getpixel((t,q))==crop.getpixel((b,q)) and
+                                            crop.getpixel((q,t))==crop.getpixel((q,b))
+                                            for q in range(w)),key+" repeat seam")
+                            if key=="ui/rarity_trim":
+                                require(sum(crop.getpixel((t,5))[3]>0 for t in range(w))==2*(i+1)
+                                        and crop.getbbox()==(19-3*i,4,21,11),key+" tab count")
+                        elif key=="ui/instrument_bezels":
                             for t in range(6,11):
                                 require(all(crop.getpixel((t,q))==crop.getpixel((5,q)) and
                                             crop.getpixel((q,t))==crop.getpixel((q,5))

@@ -3,7 +3,7 @@ from pathlib import Path
 from sprites.blade import ANGLES as BLADE_CELS
 from sprites import architect, excavators, guard, hazards, interceptors, p2, press, ranged, scout, support
 from sprites import architect_attacks as attacks
-from sprites import shaft, shop_icons, instruments
+from sprites import shaft, shop_icons, instruments, cards
 from sprites.service import body, arm, TIMES
 import math
 import json
@@ -526,6 +526,7 @@ def main():
         emit("icons/"+name,(16,16),(8,8),[0],edge if name=="edge" else shop_icons.stamp(name),
              state="icon",loop=False,priority="P0",wired=True)
     instruments.export(emit)
+    cards.export(emit)
     p2.export(emit,P)
     data = dict(palette=HEX,screen=[640,400],diamond=[48,24],
                 layout="Columns per row. Zero ms holds a static cell. Sockets indexed [row][frame].",

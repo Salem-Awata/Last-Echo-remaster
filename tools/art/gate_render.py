@@ -54,8 +54,16 @@ def render(scene, clean=False, overlay=None):
         rm.floor_marks.clear()
     game.text_image.cache_clear()
     # Legacy tower animation reads SDL uptime even when simulation time is fixed.
-    with patch.object(game, "pointer", return_value=cursor), patch.object(pg.time, "get_ticks", return_value=1000):
-        game.draw_playfield(g, rm, cam, DT, None, scene.overview, not clean, False, 1.0)
+    cursor = scene.cursor or cursor
+    with (patch.object(game, "pointer", return_value=cursor),
+          patch.object(pg.mouse,"get_pos",return_value=tuple(2*v for v in cursor)),
+          patch.object(pg.mouse,"get_pressed",return_value=(False,False,False)),
+          patch.object(pg.time, "get_ticks", return_value=1000)):
+        game.draw_playfield(g, rm, cam, DT, scene.menu, scene.overview, not clean, False, 1.0)
+        if scene.menu:
+            game.draw_menu(scene.menu,g)
+            if scene.menu=="pause":
+                game.draw_steel_options(.6,True,True)
     if overlay is not None:
         boss = next(e for e in g.enemies if e.kind=="architect")
         key,index,_,_ = game.steel.enemy_frame(rm.enemy_animations.pose_for(boss),boss)
@@ -96,6 +104,14 @@ def screenshots(out, task, keys):
     seen = set()
     original = art.blit
     instruments = set()
+    cards = set()
+    card = art.card
+
+    def trace_card(dst,rect,state,rarity=None):
+        cards.add(("ui/card",state))
+        if rarity:
+            cards.add(("ui/rarity_trim",rarity))
+        return card(dst,rect,state,rarity)
     bezel, meter = art.bezel, art.meter
 
     def trace_bezel(dst,rect,name):
@@ -109,6 +125,8 @@ def screenshots(out, task, keys):
     def trace(dst, key, pos, z=1, i=0, r=0, **options):
         check(z == 1, f"Wrong source scale for {key}")
         seen.add(key)
+        if key in ("ui/input_caps","ui/commands"):
+            cards.add((key,art.entries[key]["states"][i]))
         if key in ("ui/hud_symbols","ui/map_pins","ui/status_chips"):
             instruments.add((key,art.entries[key]["states"][i]))
         return original(dst, key, pos, z, i, r, **options)
@@ -124,13 +142,13 @@ def screenshots(out, task, keys):
     counts = []
     for scene in task.scenes:
         with (patch.object(art, "blit", trace), patch.object(art,"meter",trace_meter),
-              patch.object(art,"bezel",trace_bezel)):
+              patch.object(art,"bezel",trace_bezel),patch.object(art,"card",trace_card)):
             native = render(scene,overlay=out if task is scenes.TASKS["T10"] else None)
         if task is scenes.TASKS["T12"]:
             # Compare opaque pixels at each actual card, including locked services.
             page = int(scene.name.split("_")[1])-1
-            cards = scenes.CARDS[3*page:3*page+3]+["Repair","Overclock"]
-            for i,(rect,name) in enumerate(zip(game.shop_buttons(),cards)):
+            page_cards = scenes.CARDS[3*page:3*page+3]+["Repair","Overclock"]
+            for i,(rect,name) in enumerate(zip(game.shop_buttons(),page_cards)):
                 x = rect.centerx-8 if i<3 else rect.left+14
                 y = rect.top+(10 if i<3 else 21)
                 tile = preview.cell("icons/"+name.lower())
@@ -147,7 +165,7 @@ def screenshots(out, task, keys):
         with patch("last_echo.enemy_visuals.rim", without_rim):
             clean = render(scene, True)
             with patch.object(art, "blit"), patch.object(art, "panel"), patch.object(art, "button"), \
-                    patch.object(art,"meter"), patch.object(art,"bezel"), patch.object(art,"overview"), \
+                    patch.object(art,"meter"), patch.object(art,"bezel"), patch.object(art,"overview"), patch.object(art,"card"), \
                     patch.object(art.fonts[1], "render", blank), patch.object(art.fonts[2], "render", blank):
                 # The opaque base is itself a Steel draw. Never compare with
                 # the previous frame left in the framebuffer when it is muted.
@@ -160,6 +178,10 @@ def screenshots(out, task, keys):
         changed = sum(a != b and a not in PALETTE for a, b in zip(samples(clean), samples(legacy)))
         full = sum(n for n, rgb in native.getcolors(640 * 400) if rgb not in PALETTE)
         counts.append(f"{scene.name}: {changed} unexpected, {full} outside palette in full composite")
+    if task is scenes.TASKS["T14"]:
+        expected = {(key,s) for key in keys for s in art.entries[key]["states"]}
+        check(cards==expected,f"Card and command coverage {expected ^ cards}")
+        seen.update(f"{key}/{state}" for key,state in cards)
     if task is scenes.TASKS["T13"]:
         expected = {(key,s) for key in keys for s in art.entries[key]["states"] if s!="combo_3"}
         check(instruments==expected,f"Instrument coverage {expected ^ instruments}")

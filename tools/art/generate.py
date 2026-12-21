@@ -1,7 +1,7 @@
 """Generate the review kit with Pillow and integer pixel primitives."""
 from pathlib import Path
 from sprites.blade import ANGLES as BLADE_CELS
-from sprites import excavators, guard, hazards, interceptors, p2, press, ranged, scout, support
+from sprites import architect, excavators, guard, hazards, interceptors, p2, press, ranged, scout, support
 from sprites.service import body, arm, TIMES
 import math
 import json
@@ -60,7 +60,7 @@ def emit(key,size,pivot,times,paint,rows=("fixed",),**extras):
     path = OUT/(key+".png")
     path.parent.mkdir(parents=True,exist_ok=True)
     sheet.save(path)
-    if key=="ui/font" or key.split("/")[0] in ("world","player","enemies","weapons","loot","traps") and not key.endswith("_master"):
+    if key=="ui/font" or key.split("/")[0] in ("world","player","enemies","weapons","loot","traps","boss") and not key.endswith("_master"):
         target = path.with_name(path.stem+"_2x.png")
         sheet.resize((sheet.width*2,sheet.height*2),Image.Resampling.NEAREST).save(target)
         extras["double"] = target.relative_to(OUT).as_posix()
@@ -438,6 +438,12 @@ def main():
         emit("enemies/stack_press_"+action,(56,56),(28,48),times,press.paint(action,P),
              VIEWS,loop=action in ("move","idle"),state=action,priority="P0",wired=True,
              hit_markers=[0] if action=="attack" else [])
+    for action,times in architect.TIMES.items():
+        emit("boss/architect_"+action,(96,96),(48,80),times,architect.chassis(action,P),
+             VIEWS,loop=action in ("idle","move"),state=action,priority="P0",wired=True)
+    for action,times in architect.SHUTTERS.items():
+        emit("boss/core_"+action,(96,96),(48,80),times,architect.shutters(action,P),
+             VIEWS,loop=False,state=action,priority="P0",wired=True)
     for label,machine in hazards.MACHINES.items():
         for state,duration in hazards.TIMES.items():
             emit("traps/"+label+"_"+state,(48,48),(24,36),[duration]*4,

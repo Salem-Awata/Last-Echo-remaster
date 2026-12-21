@@ -18,6 +18,8 @@ MORTAR = "enemies/mortar_column_"
 ENEMY_CLIPS = {"idle":"idle", "walk":"move", "windup":"windup", "attack":"attack",
                "recover":"attack", "hurt":"hurt", "die":"death", "escape":"escape"}
 BADGE = "enemies/elite_badge"
+ARCHITECT = "boss/architect_"
+CORE = "boss/core_"
 TRAP_KITS = {"spikes":"spike_cassette","steam":"steam_vent","plate":"pressure_plate",
              "electric":"electric_panel","laser":"laser_pair"}
 
@@ -71,6 +73,7 @@ class SteelArt:
         self.trap_cuts = {}
         self.blocks = WeakKeyDictionary()
         self.split_attacks = WeakKeyDictionary()
+        self.shifts = WeakKeyDictionary()
         self.ricochets = {}
         self.fonts = {z:Bitmap(self,z) for z in (1,2)}
         for key,a in self.entries.items():
@@ -83,7 +86,8 @@ class SteelArt:
                 for r in range(len(a["rows"])):
                     for i in range(a["frames"]):
                         self.cells[key,z,r,i] = sheet.subsurface(i*w,r*h,w,h)
-                        if a.get("state")=="hurt" and key.startswith("enemies/") and i==0:
+                        if key.startswith(CORE) or (a.get("state")=="hurt" and
+                                key.startswith(("enemies/",ARCHITECT)) and i==0):
                             self.flashes[key,z,r,i] = hit_variant(self.cells[key,z,r,i])
 
     def frame(self,key,seconds=0,progress=None):
@@ -253,7 +257,7 @@ class SteelArt:
         return key,self.frame(key,progress=t)
 
     def has_enemy(self,kind):
-        return kind in ENEMY_KITS
+        return kind=="architect" or kind in ENEMY_KITS
 
     def skid_trail(self,dst,points,z):
         """Two stepped runner traces along the existing motion history."""
@@ -264,7 +268,7 @@ class SteelArt:
 
     @lru_cache(32)
     def enemy_height(self,kind):
-        key = ENEMY_KITS[kind]+"windup"
+        key = ARCHITECT+"idle" if kind=="architect" else ENEMY_KITS[kind]+"windup"
         a = self.entries[key]
         top = min(self.cells[key,1,r,i].get_bounding_rect().top
                   for r in range(len(a["rows"])) for i in range(a["frames"]))
@@ -273,11 +277,16 @@ class SteelArt:
     def enemy_frame(self,pose,enemy=None):
         from last_echo.assets_config import DEATH_TIME
         from last_echo.npc_states import ATTACK_PROFILES
-        prefix = ENEMY_KITS[pose.kind]
+        boss = pose.kind=="architect"
+        prefix = ARCHITECT if boss else ENEMY_KITS[pose.kind]
         state,t = pose.state,pose.elapsed
         clip = ENEMY_CLIPS[state]
         phase = None
-        if state in ("windup","attack","recover"):
+        if boss and state in ("windup","attack","recover"):
+            # Keep the existing attack geometry and use a grounded chassis
+            # until the separate phase attack clips are available.
+            clip = "idle"
+        elif state in ("windup","attack","recover"):
             wind,active,recovery,_ = ATTACK_PROFILES[pose.kind]
             if state=="recover":
                 # Settle on the last follow-through, then the low idle and neutral.
@@ -345,9 +354,29 @@ class SteelArt:
                 pg.draw.rect(dst,green,(x+round(dx*j/10)*z,y+round(dy*j/10)*z,2*z,2*z))
             cross(x+round(dx*step/5)*z,y+round(dy*step/5)*z)
 
+    def core_frame(self,enemy,fallback):
+        from last_echo.constants import architect_phase
+        if enemy is None:
+            return CORE+"plates",fallback-1
+        phase = architect_phase(enemy.health,enemy.max_health)
+        change = self.shifts.get(enemy)
+        if change:
+            target,fx = change
+            if target==phase and fx.life>0:
+                key = CORE+"open_"+str(target)
+                return key,self.frame(key,progress=1-fx.life/fx.max_life)
+        return CORE+"plates",phase-1
+
     def draw_enemy(self,dst,pos,z,pose,enemy=None):
         key,i,row,flash = self.enemy_frame(pose,enemy)
         self.blit(dst,key,pos,z,i,row,flash=flash)
+        if pose.kind=="architect" and pose.state!="die":
+            overlay,j = self.core_frame(enemy,pose.phase)
+            a,b = self.entries[key],self.entries[overlay]
+            sx,sy = a["sockets"][row][i]["core"]
+            u,v = b["sockets"][row][j]["core"]
+            anchor = pos[0]+(sx-u)*z,pos[1]+(sy-v)*z
+            self.blit(dst,overlay,anchor,z,j,row,flash=flash)
         if pose.kind=="ranger" or key.endswith("_block"):
             a = self.entries[key]
             x,y = origin(pos,a["pivot"],z)

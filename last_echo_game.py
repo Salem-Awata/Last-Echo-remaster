@@ -728,6 +728,8 @@ class Game:
                     enemy.last_phase = phase
                     self.shake = .3
                     self.effects.append(Effect(enemy.x, enemy.y, DANGER, 1.0, .6, 4))
+                    if steel:
+                        steel.shifts[enemy] = phase,self.effects[-1]
                     self.summon_adds(enemy, 2)
             enemy.attack_timer = max(0.0, enemy.attack_timer - dt)
             enemy.hit_flash = max(0.0, enemy.hit_flash - dt)
@@ -1306,6 +1308,8 @@ def draw_scene(render, game, cam, debug=False, verify=False):
             foreground.append(pygame.Rect(x-24*cam.zoom,y-height*cam.zoom,48*cam.zoom,(height+10)*cam.zoom))
         elif item.kind=="enemy":
             body = pygame.Rect(x-13*cam.zoom,y-39*cam.zoom,26*cam.zoom,40*cam.zoom)
+            if steel and item.data.kind=="architect":
+                body = pygame.Rect(x-39*cam.zoom,y-72*cam.zoom,78*cam.zoom,72*cam.zoom)
             if body.collidelist(foreground)>=0:
                 obscured.add(item.sequence)
     covered = []

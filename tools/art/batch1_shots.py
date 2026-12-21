@@ -124,7 +124,8 @@ def states():
 
 
 def silhouettes():
-    dst = Image.new("RGBA",(480,160),P[10])
+    tall = "boss/architect_idle" in preview.INFO
+    dst = Image.new("RGBA",(480,178 if tall else 160),P[10])
     for i,name in enumerate(DESIGNS):
         if name=="unit":
             pic = preview.cell(preview.UNIT)
@@ -148,11 +149,13 @@ def silhouettes():
             pic = preview.cell("enemies/rail_plow_idle")
         elif name=="borer" and "enemies/core_drill_idle" in preview.INFO:
             pic = preview.cell("enemies/core_drill_idle")
+        elif name=="architect" and tall:
+            pic = preview.cell("boss/architect_idle")
         else:
             src,_ = sprite(name,"idle",0,False,game.ACTORS[name][1])
             pic = Image.frombytes("RGBA",src.get_size(),pg.image.tobytes(src,"RGBA"))
         pic = pic.crop(pic.getbbox())
-        x,y = 40+i%6*80,58+i//6*80
+        x,y = 40+i%6*80,(76 if tall else 58)+i//6*80
         dst.paste((0,0,0,255),(x-pic.width//2,y-pic.height,x-pic.width//2+pic.width,y),pic.getchannel("A"))
         preview.text(dst,x-3*len(name),y+5,name.upper())
     preview.scale(dst,2).save(OUT/"silhouettes.png")

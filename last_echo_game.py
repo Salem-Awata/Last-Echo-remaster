@@ -1261,6 +1261,9 @@ def draw_enemy(enemy, cam, pose=None):
         h = max(2, round(3 * s))
         ratio = max(0.0, enemy.health / enemy.max_health)
         bar = pygame.Rect(x - w // 2, y - round((body_height+7) * s), w, h)
+        if steel:
+            steel.meter(screen,"enemy",bar,ratio)
+            return
         pygame.draw.rect(screen, (40, 20, 25), bar)
         pygame.draw.rect(screen, (255, 90, 90),
                          (bar.x, bar.y, round(w * ratio), h))
@@ -1769,9 +1772,66 @@ def draw_hitboxes(render_map, game, cam):
     pygame.draw.line(screen,CYAN,start,(end[0],end[1]+cam.zoomed_half_height),1)
 
 
+def draw_instruments(game,render_map):
+    p = game.player
+    def symbol(name,x,y):
+        steel.marker(screen,"ui/hud_symbols",name,(x,y))
+
+    steel.bezel(screen,(8,8,194,58),"vitals")
+    symbol("hp",22,21)
+    symbol("dash",22,37)
+    steel.meter(screen,"hp",(34,16,94,10),p.health/p.max_health)
+    ready = 1-p.dash_cooldown/(DASH_COOLDOWN*game.rewards.dash_multiplier)
+    steel.meter(screen,"dash",(34,32,94,10),ready)
+    label(f"{p.health}/{p.max_health}",164,21)
+    if 0 < p.health <= p.max_health*.2:
+        pygame.draw.rect(screen,ALARM,(32,14,98,14),1)
+    label("READY" if ready>=1 else f"{math.ceil(p.dash_cooldown*10)/10:.1f}s",164,37,CYAN)
+    symbol("coin",22,53)
+    label(game.rewards.coins,53,53,(255,213,121))
+    symbol("threat",110,53)
+    label(f"THREAT {game.threat}",152,53)
+
+    steel.bezel(screen,(211,8,218,43),"wave")
+    symbol("wave",224,22)
+    label(f"WAVE {game.wave}",277,22,TEXT,font)
+    symbol("remaining",330,22)
+    count = len(game.enemies)
+    label(f"{count} LEFT",381,22,TEXT,font if count<100 else small_font)
+    if render_map:
+        label(BIOMES[render_map.biome]["name"],320,41,TEXT)
+
+    steel.bezel(screen,(438,8,194,43),"score")
+    symbol("score",452,20)
+    label(f"SCORE {game.score}",503,20)
+    symbol("streak",563,20)
+    label(f"X{1+max(0,game.streak-1)/10:.1f}",599,20)
+    chips = [name for name,active in (("boost",game.boost),("revival",p.revive),
+             ("shield",p.armor),("flawless",game.clean)) if active]
+    if p.combo_step in (1,2) and (p.attack_time or p.combo_timer):
+        chips.append(f"combo_{p.combo_step}")
+    for i,name in enumerate(chips):
+        steel.marker(screen,"ui/status_chips",name,(452+i*18,38))
+
+    boss = next((e for e in game.enemies if e.kind=="architect"),None)
+    if boss:
+        steel.bezel(screen,(197,352,246,40),"boss")
+        symbol("boss",215,364)
+        label(f"ARCHITECT / PHASE {architect_phase(boss.health,boss.max_health)}",320,364)
+        steel.meter(screen,"boss",(208,375,224,10),boss.health/boss.max_health)
+    elif game.wave==1:
+        steel.bezel(screen,(8,370,381,22),"hint")
+        action = "FIRE" if LEGACY_PULSE_ENABLED else "SLASH"
+        label(f"WASD MOVE   HOLD LMB {action}   SPACE DASH   M MAP   ESC PAUSE",198,381)
+    if game.wave_break and game.state=="playing":
+        label("WAVE CLEARED",320,60,CYAN)
+
+
 def draw_hud(game,render_map=None,cam=None):
+    if steel:
+        return draw_instruments(game,render_map)
     p=game.player
-    draw_panel = steel.panel if steel else panel
+    draw_panel = panel
     draw_panel(screen,pygame.Rect(8,8,183,58))
     for i,(name,ratio,color) in enumerate((("HP",p.health/p.max_health,ALARM),
             ("DASH",1-p.dash_cooldown/(DASH_COOLDOWN*game.rewards.dash_multiplier),CYAN))):
@@ -1898,7 +1958,7 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
     render_map.draw_cached_floor(view, debug)
 
     draw_traps(screen,game,view,render_map.biome,steel)
-    if overview:
+    if overview and not steel:
         for i,room in enumerate(game.rooms):
             u,v = render_world_to_screen(*room.center,view)
             pygame.draw.circle(screen,CYAN if i in game.explored else (75,72,92),(u,v),7)
@@ -1935,6 +1995,8 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
         for i in range(6):
             d = 60*(.45-t)
             pygame.draw.circle(screen,GUARD,(u+d*math.cos(i),v+d*math.sin(i)),max(1,int(t*7)))
+    if steel and overview:
+        steel.overview(screen,render_map,game)
     draw_hud(game, render_map, view)
     if game.state == "shop" and menu is None:
         draw_shop(game)

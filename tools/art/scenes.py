@@ -14,6 +14,7 @@ class Scene:
     angle: float = 0  # world degrees
     setup: Callable | None = None  # (game module, game, camera) after centering
     prime: Callable | None = None  # (game, enemy animations) before the captured tick
+    overview: bool = False
 
 
 @dataclass(frozen=True)
@@ -364,7 +365,38 @@ def shop_page(page):
     return Scene(f"shop_{page+1}",setup=setup)
 
 
+def hud_boss(module, game, camera):
+    boss = next(e for e in game.enemies if e.kind=="architect")
+    boss.health = int(.58*boss.max_health)
+    game.player.x,game.player.y = boss.x+2,boss.y+3
+    camera.center_on(boss.x+1,boss.y+1)
+    game.rewards.coins,game.score,game.streak = 124,13750,8
+    game.boost = True
+    game.player.armor = game.player.revive = 1
+    game.player.combo_step = 1
+    game.player.combo_timer = .15
+
+
+def hud_low(module, game, camera):
+    game.clean = False
+    game.player.health = 7
+    game.player.dash_cooldown = .6*module.DASH_COOLDOWN
+    game.enemies[0].x,game.enemies[0].y = game.player.x+2,game.player.y-2
+    game.enemies[0].health = max(1,game.enemies[0].max_health//3)
+    game.player.swing = "Attack3"
+    game.player.combo_step = 2
+
+
+def hud_map(module, game, camera):
+    game.explored.update((0,1))
+
+
 TASKS = {
+    "T13": Task((Scene("wave_1",ticks=42),Scene("boss_hud",wave=5,setup=hud_boss),
+                 Scene("low_hp",attack=True,setup=hud_low),
+                 Scene("overview",wave=10,setup=hud_map,overview=True)),
+                tuple("ui/"+name for name in ("instrument_bezels","meter_strips","hud_symbols",
+                                               "status_chips","map_pins"))),
     "T12": Task(tuple(shop_page(i) for i in range(6)),
                 tuple("icons/"+name.lower() for name in CARDS+["Repair","Overclock"])),
     "T11": Task((Scene("archive",wave=1), Scene("furnace",wave=6), Scene("coolant",wave=11)),

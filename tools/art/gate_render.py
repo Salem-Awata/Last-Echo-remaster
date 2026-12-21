@@ -44,6 +44,10 @@ def render(scene, clean=False, overlay=None):
     x, y = cam.world_to_screen(*aim)
     cursor = round(x), round(y + cam.zoomed_half_height - 14 * cam.zoom)
     rm = game.RenderMap(g.generator, scene.seed)
+    if scene.overview:
+        cam.enter_overview(g.grid.width,g.grid.height,rm.content_cells)
+        cam.x,cam.y = round(cam.x/cam.zoom),round(cam.y/cam.zoom)
+        cam.set_zoom(1)
     if scene.prime:
         scene.prime(g, rm.enemy_animations)
     if clean:
@@ -51,7 +55,7 @@ def render(scene, clean=False, overlay=None):
     game.text_image.cache_clear()
     # Legacy tower animation reads SDL uptime even when simulation time is fixed.
     with patch.object(game, "pointer", return_value=cursor), patch.object(pg.time, "get_ticks", return_value=1000):
-        game.draw_playfield(g, rm, cam, DT, None, False, not clean, False, 1.0)
+        game.draw_playfield(g, rm, cam, DT, None, scene.overview, not clean, False, 1.0)
     if overlay is not None:
         boss = next(e for e in g.enemies if e.kind=="architect")
         key,index,_,_ = game.steel.enemy_frame(rm.enemy_animations.pose_for(boss),boss)
@@ -91,10 +95,22 @@ def screenshots(out, task, keys):
     art = game.steel
     seen = set()
     original = art.blit
+    instruments = set()
+    bezel, meter = art.bezel, art.meter
+
+    def trace_bezel(dst,rect,name):
+        instruments.add(("ui/instrument_bezels",name))
+        return bezel(dst,rect,name)
+
+    def trace_meter(dst,name,rect,ratio):
+        instruments.add(("ui/meter_strips",name))
+        return meter(dst,name,rect,ratio)
 
     def trace(dst, key, pos, z=1, i=0, r=0, **options):
         check(z == 1, f"Wrong source scale for {key}")
         seen.add(key)
+        if key in ("ui/hud_symbols","ui/map_pins","ui/status_chips"):
+            instruments.add((key,art.entries[key]["states"][i]))
         return original(dst, key, pos, z, i, r, **options)
 
     def blank(*args, **kwargs):
@@ -107,7 +123,8 @@ def screenshots(out, task, keys):
 
     counts = []
     for scene in task.scenes:
-        with patch.object(art, "blit", trace):
+        with (patch.object(art, "blit", trace), patch.object(art,"meter",trace_meter),
+              patch.object(art,"bezel",trace_bezel)):
             native = render(scene,overlay=out if task is scenes.TASKS["T10"] else None)
         if task is scenes.TASKS["T12"]:
             # Compare opaque pixels at each actual card, including locked services.
@@ -130,6 +147,7 @@ def screenshots(out, task, keys):
         with patch("last_echo.enemy_visuals.rim", without_rim):
             clean = render(scene, True)
             with patch.object(art, "blit"), patch.object(art, "panel"), patch.object(art, "button"), \
+                    patch.object(art,"meter"), patch.object(art,"bezel"), patch.object(art,"overview"), \
                     patch.object(art.fonts[1], "render", blank), patch.object(art.fonts[2], "render", blank):
                 # The opaque base is itself a Steel draw. Never compare with
                 # the previous frame left in the framebuffer when it is muted.
@@ -142,6 +160,10 @@ def screenshots(out, task, keys):
         changed = sum(a != b and a not in PALETTE for a, b in zip(samples(clean), samples(legacy)))
         full = sum(n for n, rgb in native.getcolors(640 * 400) if rgb not in PALETTE)
         counts.append(f"{scene.name}: {changed} unexpected, {full} outside palette in full composite")
+    if task is scenes.TASKS["T13"]:
+        expected = {(key,s) for key in keys for s in art.entries[key]["states"] if s!="combo_3"}
+        check(instruments==expected,f"Instrument coverage {expected ^ instruments}")
+        seen.update(f"{key}/{state}" for key,state in instruments)
     (out / "pixels.txt").write_text("\n".join(counts) + "\nDirect steel blits\n" +
                                     "\n".join(sorted(seen)) + "\n", encoding="utf8")
     check(all(": 0 unexpected," in line for line in counts), "Unexpected colors, see pixels.txt")

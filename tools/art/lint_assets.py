@@ -91,6 +91,15 @@ for name in ("repair_kit","charge_cell","access_key"):
 for name in ("resonance","laminate","slipstream","magnet","health","speed","dash"):
     P2["icons/"+name] = (16,16,1,1,8,8)
 EXPECTED.update(P2)
+HUD = {
+    "ui/instrument_bezels": (16,16,0,"vitals wave score boss hint"),
+    "ui/meter_strips": (16,10,0,"hp dash boss enemy"),
+    "ui/hud_symbols": (12,12,6,"hp dash coin threat wave score streak boss remaining"),
+    "ui/status_chips": (12,12,6,"boost revival shield combo_1 combo_2 combo_3 flawless"),
+    "ui/map_pins": (12,12,6,"unknown explored player boss"),
+}
+for key,(w,h,pivot,names) in HUD.items():
+    EXPECTED[key] = (w,h,len(names.split()),1,pivot,pivot)
 SHOP = ("reach sweep fang crush cull refrain heart guard phoenix stride lunge reflex "
         "afterimage rhythm tempo mend toll repair overclock").split()
 for name in SHOP:
@@ -118,6 +127,16 @@ def main():
         require(a["path"]==key+".png" and a["cell"]==[w,h],key+" path/cell")
         require(a["pivot"]==[x,y] and 0<=x<w and 0<=y<h,key+" pivot")
         require(a["frames"]==n and len(a["rows"])==m,key+" layout")
+        if key in HUD:
+            priority = "P1" if key in ("ui/status_chips","ui/map_pins") else "P0"
+            require(a["states"]==HUD[key][3].split() and a["state"]=="static"
+                    and a["rows"]==["fixed"] and a["durations_ms"]==[0]*n
+                    and a["wired"] is True and a["priority"]==priority and not a["loop"]
+                    and a["sockets"]==[[{}]*n] and not a["hit_markers"],key+" instrument metadata")
+            require(a.get("preview_only",[])==(["combo_3"] if key=="ui/status_chips" else []),
+                    key+" reserved chips")
+            if key=="ui/instrument_bezels":
+                require(a["inset"]==5,key+" cap size")
         if key.startswith("sky/"):
             require(a["state"]=="static" and a["rows"]==["fixed"] and
                     a["durations_ms"]==[0] and a["hit_markers"]==[],key+" static")
@@ -246,6 +265,18 @@ def main():
                 for i,points in enumerate(row):
                     require(all(0<=u<w and 0<=v<h for u,v in points.values()),key+" socket bounds")
                     crop = im.crop((i*w,j*h,(i+1)*w,(j+1)*h))
+                    if key in HUD:
+                        require(crop.tobytes() not in seen,key+" duplicate instrument")
+                        seen[crop.tobytes()] = i
+                        if key=="ui/instrument_bezels":
+                            for t in range(6,11):
+                                require(all(crop.getpixel((t,q))==crop.getpixel((5,q)) and
+                                            crop.getpixel((q,t))==crop.getpixel((q,5))
+                                            for q in range(16)),key+" repeat seam")
+                        elif key=="ui/meter_strips":
+                            require(crop.getchannel("A").getextrema()==(255,255),key+" gaps")
+                        else:
+                            require(crop.convert("L").getextrema()[1]>=150,key+" low contrast")
                     if key.startswith("boss/"):
                         require("core" in points,key+" alignment")
                         if state in ("wind","active","recover"):

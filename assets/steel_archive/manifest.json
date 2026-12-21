@@ -21385,6 +21385,247 @@
       "priority": "P0",
       "wired": true
     },
+    "ui/instrument_bezels": {
+      "path": "ui/instrument_bezels.png",
+      "cell": [
+        16,
+        16
+      ],
+      "pivot": [
+        0,
+        0
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "states": [
+        "vitals",
+        "wave",
+        "score",
+        "boss",
+        "hint"
+      ],
+      "state": "static",
+      "loop": false,
+      "wired": true,
+      "priority": "P0",
+      "inset": 5
+    },
+    "ui/meter_strips": {
+      "path": "ui/meter_strips.png",
+      "cell": [
+        16,
+        10
+      ],
+      "pivot": [
+        0,
+        0
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "states": [
+        "hp",
+        "dash",
+        "boss",
+        "enemy"
+      ],
+      "state": "static",
+      "loop": false,
+      "wired": true,
+      "priority": "P0"
+    },
+    "ui/hud_symbols": {
+      "path": "ui/hud_symbols.png",
+      "cell": [
+        12,
+        12
+      ],
+      "pivot": [
+        6,
+        6
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 9,
+      "durations_ms": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "states": [
+        "hp",
+        "dash",
+        "coin",
+        "threat",
+        "wave",
+        "score",
+        "streak",
+        "boss",
+        "remaining"
+      ],
+      "state": "static",
+      "loop": false,
+      "wired": true,
+      "priority": "P0"
+    },
+    "ui/status_chips": {
+      "path": "ui/status_chips.png",
+      "cell": [
+        12,
+        12
+      ],
+      "pivot": [
+        6,
+        6
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 7,
+      "durations_ms": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "states": [
+        "boost",
+        "revival",
+        "shield",
+        "combo_1",
+        "combo_2",
+        "combo_3",
+        "flawless"
+      ],
+      "state": "static",
+      "loop": false,
+      "wired": true,
+      "priority": "P1",
+      "preview_only": [
+        "combo_3"
+      ]
+    },
+    "ui/map_pins": {
+      "path": "ui/map_pins.png",
+      "cell": [
+        12,
+        12
+      ],
+      "pivot": [
+        6,
+        6
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "states": [
+        "unknown",
+        "explored",
+        "player",
+        "boss"
+      ],
+      "state": "static",
+      "loop": false,
+      "wired": true,
+      "priority": "P1"
+    },
     "world/shutter": {
       "path": "world/shutter.png",
       "cell": [

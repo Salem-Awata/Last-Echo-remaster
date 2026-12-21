@@ -6,6 +6,8 @@ from pathlib import Path
 from weakref import WeakKeyDictionary
 import pygame as pg
 
+from .iso_projection import HALF_WIDTH, HALF_HEIGHT
+
 ROOT = Path(__file__).resolve().parents[1]/"assets/steel_archive"
 BLADE = "weapons/capacitor_blade"
 SLASH = "weapons/cut_1"
@@ -466,6 +468,60 @@ class SteelArt:
             for y,v,h in strips(size[1],src.get_height()):
                 dst.blit(src,(x,y),(u,v,w,h))
         return dst
+
+    def bezel(self,dst,rect,name):
+        key = "ui/instrument_bezels"
+        dst.blit(self.nine(key,rect[2:],self.entries[key]["states"].index(name)),rect[:2])
+
+    @lru_cache(32)
+    def meter_stock(self,name,width):
+        key = "ui/meter_strips"
+        idx = self.entries[key]["states"].index(name)
+        tile = self.cells[key,1,0,idx]
+        stock = pg.Surface((width,10),depth=32)
+        for x in range(0,width,tile.get_width()):
+            stock.blit(tile,(x,0))
+        return stock
+
+    def meter(self,dst,name,rect,ratio):
+        x,y,w,h = rect
+        dst.fill((12,20,33),(x-1,y-1,w+2,h+2))
+        filled = round(w*min(1,max(0,ratio)))
+        if filled:
+            dst.blit(self.meter_stock(name,w),(x,y),(0,(10-h)//2,filled,h))
+
+    def marker(self,dst,sheet,name,pos):
+        self.blit(dst,sheet,pos,i=self.entries[sheet]["states"].index(name))
+
+    def overview(self,dst,render_map,game):
+        # Plot floor coordinates once per map. World cells and pins stay native.
+        if not hasattr(render_map,"instrument_map"):
+            floor = [(x,y) for x,y,*_ in render_map.floors]
+            if not floor:
+                return
+            xs,ys = zip(*floor)
+            cx,cy = (min(xs)+max(xs))/2,(min(ys)+max(ys))/2
+            factor = min(160/max(1,max(xs)-min(xs)),84/max(1,max(ys)-min(ys)))
+            chart = self.nine("ui/instrument_bezels",(190,128),2).copy()
+            rx,ry = max(1,round(HALF_WIDTH*factor)),max(1,round(HALF_HEIGHT*factor))
+            for x,y in floor:
+                u,v = round(95+(x-cx)*factor),round(71+(y-cy)*factor)
+                pg.draw.polygon(chart,(80,109,131),((u-rx,v),(u,v-ry),(u+rx,v),(u,v+ry)))
+            chart.blit(self.fonts[1].render("SECTOR MAP",False,(204,228,232)),(10,8))
+            render_map.instrument_map = chart,cx,cy,factor
+        chart,cx,cy,factor = render_map.instrument_map
+        dst.blit(chart,(8,232))
+
+        def pin(name,col,row):
+            pos = (103+((col-row)*HALF_WIDTH-cx)*factor,303+((col+row)*HALF_HEIGHT-cy)*factor)
+            self.marker(dst,"ui/map_pins",name,pos)
+
+        for i,room in enumerate(game.rooms):
+            pin("explored" if i in game.explored else "unknown",*room.center)
+        for enemy in game.enemies:
+            if enemy.kind=="architect":
+                pin("boss",enemy.x,enemy.y)
+        pin("player",game.player.x,game.player.y)
 
     def panel(self,dst,rect):
         dst.blit(self.nine("ui/panel",rect.size,0),rect)

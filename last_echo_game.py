@@ -10,12 +10,12 @@ LAST ECHO - Isometric Wave Combat Prototype
 =============================================
 
 Playable prototype built on the procedural map generator (mapgen.py).
-Concept reference: isometric wave combat - cursor aimed pulse fire,
+Concept reference: isometric wave combat - cursor aimed sword combat,
 enemies that path toward the player, HP bars, wave counter, score.
 
 Controls:
     WASD        - move
-    Mouse       - aim; hold left to fire
+    Mouse       - aim; click or hold left to slash
     Space/RMB   - dash; click during dash for a dash attack
     Shift       - run
     M           - toggle map overview
@@ -80,6 +80,7 @@ from last_echo.render_queue import ACTOR_LAYER, PROP_LAYER, WALL_LAYER, RenderIt
 from last_echo.templates import TEMPLATES
 
 PLAYER_RADIUS = 0.20
+LEGACY_PULSE_ENABLED = False
 from last_echo.constants import (PLAYER_DAMAGE, SLASH_RANGE, SLASH_DURATION, SLASH_ARC_HALF_DEGREES,
     SLASH_DAMAGE_START, SLASH_DAMAGE_END, PLAYER_ATTACK_COOLDOWN, COMBO_WINDOW)
 
@@ -103,6 +104,12 @@ DEBUG_BLOCK_HEIGHT = {  # fraction of the normal wall height
     "destructible_crate": 0.7, "destructible_barrel": 0.7,
 }
 DEBUG_HAZARD_COLOR = (170, 100, 40)
+
+
+def screen_facing(vx, vy):
+    """Convert grid movement to one of four screen-facing quadrants."""
+    sx, sy = vx - vy, (vx + vy) * 0.5
+    return (0 if sy >= 0 else 2) + int(sx < 0)
 
 
 # ===========================================================================
@@ -136,6 +143,8 @@ class Player:
         self.attack_pose = "attack"
         self.attack_direction = (1.0, 0.0)
         self.attack_elapsed = 0.0
+        self.attack_lunged = False
+        self.swing_reach = self.reach
         self.slash_hits = set()
         self.combo_step = 0
         self.combo_timer = 0.0
@@ -144,6 +153,8 @@ class Player:
         self.clock = 0.0
         self.visual_motion = (0, 0)
         self.left = False
+        self.vel = [0.0, 0.0]
+        self.direction = 0
 
 
 class Enemy:
@@ -154,6 +165,7 @@ class Enemy:
         self.max_health = enemy_health_for_wave(wave)
         self.health = self.max_health
         self.speed = min(ENEMY_MAX_SPEED, ENEMY_BASE_SPEED + wave * ENEMY_SPEED_PER_WAVE)
+        self.base_speed = self.speed
         self.damage = 8
         self.radius = 0.26
         self.attack_timer = 0.0
@@ -238,7 +250,7 @@ def slash_outline(player):
     points = [(player.x, player.y)]
     for step in range(13):
         angle = facing_angle - half_angle + 2 * half_angle * step / 12
-        points.append((player.x + math.cos(angle) * SLASH_RANGE,
+        points.append((player.x + math.cos(angle) * player.reach,
                        player.y + math.sin(angle) * player.reach))
     return points
 
@@ -300,6 +312,7 @@ class Game:
         self.grid = generator.grid
         self.rooms = generator.rooms
         self.player.x, self.player.y = map(float, generator.spawn)
+        self.player.vel = [0.0, 0.0]
         self.player.dash_trail.clear()
         self.player.attack_time = self.player.combo_timer = self.player.dash_time = 0
         self.player.buffer = 0
@@ -358,6 +371,7 @@ class Game:
                     enemy.health = enemy.max_health = enemy.health//2
                 if enemy.kind == "brute":
                     enemy.health = enemy.max_health = round(enemy.health*1.35)
+                enemy.base_speed = enemy.speed
                 if enemy.kind == "architect":
                     enemy.max_health = round(enemy.max_health * architect_health_scale(number))
                     enemy.health = enemy.max_health
@@ -449,6 +463,7 @@ class Game:
                 player.dash_time = DASH_DURATION
                 player.dash_cooldown = DASH_COOLDOWN * self.rewards.dash_multiplier
                 player.attack_time = 0
+                player.vel = [0.0, 0.0]
 
         speed = player.speed * (1.5 if getattr(player, "visual_running", False) else 1.0)
         if player.dash_time > 0:
@@ -460,8 +475,12 @@ class Game:
                 dr * player.speed * DASH_SPEED_MULTIPLIER * dash_dt, player.radius)
             player.dash_time = max(0.0, player.dash_time - dt)
         else:
+            k = min(1.0, 14 * dt)
+            player.vel[0] += (mc * speed - player.vel[0]) * k
+            player.vel[1] += (mr * speed - player.vel[1]) * k
             player.x, player.y = slide_move(
-                self.grid, player.x, player.y, mc * speed * dt, mr * speed * dt,
+                self.grid, player.x, player.y,
+                player.vel[0] * dt, player.vel[1] * dt,
                 player.radius)
 
         player.clock += dt
@@ -490,7 +509,10 @@ class Game:
             player.attack_elapsed = 0.0
             player.attack_direction = (player.aim_x, player.aim_y)
             player.slash_hits.clear()
-            self.fire(player)
+            player.attack_lunged = False
+            player.swing_reach = player.reach * (1.4 if player.dash_time else 1.0)
+            if LEGACY_PULSE_ENABLED:
+                self.fire(player)
             repeats = player.echo if player.swing == "Attack3" else player.trail if player.dash_time else 0
             for index in range(repeats):
                 ghost = copy.copy(player)
@@ -500,10 +522,20 @@ class Game:
             player.combo_timer = player.window if player.combo_step == 1 else 0.0
 
         facing = player.attack_direction if player.attack_time else player.visual_motion
+        if abs(facing[0]) + abs(facing[1]) > 1e-6:
+            player.direction = screen_facing(*facing)
         if abs(facing[0] - facing[1]) > 1e-6:
             player.left = facing[0] < facing[1]
         if player.attack_time > 0:
             player.attack_elapsed = player.attack_duration - player.attack_time
+            progress = player.attack_elapsed / max(player.attack_duration, 1e-6)
+            if not player.attack_lunged and progress >= SLASH_DAMAGE_START:
+                player.attack_lunged = True
+                dx, dy = player.attack_direction
+                player.x, player.y = slide_move(self.grid, player.x, player.y,
+                                                dx*.12, dy*.12, player.radius)
+            if SLASH_DAMAGE_START <= progress <= SLASH_DAMAGE_END:
+                self.apply_player_slash()
 
 
         for delay, ghost in self.echoes[:]:
@@ -512,7 +544,10 @@ class Game:
                 self.echoes.append((delay-dt,ghost))
             else:
                 self.effects.append(Effect(ghost.x,ghost.y,CYAN,ghost.reach))
-                self.fire(ghost)
+                if LEGACY_PULSE_ENABLED:
+                    self.fire(ghost)
+                else:
+                    self.apply_player_slash(ghost)
 
     def fire(self,player):
         """Trace a pulse along the continuous world bearing until the first contact."""
@@ -538,8 +573,9 @@ class Game:
                     [contact] if isinstance(contact,tuple) and contact in self.grid.blocked else []):
             flag = self.grid.flag_at(x,y)
             tower = self.towers.get((x,y))
-            if tower and tower.hp and tower not in player.slash_hits and (contact is not None or slash_contains(
-                    player.x,player.y,dx,dy,x,y,.3,player.reach,player.arc)):
+            if tower and tower.hp and tower not in player.slash_hits and clear_view(
+                    self.grid, player.x, player.y, x, y) and (contact is not None or slash_contains(
+                    player.x,player.y,dx,dy,x,y,.3,player.swing_reach,player.arc)):
                 player.slash_hits.add(tower)
                 tower.hp -= 1
                 tower.target = None
@@ -548,7 +584,8 @@ class Game:
                     self.grid.set_flag(x,y,None)
                 continue
             if (flag.kind.startswith("destructible") and
-                    (contact is not None or slash_contains(player.x,player.y,dx,dy,x,y,.3,player.reach,player.arc))):
+                    clear_view(self.grid, player.x, player.y, x, y) and
+                    (contact is not None or slash_contains(player.x,player.y,dx,dy,x,y,.3,player.swing_reach,player.arc))):
                 self.grid.set_flag(x,y,None)
                 self.broken.add(((x-y)*HALF_WIDTH,(x+y)*HALF_HEIGHT))
                 self.rewards.drop(x,y)
@@ -558,7 +595,7 @@ class Game:
             if contact is not None and contact is not enemy:
                 continue
             if contact is None and not slash_contains(player.x, player.y, dx, dy, enemy.x, enemy.y,
-                                  enemy.radius, player.reach, player.arc):
+                                  enemy.radius, player.swing_reach, player.arc):
                 continue
             if not clear_view(self.grid, player.x, player.y, enemy.x, enemy.y):
                 continue
@@ -589,6 +626,7 @@ class Game:
                     self.rewards.coins += 10
                 if enemy.kind=="architect":
                     self.boss_fall = DEATH_TIME["architect"]
+                    self.rewards.coins += 30
                 self.enemies.remove(enemy)
                 self.streak = min(10,self.streak+1)
                 self.award(kills=100, chain=10*(self.streak-1), risk=25*(self.threat-1),
@@ -598,7 +636,25 @@ class Game:
                 self.effects.append(Effect(enemy.x, enemy.y, DANGER, 0.5, 0.4, 2.5))
 
     def trap_time(self):
-        return (self.player.clock-self.started)/(3.0-.45*((self.wave-1)//5))
+        return (self.player.clock-self.started)/max(0.8, 3.0-.45*((self.wave-1)//5))
+
+    def summon_adds(self, boss, count=2):
+        made = 0
+        for a, b in ((2,0), (-2,0), (0,2), (0,-2), (2,2), (-2,-2)):
+            x, y = round(boss.x) + a, round(boss.y) + b
+            if (self.walkable_at(x, y, .23) and (x, y) not in self.traps
+                    and all(math.dist((x, y), (e.x, e.y)) > .7
+                            for e in [self.player, *self.enemies])):
+                add = Enemy(x, y, self.wave)
+                add.kind = add.skin = "drone"
+                add.radius = ACTORS["drone"][2]
+                add.speed *= ENEMY_SPEED_SCALE["drone"]
+                add.base_speed = add.speed
+                add.summoned = True
+                self.enemies.append(add)
+                made += 1
+                if made == count:
+                    break
 
     def take_hit(self,source,damage):
         p = self.player
@@ -659,6 +715,15 @@ class Game:
                             ally.health = min(ally.max_health, ally.health+5)
                             self.effects.append(Effect(ally.x,ally.y,HEAL))
             enemy.trail = [(x,y,t-dt) for x,y,t in enemy.trail if t>dt]
+            if enemy.kind == "architect":
+                phase = architect_phase(enemy.health, enemy.max_health)
+                enemy.base_speed = getattr(enemy, "base_speed", enemy.speed)
+                enemy.speed = enemy.base_speed * (1 + .2 * (phase - 1))
+                if phase != getattr(enemy, "last_phase", 1):
+                    enemy.last_phase = phase
+                    self.shake = .3
+                    self.effects.append(Effect(enemy.x, enemy.y, DANGER, 1.0, .6, 4))
+                    self.summon_adds(enemy, 2)
             enemy.attack_timer = max(0.0, enemy.attack_timer - dt)
             enemy.hit_flash = max(0.0, enemy.hit_flash - dt)
             enemy.visual_direction = (0.0, 0.0)
@@ -687,8 +752,7 @@ class Game:
             if enemy.attack_phase != "ready":
                 # Keep the direction fixed during the warning so the player can move away.
                 vx, vy = getattr(enemy, "attack_facing", (1.0, 0.0))
-                sx, sy = vx - vy, (vx + vy) * 0.5
-                enemy.sprite_direction = (0 if sy >= 0 else 2) + int(sx<0)
+                enemy.sprite_direction = screen_facing(vx, vy)
                 impact = previous_phase=="windup" and enemy.attack_phase=="attack"
                 if enemy.kind=="courier":
                     hit = False
@@ -744,8 +808,7 @@ class Game:
             enemy.visual_direction = (enemy.x - old_x, enemy.y - old_y)
             if abs(enemy.visual_direction[0]) + abs(enemy.visual_direction[1]) > 0.00001:
                 vx, vy = enemy.visual_direction
-                sx, sy = vx - vy, (vx + vy) * 0.5
-                enemy.sprite_direction = (0 if sy >= 0 else 2) + int(sx<0)
+                enemy.sprite_direction = screen_facing(vx, vy)
             if math.hypot(*enemy.visual_direction)<.00001:
                 enemy.goal = (round(enemy.x),round(enemy.y))
         separate(self.grid,self.enemies,dt)
@@ -1052,9 +1115,28 @@ def draw_player(player, cam):
     for tx, ty, life in player.dash_trail:
         px, py = render_world_to_screen(tx, ty, cam)
         pygame.draw.line(screen,CYAN,(px,py),(px+3*s,py),2)
+    if player.attack_time > 0:
+        progress = player.attack_elapsed / max(player.attack_duration, 1e-6)
+        if SLASH_DAMAGE_START <= progress <= SLASH_DAMAGE_END:
+            center = math.atan2(player.attack_direction[1], player.attack_direction[0])
+            half = math.radians(player.arc)
+            sweep = half * (progress - .5)
+            points = []
+            for step in range(5):
+                angle = center + sweep - half + 2 * half * step / 4
+                wx = player.x + math.cos(angle) * player.swing_reach
+                wy = player.y + math.sin(angle) * player.swing_reach
+                sx, sy = render_world_to_screen(wx, wy, cam)
+                points.append((sx, sy + round(cam.zoomed_half_height)))
+            pygame.draw.lines(screen, CYAN, False, points, max(1, round(2*s)))
+            pygame.draw.lines(screen, GUARD, False, points[1:4], max(1, round(s)))
     if getattr(player,"halo",False):
         pygame.draw.ellipse(screen,GUARD,(x-10*s,y-4*s,20*s,8*s),2)
+    aim = player.aim_x, player.aim_y
+    if player.attack_time > 0:
+        player.aim_x, player.aim_y = player.attack_direction
     draw_unit(screen, player, x, y, s)
+    player.aim_x, player.aim_y = aim
 
 
 def draw_enemy(enemy, cam, pose=None):
@@ -1178,8 +1260,6 @@ def draw_scene(render, game, cam, debug=False, verify=False):
                 obscured.add(item.sequence)
     covered = []
     for item in items:
-        if item.kind == "player":
-            continue
         draw_render_item(item,cam,render.enemy_animations)
         if item.sequence in obscured:
             pose = render.enemy_animations.pose_for(item.data)
@@ -1203,13 +1283,9 @@ def draw_scene(render, game, cam, debug=False, verify=False):
         x,y = actor_foot_anchor(game.player,cam)
         rect = pygame.Rect(x-12*cam.zoom,y-32*cam.zoom,24*cam.zoom,26*cam.zoom)
         assert screen.get_rect().contains(rect), "Unit outside camera"
-        before = pygame.image.tobytes(screen.subsurface(rect),"RGB")
     for a,b,t in game.beams:
         pts = [render_world_to_screen(*point,cam) for point in (a,b)]
         pygame.draw.line(screen,CYAN,*[(x,y+cam.zoomed_half_height-14*cam.zoom) for x,y in pts],max(1,round(cam.zoom)))
-    draw_player(game.player,cam)
-    if verify:
-        assert before != pygame.image.tobytes(screen.subsurface(rect),"RGB"), "Unit missing"
 
 
 def draw_render_item(item, cam, animations=None):
@@ -1680,6 +1756,7 @@ async def main():
     view = cam
     player = game.player
     cam.center_on(player.x, player.y)
+    focus = [player.x, player.y]
     overview = False
     menu = "title" if wave is None else None
     debug = False
@@ -1709,19 +1786,19 @@ async def main():
             if event.type == pygame.QUIT:
                 running = False
             elif menu is not None and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                for rect, label in menu_buttons(menu):
+                for rect, button_name in menu_buttons(menu):
                     if rect.collidepoint(tuple(v//2 for v in event.pos)):
-                        if label == "QUIT":
+                        if button_name == "QUIT":
                             running = False
-                        elif label == "MAIN MENU":
+                        elif button_name == "MAIN MENU":
                             menu = "title"
-                        elif label == "RESTART":
+                        elif button_name == "RESTART":
                             pending_load = (seed, 1, None)
                             menu = None
-                        elif label == "RETRY":
+                        elif button_name == "RETRY":
                             pending_load = (seed, wave, template_override)
                             menu = None
-                        elif label == "PLAY":
+                        elif button_name == "PLAY":
                             pending_load = (random.randrange(0, 2**31), None, None)
                             menu = None
                         else:
@@ -1786,6 +1863,7 @@ async def main():
                                            render_map.content_cells)
                     else:
                         cam.exit_overview(player.x, player.y)
+                        focus[:] = [player.x, player.y]
                 elif event.key == pygame.K_F9:
                     # Dev reload: regenerate the current seed/wave through
                     # the loading path instead of blocking an input frame.
@@ -1811,6 +1889,7 @@ async def main():
             player = game.player
             overview = False
             cam.center_on(player.x, player.y)
+            focus[:] = [player.x, player.y]
             update_caption()
 
         keys = pygame.key.get_pressed()
@@ -1852,7 +1931,10 @@ async def main():
             if menu in ("gameover","win"):
                 data = profile()
                 game.board = sorted(data["scores"]+[[game.score,seed]],reverse=True)[:10]
-                save(dict(data,scores=game.board,halo=menu=="win" or data.get("halo",False)))
+                try:
+                    save(dict(data,scores=game.board,halo=menu=="win" or data.get("halo",False)))
+                except OSError:
+                    pass
 
         if (game.state == "playing" and game.wave < FINAL_WAVE and game.wave_break > 0
                 and not game.next_wave_pending and not game.next_wave_error
@@ -1883,10 +1965,14 @@ async def main():
                                    render_map.content_cells)
             else:
                 cam.center_on(player.x, player.y)
+                focus[:] = [player.x, player.y]
 
         if not overview and game.state == "playing":
             player = game.player
-            cam.center_on(player.x, player.y)
+            k = min(1.0, 8 * dt)
+            focus[0] += (player.x - focus[0]) * k
+            focus[1] += (player.y - focus[1]) * k
+            cam.center_on(focus[0], focus[1])
 
         # Round the camera once, after the player and camera have moved.
         audio.play(render_map.biome,True)
@@ -1933,11 +2019,11 @@ async def main():
                 panel(screen,pygame.Rect(164,275,312,48))
                 options = f"V  Volume {audio.volume:.0%}    S  Shake {shake_enabled}    F3  Atmosphere {quality}"
                 screen.blit(text_image(small_font,options,CYAN),(175,283))
-                screen.blit(text_image(small_font,"LMB Fire    RMB Dash    M Map    F1 Range    F2 State",TEXT),(175,302))
+                screen.blit(text_image(small_font,"LMB Slash    RMB Dash    M Map    F1 Range    F2 State",TEXT),(175,302))
         if camera_debug:
             text = f"UNIT   COOLDOWN {player.attack_cooldown:.2f}   BURST {player.combo_step}"
-            label = small_font.render(text, True, (213, 242, 248), (13, 30, 46))
-            screen.blit(label, (22, SCREEN_HEIGHT - 82))
+            text_surface = small_font.render(text, True, (213, 242, 248), (13, 30, 46))
+            screen.blit(text_surface, (22, SCREEN_HEIGHT - 82))
         present()
         # Yield to the event loop every frame so the loop stays
         # async-compatible (needed for web builds such as Pygbag).

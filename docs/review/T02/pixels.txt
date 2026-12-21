@@ -1,0 +1,29 @@
+idle: 0 unexpected, 120049 outside palette in full composite
+walk: 0 unexpected, 120049 outside palette in full composite
+windup: 0 unexpected, 120049 outside palette in full composite
+attack: 0 unexpected, 120049 outside palette in full composite
+recover: 0 unexpected, 120049 outside palette in full composite
+flash: 0 unexpected, 120049 outside palette in full composite
+hurt: 0 unexpected, 120049 outside palette in full composite
+settle: 0 unexpected, 120049 outside palette in full composite
+collapse: 0 unexpected, 120049 outside palette in full composite
+die: 0 unexpected, 120049 outside palette in full composite
+warning: 0 unexpected, 120121 outside palette in full composite
+strike: 0 unexpected, 120049 outside palette in full composite
+sweep: 0 unexpected, 120049 outside palette in full composite
+rear_attack: 0 unexpected, 120049 outside palette in full composite
+Direct steel blits
+enemies/elite_badge
+enemies/stack_press_attack
+enemies/stack_press_death
+enemies/stack_press_hurt
+enemies/stack_press_idle
+enemies/stack_press_move
+enemies/stack_press_windup
+player/service_unit_idle
+ui/reticle
+weapons/capacitor_blade
+weapons/forearm
+world/bulkhead
+world/contact_shadow
+world/tread

@@ -4337,6 +4337,1011 @@
       "wired": true,
       "double": "enemies/elite_badge_2x.png"
     },
+    "enemies/stack_press_idle": {
+      "path": "enemies/stack_press_idle.png",
+      "cell": [
+        56,
+        56
+      ],
+      "pivot": [
+        28,
+        48
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        240,
+        150,
+        210,
+        220
+      ],
+      "sockets": [
+        [
+          {
+            "press": [
+              47,
+              36
+            ]
+          },
+          {
+            "press": [
+              47,
+              35
+            ]
+          },
+          {
+            "press": [
+              47,
+              36
+            ]
+          },
+          {
+            "press": [
+              47,
+              37
+            ]
+          }
+        ],
+        [
+          {
+            "press": [
+              47,
+              36
+            ]
+          },
+          {
+            "press": [
+              47,
+              35
+            ]
+          },
+          {
+            "press": [
+              47,
+              36
+            ]
+          },
+          {
+            "press": [
+              47,
+              37
+            ]
+          }
+        ],
+        [
+          {
+            "press": [
+              9,
+              36
+            ]
+          },
+          {
+            "press": [
+              9,
+              35
+            ]
+          },
+          {
+            "press": [
+              9,
+              36
+            ]
+          },
+          {
+            "press": [
+              9,
+              37
+            ]
+          }
+        ],
+        [
+          {
+            "press": [
+              9,
+              36
+            ]
+          },
+          {
+            "press": [
+              9,
+              35
+            ]
+          },
+          {
+            "press": [
+              9,
+              36
+            ]
+          },
+          {
+            "press": [
+              9,
+              37
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": true,
+      "state": "idle",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/stack_press_idle_2x.png"
+    },
+    "enemies/stack_press_move": {
+      "path": "enemies/stack_press_move.png",
+      "cell": [
+        56,
+        56
+      ],
+      "pivot": [
+        28,
+        48
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        105,
+        95,
+        100,
+        105,
+        95,
+        100
+      ],
+      "sockets": [
+        [
+          {
+            "press": [
+              48,
+              36
+            ]
+          },
+          {
+            "press": [
+              47,
+              35
+            ]
+          },
+          {
+            "press": [
+              46,
+              37
+            ]
+          },
+          {
+            "press": [
+              47,
+              37
+            ]
+          },
+          {
+            "press": [
+              48,
+              35
+            ]
+          },
+          {
+            "press": [
+              48,
+              36
+            ]
+          }
+        ],
+        [
+          {
+            "press": [
+              48,
+              36
+            ]
+          },
+          {
+            "press": [
+              47,
+              35
+            ]
+          },
+          {
+            "press": [
+              46,
+              37
+            ]
+          },
+          {
+            "press": [
+              47,
+              37
+            ]
+          },
+          {
+            "press": [
+              48,
+              35
+            ]
+          },
+          {
+            "press": [
+              48,
+              36
+            ]
+          }
+        ],
+        [
+          {
+            "press": [
+              8,
+              36
+            ]
+          },
+          {
+            "press": [
+              9,
+              35
+            ]
+          },
+          {
+            "press": [
+              10,
+              37
+            ]
+          },
+          {
+            "press": [
+              9,
+              37
+            ]
+          },
+          {
+            "press": [
+              8,
+              35
+            ]
+          },
+          {
+            "press": [
+              8,
+              36
+            ]
+          }
+        ],
+        [
+          {
+            "press": [
+              8,
+              36
+            ]
+          },
+          {
+            "press": [
+              9,
+              35
+            ]
+          },
+          {
+            "press": [
+              10,
+              37
+            ]
+          },
+          {
+            "press": [
+              9,
+              37
+            ]
+          },
+          {
+            "press": [
+              8,
+              35
+            ]
+          },
+          {
+            "press": [
+              8,
+              36
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": true,
+      "state": "move",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/stack_press_move_2x.png"
+    },
+    "enemies/stack_press_windup": {
+      "path": "enemies/stack_press_windup.png",
+      "cell": [
+        56,
+        56
+      ],
+      "pivot": [
+        28,
+        48
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 6,
+      "durations_ms": [
+        100,
+        115,
+        130,
+        120,
+        115,
+        220
+      ],
+      "sockets": [
+        [
+          {
+            "press": [
+              46,
+              38
+            ]
+          },
+          {
+            "press": [
+              46,
+              34
+            ]
+          },
+          {
+            "press": [
+              47,
+              29
+            ]
+          },
+          {
+            "press": [
+              46,
+              23
+            ]
+          },
+          {
+            "press": [
+              46,
+              19
+            ]
+          },
+          {
+            "press": [
+              45,
+              15
+            ]
+          }
+        ],
+        [
+          {
+            "press": [
+              46,
+              38
+            ]
+          },
+          {
+            "press": [
+              46,
+              34
+            ]
+          },
+          {
+            "press": [
+              47,
+              29
+            ]
+          },
+          {
+            "press": [
+              46,
+              23
+            ]
+          },
+          {
+            "press": [
+              46,
+              19
+            ]
+          },
+          {
+            "press": [
+              45,
+              15
+            ]
+          }
+        ],
+        [
+          {
+            "press": [
+              10,
+              38
+            ]
+          },
+          {
+            "press": [
+              10,
+              34
+            ]
+          },
+          {
+            "press": [
+              9,
+              29
+            ]
+          },
+          {
+            "press": [
+              10,
+              23
+            ]
+          },
+          {
+            "press": [
+              10,
+              19
+            ]
+          },
+          {
+            "press": [
+              11,
+              15
+            ]
+          }
+        ],
+        [
+          {
+            "press": [
+              10,
+              38
+            ]
+          },
+          {
+            "press": [
+              10,
+              34
+            ]
+          },
+          {
+            "press": [
+              9,
+              29
+            ]
+          },
+          {
+            "press": [
+              10,
+              23
+            ]
+          },
+          {
+            "press": [
+              10,
+              19
+            ]
+          },
+          {
+            "press": [
+              11,
+              15
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "windup",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/stack_press_windup_2x.png"
+    },
+    "enemies/stack_press_attack": {
+      "path": "enemies/stack_press_attack.png",
+      "cell": [
+        56,
+        56
+      ],
+      "pivot": [
+        28,
+        48
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 5,
+      "durations_ms": [
+        55,
+        35,
+        30,
+        35,
+        45
+      ],
+      "sockets": [
+        [
+          {
+            "press": [
+              48,
+              45
+            ]
+          },
+          {
+            "press": [
+              41,
+              48
+            ]
+          },
+          {
+            "press": [
+              30,
+              49
+            ]
+          },
+          {
+            "press": [
+              36,
+              45
+            ]
+          },
+          {
+            "press": [
+              46,
+              39
+            ]
+          }
+        ],
+        [
+          {
+            "press": [
+              48,
+              45
+            ]
+          },
+          {
+            "press": [
+              41,
+              48
+            ]
+          },
+          {
+            "press": [
+              30,
+              49
+            ]
+          },
+          {
+            "press": [
+              36,
+              45
+            ]
+          },
+          {
+            "press": [
+              46,
+              39
+            ]
+          }
+        ],
+        [
+          {
+            "press": [
+              8,
+              45
+            ]
+          },
+          {
+            "press": [
+              15,
+              48
+            ]
+          },
+          {
+            "press": [
+              26,
+              49
+            ]
+          },
+          {
+            "press": [
+              20,
+              45
+            ]
+          },
+          {
+            "press": [
+              10,
+              39
+            ]
+          }
+        ],
+        [
+          {
+            "press": [
+              8,
+              45
+            ]
+          },
+          {
+            "press": [
+              15,
+              48
+            ]
+          },
+          {
+            "press": [
+              26,
+              49
+            ]
+          },
+          {
+            "press": [
+              20,
+              45
+            ]
+          },
+          {
+            "press": [
+              10,
+              39
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [
+        0
+      ],
+      "loop": false,
+      "state": "attack",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/stack_press_attack_2x.png"
+    },
+    "enemies/stack_press_hurt": {
+      "path": "enemies/stack_press_hurt.png",
+      "cell": [
+        56,
+        56
+      ],
+      "pivot": [
+        28,
+        48
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 2,
+      "durations_ms": [
+        65,
+        85
+      ],
+      "sockets": [
+        [
+          {
+            "press": [
+              43,
+              30
+            ]
+          },
+          {
+            "press": [
+              46,
+              39
+            ]
+          }
+        ],
+        [
+          {
+            "press": [
+              43,
+              30
+            ]
+          },
+          {
+            "press": [
+              46,
+              39
+            ]
+          }
+        ],
+        [
+          {
+            "press": [
+              13,
+              30
+            ]
+          },
+          {
+            "press": [
+              10,
+              39
+            ]
+          }
+        ],
+        [
+          {
+            "press": [
+              13,
+              30
+            ]
+          },
+          {
+            "press": [
+              10,
+              39
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "hurt",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/stack_press_hurt_2x.png"
+    },
+    "enemies/stack_press_death": {
+      "path": "enemies/stack_press_death.png",
+      "cell": [
+        56,
+        56
+      ],
+      "pivot": [
+        28,
+        48
+      ],
+      "rows": [
+        "front_right",
+        "rear_right",
+        "front_left",
+        "rear_left"
+      ],
+      "frames": 8,
+      "durations_ms": [
+        40,
+        35,
+        40,
+        45,
+        50,
+        45,
+        55,
+        90
+      ],
+      "sockets": [
+        [
+          {
+            "press": [
+              44,
+              32
+            ]
+          },
+          {
+            "press": [
+              47,
+              38
+            ]
+          },
+          {
+            "press": [
+              48,
+              43
+            ]
+          },
+          {
+            "press": [
+              47,
+              45
+            ]
+          },
+          {
+            "press": [
+              48,
+              46
+            ]
+          },
+          {
+            "press": [
+              48,
+              47
+            ]
+          },
+          {
+            "press": [
+              48,
+              48
+            ]
+          },
+          {
+            "press": [
+              48,
+              48
+            ]
+          }
+        ],
+        [
+          {
+            "press": [
+              44,
+              32
+            ]
+          },
+          {
+            "press": [
+              47,
+              38
+            ]
+          },
+          {
+            "press": [
+              48,
+              43
+            ]
+          },
+          {
+            "press": [
+              47,
+              45
+            ]
+          },
+          {
+            "press": [
+              48,
+              46
+            ]
+          },
+          {
+            "press": [
+              48,
+              47
+            ]
+          },
+          {
+            "press": [
+              48,
+              48
+            ]
+          },
+          {
+            "press": [
+              48,
+              48
+            ]
+          }
+        ],
+        [
+          {
+            "press": [
+              12,
+              32
+            ]
+          },
+          {
+            "press": [
+              9,
+              38
+            ]
+          },
+          {
+            "press": [
+              8,
+              43
+            ]
+          },
+          {
+            "press": [
+              9,
+              45
+            ]
+          },
+          {
+            "press": [
+              8,
+              46
+            ]
+          },
+          {
+            "press": [
+              8,
+              47
+            ]
+          },
+          {
+            "press": [
+              8,
+              48
+            ]
+          },
+          {
+            "press": [
+              8,
+              48
+            ]
+          }
+        ],
+        [
+          {
+            "press": [
+              12,
+              32
+            ]
+          },
+          {
+            "press": [
+              9,
+              38
+            ]
+          },
+          {
+            "press": [
+              8,
+              43
+            ]
+          },
+          {
+            "press": [
+              9,
+              45
+            ]
+          },
+          {
+            "press": [
+              8,
+              46
+            ]
+          },
+          {
+            "press": [
+              8,
+              47
+            ]
+          },
+          {
+            "press": [
+              8,
+              48
+            ]
+          },
+          {
+            "press": [
+              8,
+              48
+            ]
+          }
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": true,
+      "hit_markers": [],
+      "loop": false,
+      "state": "death",
+      "priority": "P0",
+      "wired": true,
+      "double": "enemies/stack_press_death_2x.png"
+    },
     "weapons/capacitor_blade_master": {
       "path": "weapons/capacitor_blade_master.png",
       "cell": [

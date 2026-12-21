@@ -60,7 +60,7 @@ def machine_scene(kind, state, elapsed=0, direction=0, name=None):
         spots = [(0,0,direction)]
         if state=="surround":
             spots = [(-1.5,.75,0),(.75,-1.5,1),(1.25,1.25,2)]
-        elif state=="strike":
+        elif state in ("strike","warning"):
             spots = [(-.91,.37,0)]
         else:
             game.player.x += 24
@@ -69,9 +69,10 @@ def machine_scene(kind, state, elapsed=0, direction=0, name=None):
             e.kind = e.skin = kind
             e.radius = module.ACTORS[kind][2]
             e.sprite_direction = view
-            e.elite = state=="elite"
+            e.elite = state in ("elite","warning")
             e.visual_direction = (1,0) if state in ("walk","surround") else (0,0)
-            e.attack_phase = "attack" if state=="strike" else state if state in ("windup","attack","recover") else "ready"
+            phases = {"strike":"attack","warning":"windup","attack":"attack","recover":"recover","windup":"windup"}
+            e.attack_phase = phases.get(state,"ready")
             e.attack_facing = (.926,-.378)
             e.phase_time = elapsed
             e.hit_flash = .15-elapsed if state=="hurt" else 0
@@ -94,6 +95,11 @@ def machine_states(kind,wind,attack,recovery):
 
 
 TASKS = {
+    "T02": Task(machine_states("brute",.80,.20,.85) +
+                (machine_scene("brute","warning",.72),machine_scene("brute","strike",.02),
+                 machine_scene("brute","strike",.075,name="sweep"),
+                 machine_scene("brute","attack",.055,3,"rear_attack")),
+                tuple("enemies/stack_press_"+clip for clip in ("idle","move","windup","attack","hurt","death"))),
     "T01": Task(machine_states("stalker",.32,.12,.48) +
                 (machine_scene("stalker","surround",.10),machine_scene("stalker","elite")),
                 ("enemies/fork_scout_idle","enemies/fork_scout_windup")),

@@ -1200,8 +1200,12 @@ def draw_enemy(enemy, cam, pose=None):
         steel.draw_enemy(screen,(x,y),int(s),pose,enemy)
     else:
         draw_enemy_sprite(screen, enemy, x, y, s, pose)
+    if enemy.elite or enemy.health < enemy.max_health:
+        body_height = ACTORS[getattr(enemy,"skin",enemy.kind)][1]
+        if steel and steel.has_enemy(enemy.kind):
+            body_height = max(body_height,steel.enemy_height(enemy.kind))
     if enemy.elite:
-        top = y-round((ACTORS[getattr(enemy,"skin",enemy.kind)][1]+10)*s)
+        top = y-round((body_height+10)*s)
         if steel:
             steel.elite_badge(screen,(x,top-6*s),int(s))
         else:
@@ -1214,7 +1218,7 @@ def draw_enemy(enemy, cam, pose=None):
         w = max(2, round(24 * s))
         h = max(2, round(3 * s))
         ratio = max(0.0, enemy.health / enemy.max_health)
-        bar = pygame.Rect(x - w // 2, y - round((ACTORS[getattr(enemy,"skin",enemy.kind)][1]+7) * s), w, h)
+        bar = pygame.Rect(x - w // 2, y - round((body_height+7) * s), w, h)
         pygame.draw.rect(screen, (40, 20, 25), bar)
         pygame.draw.rect(screen, (255, 90, 90),
                          (bar.x, bar.y, round(w * ratio), h))

@@ -8,7 +8,7 @@ import pygame as pg
 ROOT = Path(__file__).resolve().parents[1]/"assets/steel_archive"
 BLADE = "weapons/capacitor_blade"
 SLASH = "weapons/cut_1"
-ENEMY_KITS = {"stalker": "enemies/fork_scout_"}
+ENEMY_KITS = {"stalker": "enemies/fork_scout_", "brute": "enemies/stack_press_"}
 ENEMY_CLIPS = {"idle":"idle", "walk":"move", "windup":"windup", "attack":"attack",
                "recover":"attack", "hurt":"hurt", "die":"death"}
 BADGE = "enemies/elite_badge"
@@ -178,6 +178,14 @@ class SteelArt:
 
     def has_enemy(self,kind):
         return kind in ENEMY_KITS
+
+    @lru_cache(32)
+    def enemy_height(self,kind):
+        key = ENEMY_KITS[kind]+"windup"
+        a = self.entries[key]
+        top = min(self.cells[key,1,r,i].get_bounding_rect().top
+                  for r in range(len(a["rows"])) for i in range(a["frames"]))
+        return a["pivot"][1]-top
 
     def enemy_frame(self,pose,enemy=None):
         from last_echo.assets_config import DEATH_TIME

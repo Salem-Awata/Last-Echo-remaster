@@ -29,6 +29,9 @@ EXPECTED = {
 }
 
 
+for name,n in dict(idle=4,move=6,windup=6,attack=5,hurt=2,death=8).items():
+    EXPECTED["enemies/stack_press_"+name]=(56,56,n,4,28,48)
+
 for name,n in dict(dash=4,cut_1=6,cut_2=6,finisher=10,dash_strike=6,hurt=3,
                    death=9,spawn=8,revive=6).items():
     EXPECTED["player/service_unit_"+name]=(48,48,n,4,24,40)
@@ -86,13 +89,15 @@ def main():
             require(a["rows"]==(VIEWS if m==4 else ANGLES[::16//m]),key+" direction order")
         timed = m==4 or key in ("player/halo","loot/salvage_coin") or key.startswith("weapons/") and n>1
         timed = timed or key in P2 and n==4
-        if key.startswith("enemies/fork_scout_") or key=="enemies/elite_badge":
+        if key.startswith(("enemies/fork_scout_", "enemies/stack_press_")) or key=="enemies/elite_badge":
             timed = True
             state = "pulse" if m==1 else key.split("_")[-1]
             require(a.get("wired") is True and a.get("priority")=="P0" and "double" in a,key+" wiring")
             require(a["state"]==state and a["loop"]==(state in ("idle","move","pulse")),key+" state")
             require(a["hit_markers"]==([0] if state=="attack" else []),key+" impact")
             clocks = dict(windup=320,attack=120,hurt=150,death=400)
+            if key.startswith("enemies/stack_press_"):
+                clocks.update(windup=800,attack=200)
             if state in clocks:
                 require(sum(a["durations_ms"])==clocks[state],key+" clock")
         require(a["palette_version"]==1 and a["mirror_allowed"]==(m==4 or key=="weapons/forearm"),key+" metadata")
@@ -115,6 +120,14 @@ def main():
                 for i,points in enumerate(row):
                     require(all(0<=u<w and 0<=v<h for u,v in points.values()),key+" socket bounds")
                     crop = im.crop((i*w,j*h,(i+1)*w,(j+1)*h))
+                    if key.startswith("enemies/stack_press_"):
+                        bounds = crop.getbbox()
+                        require("press" in points and bounds and bounds[2]-bounds[0]>=45,key+" mass")
+                        if key.endswith("windup") and i:
+                            require(bounds[1]<previous_top,key+" lift")
+                        if key.endswith("death") and i:
+                            require(bounds[1]>previous_top,key+" collapse")
+                        previous_top = bounds[1]
                     if timed or key=="world/shutter":
                         raw = crop.tobytes()
                         require(raw not in seen,f"{key} row {j} duplicate {i} and {seen.get(raw)}")

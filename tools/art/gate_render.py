@@ -119,6 +119,9 @@ def screenshots(out, task, keys):
             clean = render(scene, True)
             with patch.object(art, "blit"), patch.object(art, "panel"), patch.object(art, "button"), \
                     patch.object(art.fonts[1], "render", blank), patch.object(art.fonts[2], "render", blank):
+                # The opaque base is itself a Steel draw. Never compare with
+                # the previous frame left in the framebuffer when it is muted.
+                game.screen.fill(preview.P[0])
                 legacy = render(scene, True)
         diff = ImageChops.difference(clean, legacy).getbbox()
         check(diff, f"{scene.name} contains no replacement pixels")
@@ -246,6 +249,29 @@ def boss_strip(out,label,names,cols,width=160):
     large.convert("L").save(out/(label+"_gray.png"))
 
 
+def shaft_boards(out):
+    from last_echo.camera import Camera
+    from last_echo.steel_art import ArchiveBackground
+    # Boards may be built in a separate worker without an initialized display.
+    if not game.steel:
+        initialize(True)
+    sky = ArchiveBackground(game.steel)
+    dst = pg.Surface((640,400))
+    strip = Image.new("RGB",(640,3*144),preview.P[9][:3])
+    for i,(x,y) in enumerate(((0,0),(128,64),(256,128))):
+        sky.draw(dst,Camera(x,y,1))
+        crop = pixels(dst).crop((0,0,640,142))
+        strip.paste(crop,(0,144*i))
+    strip.save(out/"parallax.png")
+    strip.convert("L").save(out/"parallax_gray.png")
+    for biome,name in (("cold","archive"),("ash","furnace"),("dusk","coolant")):
+        sky.draw(dst,Camera(0,0,1),biome=biome)
+        pic = pixels(dst)
+        check(all(rgb in PALETTE for _,rgb in pic.getcolors(640*400)),name+" background palette")
+        pic.save(out/(name+"_layers.png"))
+        pic.convert("L").save(out/(name+"_layers_gray.png"))
+
+
 def boards(out, keys):
     import batch1_shots
     roster = out / "roster"
@@ -276,6 +302,8 @@ def boards(out, keys):
     lineup.convert("RGB").save(out / "lineup.png")
     lineup.convert("L").save(out / "lineup_gray.png")
     shadow.convert("RGB").save(out / "silhouettes.png")
+    if "sky/archive_shaft" in keys:
+        shaft_boards(out)
     if "enemies/indexer_split" in keys and (out/"split_0.png").exists():
         flight_boards(out)
     if "traps/pressure_plate_warning" in keys and (out/"warning_1.png").exists():

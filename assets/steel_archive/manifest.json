@@ -5342,6 +5342,192 @@
       "wired": true,
       "double": "enemies/stack_press_death_2x.png"
     },
+    "sky/archive_shaft": {
+      "path": "sky/archive_shaft.png",
+      "cell": [
+        640,
+        400
+      ],
+      "pivot": [
+        0,
+        0
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "static",
+      "loop": false,
+      "priority": "P0",
+      "wired": true
+    },
+    "sky/furnace_well": {
+      "path": "sky/furnace_well.png",
+      "cell": [
+        640,
+        400
+      ],
+      "pivot": [
+        0,
+        0
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "static",
+      "loop": false,
+      "priority": "P1",
+      "wired": true
+    },
+    "sky/coolant_well": {
+      "path": "sky/coolant_well.png",
+      "cell": [
+        640,
+        400
+      ],
+      "pivot": [
+        0,
+        0
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "static",
+      "loop": false,
+      "priority": "P1",
+      "wired": true
+    },
+    "sky/gantry": {
+      "path": "sky/gantry.png",
+      "cell": [
+        320,
+        200
+      ],
+      "pivot": [
+        0,
+        0
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "static",
+      "loop": true,
+      "parallax_divisor": 16,
+      "priority": "P1",
+      "wired": true
+    },
+    "sky/cables": {
+      "path": "sky/cables.png",
+      "cell": [
+        320,
+        200
+      ],
+      "pivot": [
+        0,
+        0
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "static",
+      "loop": true,
+      "parallax_divisor": 8,
+      "priority": "P1",
+      "wired": true
+    },
+    "sky/vignette": {
+      "path": "sky/vignette.png",
+      "cell": [
+        160,
+        100
+      ],
+      "pivot": [
+        0,
+        0
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 1,
+      "durations_ms": [
+        0
+      ],
+      "sockets": [
+        [
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "state": "static",
+      "loop": false,
+      "corner": [
+        80,
+        50
+      ],
+      "priority": "P1",
+      "wired": true
+    },
     "boss/clamp_wind": {
       "path": "boss/clamp_wind.png",
       "cell": [

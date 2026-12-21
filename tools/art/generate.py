@@ -3,6 +3,7 @@ from pathlib import Path
 from sprites.blade import ANGLES as BLADE_CELS
 from sprites import architect, excavators, guard, hazards, interceptors, p2, press, ranged, scout, support
 from sprites import architect_attacks as attacks
+from sprites import shaft
 from sprites.service import body, arm, TIMES
 import math
 import json
@@ -439,6 +440,14 @@ def main():
         emit("enemies/stack_press_"+action,(56,56),(28,48),times,press.paint(action,P),
              VIEWS,loop=action in ("move","idle"),state=action,priority="P0",wired=True,
              hit_markers=[0] if action=="attack" else [])
+    for name in shaft.BASES:
+        emit("sky/"+name,(640,400),(0,0),[0],shaft.vault(name,P),state="static",loop=False,
+             priority="P0" if name=="archive_shaft" else "P1",wired=True)
+    for name,paint in (("gantry",shaft.gantry),("cables",shaft.cables)):
+        emit("sky/"+name,(320,200),(0,0),[0],paint,state="static",loop=True,
+             parallax_divisor=shaft.LOOPS[name],priority="P1",wired=True)
+    emit("sky/vignette",(160,100),(0,0),[0],shaft.vignette,state="static",loop=False,corner=[80,50],
+         priority="P1",wired=True)
     for phase,weapon in enumerate(attacks.POSES,1):
         strike = attacks.RING if phase==3 else attacks.STRIKE
         for stage,times in (("wind",attacks.WIND),("active",strike),("recover",attacks.SETTLE)):

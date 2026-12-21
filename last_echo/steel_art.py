@@ -105,13 +105,33 @@ class SteelArt:
                 return i
         return a["frames"]-1
 
-    def blit(self,dst,key,pos,z=1,i=0,r=0,*,flash=False):
+    def blit(self,dst,key,pos,z=1,i=0,r=0,*,flash=False,area=None):
         at = origin(pos,self.entries[key]["pivot"],z)
-        image = (self.flashes if flash else self.cells)[key,z,r,i]
+        if key.startswith("sky/"):
+            image = self.sky_plane(key)
+        else:
+            image = (self.flashes if flash else self.cells)[key,z,r,i]
         if key=="world/bulkhead" and tuple(pos) in self.trap_cuts:
             image = self.cut_wall(z,i,tuple(self.trap_cuts[tuple(pos)]))
-        dst.blit(image,at)
+        dst.blit(image,at,area)
         return at
+
+    @lru_cache(6)
+    def sky_plane(self,key):
+        # Keep the original RGBA cells for validation. Use opaque copies for
+        # the wells and run-length encoded spans for sparse, binary masks.
+        src = self.cells[key,1,0,0]
+        plane = pg.Surface(src.get_size(),depth=32)
+        if self.entries[key]["loop"] or key=="sky/vignette":
+            transparent = (12,20,33)
+            if key=="sky/vignette":
+                transparent = (53,76,99)
+            plane.fill(transparent)
+            plane.blit(src,(0,0))
+            plane.set_colorkey(transparent,pg.RLEACCEL)
+        else:
+            plane.blit(src,(0,0))
+        return plane
 
     def trap_tile(self,dst,pos,z,key,i):
         # A 48x64 bulkhead can hide the plate in front of it or clip rising
@@ -456,6 +476,34 @@ class SteelArt:
         dst.blit(self.nine("ui/button",rect.size,state),rect)
         pic = font.render(label,False,(204,228,232))
         dst.blit(pic,pic.get_rect(center=rect.center))
+
+
+class ArchiveBackground:
+    BASES = {"cold":"sky/archive_shaft","ash":"sky/furnace_well","dusk":"sky/coolant_well"}
+    LAYERS = ("sky/gantry","sky/cables")
+
+    def __init__(self,art):
+        self.art = art
+
+    def draw(self,dst,cam=None,seconds=0,biome="cold"):
+        # Camera offsets are projected pixels. Remove camera zoom before
+        # applying the two depth ratios so zooming does not move the shaft.
+        self.art.blit(dst,self.BASES[biome],(0,0))
+        for key in self.LAYERS:
+            entry = self.art.entries[key]
+            w,h = entry["cell"]
+            x,y = 0,0
+            if cam is not None:
+                divisor = cam.zoom*entry["parallax_divisor"]
+                x,y = -round(cam.x/divisor),-round(cam.y/divisor)
+            for v in range(y%h-h,dst.get_height(),h):
+                for u in range(x%w-w,dst.get_width(),w):
+                    self.art.blit(dst,key,(u,v))
+        # A corner slice stays at native pitch even as the world zooms.
+        w,h = self.art.entries["sky/vignette"]["corner"]
+        for sx,x in ((0,0),(w,dst.get_width()-w)):
+            for sy,y in ((0,0),(h,dst.get_height()-h)):
+                self.art.blit(dst,"sky/vignette",(x,y),area=(sx,sy,w,h))
 
 
 class Bitmap:

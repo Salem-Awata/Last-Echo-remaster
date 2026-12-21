@@ -30,6 +30,11 @@ EXPECTED = {
 
 
 PAINTED = ["front_right","front_left","rear_right","rear_left"]
+for name in ("archive_shaft","furnace_well","coolant_well"):
+    EXPECTED["sky/"+name]=(640,400,1,1,0,0)
+for name in ("gantry","cables"):
+    EXPECTED["sky/"+name]=(320,200,1,1,0,0)
+EXPECTED["sky/vignette"]=(160,100,1,1,0,0)
 WEAPONS = ("clamp","piston","overload")
 for weapon,n in zip(WEAPONS,(5,5,6)):
     for stage,count in (("wind",8),("active",n),("recover",5)):
@@ -108,6 +113,13 @@ def main():
         require(a["path"]==key+".png" and a["cell"]==[w,h],key+" path/cell")
         require(a["pivot"]==[x,y] and 0<=x<w and 0<=y<h,key+" pivot")
         require(a["frames"]==n and len(a["rows"])==m,key+" layout")
+        if key.startswith("sky/"):
+            require(a["state"]=="static" and a["rows"]==["fixed"] and
+                    a["durations_ms"]==[0] and a["hit_markers"]==[],key+" static")
+            require(a["wired"] is True and a["priority"]==("P0" if key=="sky/archive_shaft" else "P1"),key+" wiring")
+            require(a["loop"]==(w==320),key+" tile loop")
+            if w==320:
+                require(a["parallax_divisor"]==(16 if key=="sky/gantry" else 8),key+" depth")
         if key in P2:
             require(a.get("wired") is False and a.get("priority")=="P2",key+" wiring")
             if key=="world/shutter":
@@ -194,6 +206,14 @@ def main():
         require(len(a["sockets"])==m,key+" socket rows")
         with Image.open(OUT/a["path"]) as im:
             require(im.mode=="RGBA" and im.size==(w*n,h*m),key+" sheet size/mode")
+            if key.startswith("sky/"):
+                require(im.getchannel("A").getextrema()==((255,255) if w==640 else (0,255)),key+" coverage")
+                if w==320:
+                    require(im.crop((0,0,1,h)).tobytes()==im.crop((w-1,0,w,h)).tobytes(),key+" horizontal seam")
+                    require(im.crop((0,0,w,1)).tobytes()==im.crop((0,h-1,w,h)).tobytes(),key+" vertical seam")
+                if w==160:
+                    require(a["corner"]==[80,50] and not im.getpixel((80,50))[3],key+" center")
+                    require(all(im.getpixel((x,y))[3] for x in (0,159) for y in (0,99)),key+" corners")
             if "double" in a:
                 with Image.open(OUT/a["double"]) as large:
                     expected = im.resize((im.width*2,im.height*2),Image.Resampling.NEAREST)

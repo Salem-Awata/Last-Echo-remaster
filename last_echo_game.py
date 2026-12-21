@@ -981,6 +981,9 @@ def add_soft_light(surface, center, color, radius):
 
 
 def make_background(seed=0):
+    if steel:
+        from last_echo.steel_art import ArchiveBackground
+        return ArchiveBackground(steel)
     return SpaceBackground(seed)
 
 
@@ -1559,7 +1562,7 @@ class RenderMap:
 
     def draw_cached_floor(self, cam, debug):
         """Cache small world-space chunks so walking never rebuilds the whole view."""
-        if self.biome=="dusk" and not debug:
+        if self.biome=="dusk" and not debug and not steel:
             islands(screen,cam)
         chunk_size = 256
         key = (cam.zoom, debug)
@@ -1852,7 +1855,10 @@ class MapGenerationJob:
 
 async def load_game_with_intro(seed, wave, template_override=None):
     """Paint a loading screen and generate cooperatively between steps."""
-    background.draw(screen)
+    if steel:
+        background.draw(screen,biome=biome_for_wave(wave))
+    else:
+        background.draw(screen)
     loading = big_font.render("LOADING LAST ECHO", True, cyan)
     screen.blit(loading, (SCREEN_WIDTH // 2 - 150, SCREEN_HEIGHT // 2 - 30))
     present()
@@ -1881,7 +1887,10 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
         for enemy in game.enemies:
             if enemy.kind=="sentinel" and getattr(enemy,"attack_phase","ready") in ("ready","windup"):
                 render_map.enemy_animations.pose_for(enemy).direction = screen_facing(*enemy.guard)
-    background.draw(screen, view, seconds)
+    if steel:
+        background.draw(screen,view,seconds,render_map.biome)
+    else:
+        background.draw(screen, view, seconds)
     render_map.draw_cached_floor(view, debug)
 
     draw_traps(screen,game,view,render_map.biome,steel)
@@ -1911,7 +1920,7 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
         pygame.draw.circle(screen, GOLD, (sx, sy + round(view.zoomed_half_height)),
                            max(2, round(3 * view.zoom)))
 
-    if quality:
+    if quality and not steel:
         atmosphere(game,view,render_map.biome)
     if debug:
         draw_hitboxes(render_map, game, view)

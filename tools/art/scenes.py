@@ -351,6 +351,9 @@ def attack_scene(pattern,slot,i,rear=False):
 
 
 TASKS = {
+    "T11": Task((Scene("archive",wave=1), Scene("furnace",wave=6), Scene("coolant",wave=11)),
+                tuple("sky/"+k for k in ("archive_shaft","gantry","cables","furnace_well",
+                                        "coolant_well","vignette"))),
     "T10": Task(tuple(attack_scene(p,s,i) for p in (1,2,3)
                       for s,n in enumerate((8,6 if p==3 else 5,5)) for i in range(n))+
                 tuple(attack_scene(p,s,i,True) for p in (1,2) for s,i in ((0,7),(1,2))),

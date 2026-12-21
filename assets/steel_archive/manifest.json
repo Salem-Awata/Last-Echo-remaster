@@ -5342,6 +5342,586 @@
       "wired": true,
       "double": "enemies/stack_press_death_2x.png"
     },
+    "traps/spike_cassette_inactive": {
+      "path": "traps/spike_cassette_inactive.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        36
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        420,
+        420,
+        420,
+        420
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": false,
+      "state": "inactive",
+      "priority": "P0",
+      "wired": true,
+      "double": "traps/spike_cassette_inactive_2x.png"
+    },
+    "traps/spike_cassette_warning": {
+      "path": "traps/spike_cassette_warning.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        36
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        225,
+        225,
+        225,
+        225
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": false,
+      "state": "warning",
+      "priority": "P0",
+      "wired": true,
+      "double": "traps/spike_cassette_warning_2x.png"
+    },
+    "traps/spike_cassette_active": {
+      "path": "traps/spike_cassette_active.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        36
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        105,
+        105,
+        105,
+        105
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "loop": false,
+      "state": "active",
+      "priority": "P0",
+      "wired": true,
+      "double": "traps/spike_cassette_active_2x.png"
+    },
+    "traps/steam_vent_inactive": {
+      "path": "traps/steam_vent_inactive.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        36
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        420,
+        420,
+        420,
+        420
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": false,
+      "state": "inactive",
+      "priority": "P0",
+      "wired": true,
+      "double": "traps/steam_vent_inactive_2x.png"
+    },
+    "traps/steam_vent_warning": {
+      "path": "traps/steam_vent_warning.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        36
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        225,
+        225,
+        225,
+        225
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": false,
+      "state": "warning",
+      "priority": "P0",
+      "wired": true,
+      "double": "traps/steam_vent_warning_2x.png"
+    },
+    "traps/steam_vent_active": {
+      "path": "traps/steam_vent_active.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        36
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        105,
+        105,
+        105,
+        105
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "loop": false,
+      "state": "active",
+      "priority": "P0",
+      "wired": true,
+      "double": "traps/steam_vent_active_2x.png"
+    },
+    "traps/pressure_plate_inactive": {
+      "path": "traps/pressure_plate_inactive.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        36
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        420,
+        420,
+        420,
+        420
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": false,
+      "state": "inactive",
+      "priority": "P0",
+      "wired": true,
+      "double": "traps/pressure_plate_inactive_2x.png"
+    },
+    "traps/pressure_plate_warning": {
+      "path": "traps/pressure_plate_warning.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        36
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        225,
+        225,
+        225,
+        225
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": false,
+      "state": "warning",
+      "priority": "P0",
+      "wired": true,
+      "double": "traps/pressure_plate_warning_2x.png"
+    },
+    "traps/pressure_plate_active": {
+      "path": "traps/pressure_plate_active.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        36
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        105,
+        105,
+        105,
+        105
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "loop": false,
+      "state": "active",
+      "priority": "P0",
+      "wired": true,
+      "double": "traps/pressure_plate_active_2x.png"
+    },
+    "traps/electric_panel_inactive": {
+      "path": "traps/electric_panel_inactive.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        36
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        420,
+        420,
+        420,
+        420
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": false,
+      "state": "inactive",
+      "priority": "P0",
+      "wired": true,
+      "double": "traps/electric_panel_inactive_2x.png"
+    },
+    "traps/electric_panel_warning": {
+      "path": "traps/electric_panel_warning.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        36
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        225,
+        225,
+        225,
+        225
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": false,
+      "state": "warning",
+      "priority": "P0",
+      "wired": true,
+      "double": "traps/electric_panel_warning_2x.png"
+    },
+    "traps/electric_panel_active": {
+      "path": "traps/electric_panel_active.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        36
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        105,
+        105,
+        105,
+        105
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "loop": false,
+      "state": "active",
+      "priority": "P0",
+      "wired": true,
+      "double": "traps/electric_panel_active_2x.png"
+    },
+    "traps/laser_pair_inactive": {
+      "path": "traps/laser_pair_inactive.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        36
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        420,
+        420,
+        420,
+        420
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": false,
+      "state": "inactive",
+      "priority": "P0",
+      "wired": true,
+      "double": "traps/laser_pair_inactive_2x.png"
+    },
+    "traps/laser_pair_warning": {
+      "path": "traps/laser_pair_warning.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        36
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        225,
+        225,
+        225,
+        225
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [],
+      "loop": false,
+      "state": "warning",
+      "priority": "P0",
+      "wired": true,
+      "double": "traps/laser_pair_warning_2x.png"
+    },
+    "traps/laser_pair_active": {
+      "path": "traps/laser_pair_active.png",
+      "cell": [
+        48,
+        48
+      ],
+      "pivot": [
+        24,
+        36
+      ],
+      "rows": [
+        "fixed"
+      ],
+      "frames": 4,
+      "durations_ms": [
+        105,
+        105,
+        105,
+        105
+      ],
+      "sockets": [
+        [
+          {},
+          {},
+          {},
+          {}
+        ]
+      ],
+      "palette_version": 1,
+      "mirror_allowed": false,
+      "hit_markers": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "loop": false,
+      "state": "active",
+      "priority": "P0",
+      "wired": true,
+      "double": "traps/laser_pair_active_2x.png"
+    },
     "enemies/relay_idle": {
       "path": "enemies/relay_idle.png",
       "cell": [

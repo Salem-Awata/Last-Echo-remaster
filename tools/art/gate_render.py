@@ -188,6 +188,43 @@ def flight_boards(out):
     large.convert("L").save(out/"replication_gray.png")
 
 
+def trap_boards(out):
+    from scenes import TRAP_SHEETS, TRAP_PHASES
+    floor = preview.cell("world/tread",0)
+    for phases,label in ((TRAP_PHASES,"cycle"),(TRAP_PHASES[1:2],"warning_only")):
+        board = Image.new("RGBA",(110+4*52*len(phases),288),preview.P[9])
+        for j,name in enumerate(TRAP_SHEETS):
+            y = 22+j*53
+            preview.text(board,5,y+29,name.replace("_"," ").upper())
+            for p,(state,_,_) in enumerate(phases):
+                for i in range(4):
+                    x = 110+(4*p+i)*52
+                    if not j:
+                        preview.text(board,x,7,state[:4].upper()+" "+str(i+1))
+                    # Preserve the actual camera, grading and floor under each plate.
+                    with Image.open(out/f"{state}_{i+1}.png") as shot:
+                        left = 320+(j-2)*48-24
+                        board.paste(shot.crop((left,164,left+48,212)),(x,y))
+        large = preview.scale(board.convert("RGB"),2 if label=="cycle" else 3)
+        large.save(out/(label+".png"))
+        large.convert("L").save(out/(label+"_gray.png"))
+
+    board = Image.new("RGBA",(110+4*58,412),preview.P[9])
+    for j,name in enumerate(TRAP_SHEETS):
+        y = 22+j*78
+        preview.text(board,5,y+29,name.replace("_"," ").upper())
+        for k,state in enumerate(("floor","inactive","warning","active")):
+            x = 110+k*58
+            if not j:
+                preview.text(board,x,7,state.upper())
+            board.alpha_composite(floor,(x,y+24))
+            if k:
+                board.alpha_composite(preview.cell(f"traps/{name}_{state}",0 if k==2 else 2),(x,y))
+    large = preview.scale(board.convert("RGB"),3)
+    large.save(out/"floor_comparison.png")
+    large.convert("L").save(out/"floor_comparison_gray.png")
+
+
 def boards(out, keys):
     import batch1_shots
     roster = out / "roster"
@@ -220,6 +257,8 @@ def boards(out, keys):
     shadow.convert("RGB").save(out / "silhouettes.png")
     if "enemies/indexer_split" in keys and (out/"split_0.png").exists():
         flight_boards(out)
+    if "traps/pressure_plate_warning" in keys and (out/"warning_1.png").exists():
+        trap_boards(out)
     if "enemies/core_drill_idle" in keys and (out/"sink_1.png").exists():
         excavation_boards(out)
     if "enemies/relay_idle" in keys and (out/"heal_1.png").exists():

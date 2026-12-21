@@ -30,6 +30,10 @@ EXPECTED = {
 
 
 PAINTED = ["front_right","front_left","rear_right","rear_left"]
+TRAP_TIMING = {"inactive":420,"warning":225,"active":105}
+for machine in ("spike_cassette","steam_vent","pressure_plate","electric_panel","laser_pair"):
+    for phase in TRAP_TIMING:
+        EXPECTED[f"traps/{machine}_{phase}"] = (48,48,4,1,24,36)
 for name,n in dict(idle=4,move=4,windup=5,attack=4,hurt=2,death=6,heal=5).items():
     EXPECTED["enemies/relay_"+name]=(48,48,n,4,24,40)
 for name,n in dict(idle=4,move=8,windup=3,attack=4,hurt=2,death=6,escape=5).items():
@@ -113,6 +117,14 @@ def main():
             require(a["rows"]==(VIEWS if m==4 else ANGLES[::16//m]),key+" direction order")
         timed = m==4 or key in ("player/halo","loot/salvage_coin") or key.startswith("weapons/") and n>1
         timed = timed or key in P2 and n==4
+        trap = key.startswith("traps/")
+        if trap:
+            timed = True
+            phase = key.rsplit("_",1)[1]
+            require(a["state"]==phase and a["rows"]==["fixed"] and not a["loop"],key+" state")
+            require(a["wired"] is True and a["priority"]=="P0" and "double" in a,key+" wiring")
+            require(a["durations_ms"]==[TRAP_TIMING[phase]]*4,key+" cycle")
+            require(a["hit_markers"]==([0,1,2,3] if phase=="active" else []),key+" damage")
         plow = key.startswith("enemies/rail_plow_")
         drill = key.startswith("enemies/core_drill_")
         relay = key.startswith("enemies/relay_")
@@ -176,6 +188,25 @@ def main():
                 for i,points in enumerate(row):
                     require(all(0<=u<w and 0<=v<h for u,v in points.values()),key+" socket bounds")
                     crop = im.crop((i*w,j*h,(i+1)*w,(j+1)*h))
+                    if trap:
+                        counts = {color:count for count,color in crop.getcolors()}
+                        if phase!="active":
+                            require(P[15] not in counts and crop.getbbox()[1]>=24,key+" early activation")
+                        if phase=="inactive":
+                            require(P[7] not in counts,key+" premature alarm")
+                        if phase=="warning":
+                            # Inspect every frame, especially the first and dim beats.
+                            require(counts.get(P[4],0)>=95 and counts.get(P[7],0)>=30,key+" warning")
+                            gray = crop.convert("L")
+                            require(sum(n for n,v in gray.getcolors() if v>=210)>=95 and
+                                    sum(n for n,v in gray.getcolors() if v<75)>=80,key+" grayscale")
+                            for v in (26,45):
+                                require(crop.getpixel((23,v))==P[4],key+" frost border")
+                            if "pressure_plate" in key:
+                                require(crop.getpixel((23,35+i%2))==P[4],key+" buried cue")
+                        if "electric_panel" in key:
+                            require(all(crop.getpixel((u,34)) in (P[13],P[4],P[15])
+                                        for u in range(20,26)),key+" bolt crossbar")
                     if relay and state=="heal":
                         u,v = points["antenna"]
                         require(crop.getpixel((u,v))==P[15] and crop.getpixel((u,v-3))==P[21],key+" repair cross")

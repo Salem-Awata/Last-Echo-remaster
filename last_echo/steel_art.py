@@ -18,6 +18,8 @@ MORTAR = "enemies/mortar_column_"
 ENEMY_CLIPS = {"idle":"idle", "walk":"move", "windup":"windup", "attack":"attack",
                "recover":"attack", "hurt":"hurt", "die":"death", "escape":"escape"}
 BADGE = "enemies/elite_badge"
+TRAP_KITS = {"spikes":"spike_cassette","steam":"steam_vent","plate":"pressure_plate",
+             "electric":"electric_panel","laser":"laser_pair"}
 
 
 def hit_variant(cell):
@@ -66,6 +68,7 @@ class SteelArt:
         self.entries = data["assets"]
         self.cells = {}
         self.flashes = {}
+        self.trap_cuts = {}
         self.blocks = WeakKeyDictionary()
         self.split_attacks = WeakKeyDictionary()
         self.ricochets = {}
@@ -99,8 +102,31 @@ class SteelArt:
 
     def blit(self,dst,key,pos,z=1,i=0,r=0,*,flash=False):
         at = origin(pos,self.entries[key]["pivot"],z)
-        dst.blit((self.flashes if flash else self.cells)[key,z,r,i],at)
+        image = (self.flashes if flash else self.cells)[key,z,r,i]
+        if key=="world/bulkhead" and tuple(pos) in self.trap_cuts:
+            image = self.cut_wall(z,i,tuple(self.trap_cuts[tuple(pos)]))
+        dst.blit(image,at)
         return at
+
+    def trap_tile(self,dst,pos,z,key,i):
+        # A 48x64 bulkhead can hide the plate in front of it or clip rising
+        # jets behind it. Index just the intersecting projected grid offsets.
+        x,y = pos
+        for dx,dy in ((-24,-12),(24,-12),(0,-24),(-24,-36),(24,-36),(0,-48),
+                      (-24,12),(24,12),(0,24),(-24,36),(24,36)):
+            self.trap_cuts.setdefault((x-dx*z,y-dy*z),[]).append((dx,dy,key,i))
+        self.blit(dst,key,pos,z,i)
+
+    @lru_cache(128)
+    def cut_wall(self,z,index,cuts):
+        wall = self.cells["world/bulkhead",z,0,index].copy()
+        mask = pg.mask.from_surface(wall)
+        _,base = self.entries["world/bulkhead"]["pivot"]
+        for dx,dy,key,i in cuts:
+            stencil = pg.mask.from_surface(self.cells[key,z,0,i])
+            mask.erase(stencil,(dx*z,(dy+base-self.entries[key]["pivot"][1])*z))
+        mask.to_surface(surface=wall,setcolor=None,unsetcolor=(12,20,33,0))
+        return wall
 
     def angle(self,key,dx,dy):
         bearing = math.degrees(math.atan2(dy,dx))
@@ -214,6 +240,17 @@ class SteelArt:
         for key in (("weapons/guard",) if guard else ("weapons/flash","weapons/spark")):
             if elapsed*1000 < sum(self.entries[key]["durations_ms"]):
                 self.blit(dst,key,pos,z,self.frame(key,elapsed),self.angle(key,dx,dy))
+
+    def trap_frame(self,kind,phase):
+        # Game.update_floor uses strict > .86. Hold warning 4 on the boundary.
+        if phase<.56:
+            state,t = "inactive",phase/.56
+        elif phase<=.86:
+            state,t = "warning",(phase-.56)/.30
+        else:
+            state,t = "active",(phase-.86)/.14
+        key = "traps/"+TRAP_KITS[kind]+"_"+state
+        return key,self.frame(key,progress=t)
 
     def has_enemy(self,kind):
         return kind in ENEMY_KITS

@@ -1859,7 +1859,7 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
     background.draw(screen, view, seconds)
     render_map.draw_cached_floor(view, debug)
 
-    draw_traps(screen,game,view,render_map.biome)
+    draw_traps(screen,game,view,render_map.biome,steel)
     if overview:
         for i,room in enumerate(game.rooms):
             u,v = render_world_to_screen(*room.center,view)

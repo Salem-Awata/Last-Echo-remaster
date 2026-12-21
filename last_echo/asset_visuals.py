@@ -275,7 +275,7 @@ def warning_ring(surface,center,r,progress):
                      for i in range(32)],progress)
 
 
-def draw_traps(surface,game,view,biome):
+def draw_traps(surface,game,view,biome,steel=None):
     from last_echo.iso_projection import render_world_to_screen
     for tower in game.towers.values():
         if tower.target:
@@ -285,7 +285,7 @@ def draw_traps(surface,game,view,biome):
             rect.center = u,v+view.zoomed_half_height
             warning_ring(surface,rect.center,w/2,1-tower.timer)
     from last_echo.traps import draw
-    draw(surface,game,view)
+    draw(surface,game,view,steel)
 
 @lru_cache(64)
 def wood(kind, width):

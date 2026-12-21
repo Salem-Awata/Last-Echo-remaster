@@ -271,7 +271,42 @@ def support_scene(name,elapsed):
     return Scene(name,ticks=40,setup=stage,prime=prime)
 
 
+TRAP_SHEETS = ("spike_cassette","steam_vent","pressure_plate","electric_panel","laser_pair")
+TRAP_PHASES = (("inactive",0,.56),("warning",.56,.30),("active",.86,.14))
+
+
+def trap_scene(state,start,length,i,corridor=False):
+    """Same five machines at the midpoint of each real exposure."""
+    def stage(module, game, camera):
+        from last_echo.traps import KINDS
+        from last_echo.mapgen import CORRIDOR
+        game.enemies.clear()
+        game.effects.clear()
+        if corridor:
+            x,y = 22,58
+            cells = [(x+n,y) for n in range(-2,3)]
+            assert all(game.grid.get(*c)==CORRIDOR for c in cells)
+            game.player.x,game.player.y = x-3,y
+        else:
+            x,y = game.generator.spawn
+            cells = [(x+n,y-n) for n in range(-2,3)]
+            game.player.x,game.player.y = x+2,y+2
+        assert all(game.grid.is_traversable(*c) for c in cells)
+        game.traps = cells
+        game.trap_types = dict(zip(cells,KINDS,strict=True))
+        camera.center_on(x,y)
+        game.player.clock = game.started+3*(start+length*(i+.5)/4)
+        for kind in KINDS:
+            key,index = module.steel.trap_frame(kind,game.trap_time()%1)
+            assert key.endswith("_"+state) and index==i
+    name = "corridor_"+state if corridor else f"{state}_{i+1}"
+    return Scene(name,seed=45 if corridor else 42,wave=2 if corridor else 1,setup=stage)
+
+
 TASKS = {
+    "T08": Task(tuple(trap_scene(*phase,i) for phase in TRAP_PHASES for i in range(4))+
+                tuple(trap_scene(*phase,2,True) for phase in TRAP_PHASES),
+                tuple(f"traps/{name}_{phase}" for name in TRAP_SHEETS for phase,_,_ in TRAP_PHASES)),
     "T07": Task(named_states("ravager","relay",(.60,.20,.95))+
                 named_states("courier","dispatch",(.38,.28,.45)) + (
         support_scene("heal_ready",-1),

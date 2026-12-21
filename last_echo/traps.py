@@ -93,8 +93,16 @@ def tile(kind,state,frame,width):
     return pg.transform.scale(art,(width,max(1,round(width*44/48))))
 
 
-def draw(surface,g,cam):
+def draw(surface,g,cam,steel=None):
     phase=g.trap_time()%1
+    if steel:
+        steel.trap_cuts.clear()
+        for c in sorted(g.traps,key=sum):
+            x,y=render_world_to_screen(*c,cam)
+            key,i=steel.trap_frame(g.trap_types.get(c,"plate"),phase)
+            pos = x,y+cam.zoomed_half_height
+            steel.trap_tile(surface,pos,int(cam.zoom),key,i)
+        return
     state,t=((0,phase/.56) if phase<.56 else (1,(phase-.56)/.3)
              if phase<.86 else (2,(phase-.86)/.14))
     for c in g.traps:

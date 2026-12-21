@@ -1,0 +1,40 @@
+inactive_1: 0 unexpected, 120047 outside palette in full composite
+inactive_2: 0 unexpected, 120049 outside palette in full composite
+inactive_3: 0 unexpected, 120040 outside palette in full composite
+inactive_4: 0 unexpected, 120045 outside palette in full composite
+warning_1: 0 unexpected, 120045 outside palette in full composite
+warning_2: 0 unexpected, 120045 outside palette in full composite
+warning_3: 0 unexpected, 120045 outside palette in full composite
+warning_4: 0 unexpected, 120045 outside palette in full composite
+active_1: 0 unexpected, 120045 outside palette in full composite
+active_2: 0 unexpected, 120045 outside palette in full composite
+active_3: 0 unexpected, 120041 outside palette in full composite
+active_4: 0 unexpected, 120041 outside palette in full composite
+corridor_inactive: 0 unexpected, 148274 outside palette in full composite
+corridor_warning: 0 unexpected, 148254 outside palette in full composite
+corridor_active: 0 unexpected, 148253 outside palette in full composite
+Direct steel blits
+enemies/mortar_column_idle
+player/service_unit_idle
+player/service_unit_spawn
+traps/electric_panel_active
+traps/electric_panel_inactive
+traps/electric_panel_warning
+traps/laser_pair_active
+traps/laser_pair_inactive
+traps/laser_pair_warning
+traps/pressure_plate_active
+traps/pressure_plate_inactive
+traps/pressure_plate_warning
+traps/spike_cassette_active
+traps/spike_cassette_inactive
+traps/spike_cassette_warning
+traps/steam_vent_active
+traps/steam_vent_inactive
+traps/steam_vent_warning
+ui/reticle
+weapons/capacitor_blade
+weapons/forearm
+world/bulkhead
+world/contact_shadow
+world/tread

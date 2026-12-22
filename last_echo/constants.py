@@ -28,7 +28,7 @@ DASH_SPEED_MULTIPLIER = 3.0
 # Reward and upgrade balance.
 COIN_VALUE = 10
 COIN_PICKUP_RADIUS = 0.65
-SHOP_PRICES = {"health": 25, "heal": 15, "speed": 30, "dash": 25}
+SHOP_PRICES = {"health": 25, "heal": 15, "speed": 30, "dash": 25, "ability": 20}
 
 # Movement speeds are measured in grid tiles per second.
 PLAYER_SPEED = 4.0
@@ -41,7 +41,7 @@ ENEMY_SPEED_SCALE = {
     "phantom": 1.05, "ravager": 1.0, "architect": 0.75,
 }
 
-# Provisional health and population tuning for waves 1â€“15.
+# Early-wave health tuning. Later waves continue the same ramp.
 ENEMY_HEALTH_BY_WAVE = {
     1: 32, 2: 40, 3: 48, 4: 57, 5: 66,
     6: 75, 7: 84, 8: 93, 9: 102, 10: 111,
@@ -52,11 +52,15 @@ ENEMY_COUNT_BASE = 2
 
 
 def enemy_health_for_wave(wave):
-    return ENEMY_HEALTH_BY_WAVE[max(1, min(15, wave))]
+    wave = max(1, int(wave))
+    if wave in ENEMY_HEALTH_BY_WAVE:
+        return ENEMY_HEALTH_BY_WAVE[wave]
+    return ENEMY_HEALTH_BY_WAVE[15] + (wave - 15) * 12
 
 
 def architect_health_scale(wave):
-    return ARCHITECT_HEALTH_SCALE.get(wave, 3.2)
+    wave = max(1, int(wave))
+    return ARCHITECT_HEALTH_SCALE.get(wave, 3.2 + max(0, wave - 15) * 0.12)
 
 
 def architect_phase(health, max_health):
@@ -64,8 +68,8 @@ def architect_phase(health, max_health):
         return 3
     return min(3, 1 + int((1 - max(0, health) / max_health) * 3))
 
-# A complete run ends on this wave.
-FINAL_WAVE = 15
+# Runs are endless. Kept as a named compatibility constant for older imports.
+FINAL_WAVE = None
 
 PLAYER_DAMAGE = 18
 SLASH_RANGE = 0.95

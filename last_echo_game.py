@@ -1358,8 +1358,77 @@ def build_render_queue(render_map, game, cam, debug=False):
     return sorted(items, key=lambda item: item.sort_key())
 
 
-def draw_scene(render, game, cam, debug=False, verify=False):
-    items = build_render_queue(render, game, cam, debug)
+def draw_steel_scene(items, render, cam):
+    from last_echo.steel_art import origin
+
+    z = int(cam.zoom)
+    wall_pixels = pygame.mask.Mask(screen.get_size())
+    actor_pixels = pygame.mask.Mask(screen.get_size())
+    silhouettes = []
+
+    # Reverse depth order tells us which walls are in front of each actor.
+    for item in reversed(items):
+        pos = item.foot_anchor
+        is_wall = (item.kind == "wall" or
+                   item.kind == "prop" and item.data[2] == "wall")
+        if is_wall:
+            key = "world/bulkhead"
+            index = render.steel_masks[item.data[:2]]
+            top_left = origin(pos,steel.entries[key]["pivot"],z)
+            wall_pixels.draw(steel.sprite_mask(key,z,0,index),top_left)
+            continue
+        if item.kind == "prop":
+            kind,frame = item.data[2],item.data[4]
+            if kind == "pillar" and isinstance(frame,tuple):
+                key,index,_ = frame
+                mask = steel.sprite_mask(key,z,0,index)
+                top_left = origin(pos,steel.entries[key]["pivot"],z)
+            else:
+                mask = steel.prop_mask(kind,z)
+                top_left = origin(pos,(24,36),z)
+            wall_pixels.draw(mask,top_left)
+            continue
+        if item.kind == "player":
+            key,index,row,_ = steel.player_frame(item.data)
+            color = (72,222,228,255)
+        elif item.kind == "enemy" and steel.has_enemy(item.data.kind):
+            pose = render.enemy_animations.pose_for(item.data)
+            if pose is None:
+                continue
+            key,index,row,_ = steel.enemy_frame(pose,item.data)
+            color = (135,167,184,255)
+        else:
+            continue
+
+        body = steel.sprite_mask(key,z,row,index)
+        top_left = origin(pos,steel.entries[key]["pivot"],z)
+        if not screen.get_rect().colliderect(pygame.Rect(top_left,body.get_size())):
+            continue
+        # Work in the actor-sized mask. Visible body pixels and foreground
+        # actors must never be replaced by the silhouette.
+        offset = (-top_left[0],-top_left[1])
+        hidden = body.overlap_mask(wall_pixels,offset)
+        hidden.erase(actor_pixels,offset)
+        if hidden.count():
+            overlay = pygame.Surface(body.get_size(),pygame.SRCALPHA)
+            hidden.to_surface(surface=overlay,setcolor=color,unsetcolor=(0,0,0,0))
+            silhouettes.append((overlay,top_left,item.kind=="player"))
+        visible = body.copy()
+        visible.erase(wall_pixels,offset)
+        actor_pixels.draw(visible,top_left)
+
+    for item in items:
+        if item.kind == "wall" or (item.kind == "prop" and item.data[2] == "wall"):
+            steel.blit(screen,"world/bulkhead",item.foot_anchor,z,
+                       render.steel_masks[item.data[:2]])
+        else:
+            draw_render_item(item,cam,render.enemy_animations)
+    # Paint the cyan player cue last so it stays identifiable in a crowd.
+    for overlay,top_left,is_player in sorted(reversed(silhouettes),key=lambda cue: cue[2]):
+        screen.blit(overlay,top_left)
+
+
+def draw_legacy_scene(items, render, cam):
     from last_echo.character_sprites import enemy_render
     foreground = []
     obscured = set()
@@ -1370,45 +1439,39 @@ def draw_scene(render, game, cam, debug=False, verify=False):
             foreground.append(pygame.Rect(x-24*cam.zoom,y-height*cam.zoom,48*cam.zoom,(height+10)*cam.zoom))
         elif item.kind=="enemy":
             body = pygame.Rect(x-13*cam.zoom,y-39*cam.zoom,26*cam.zoom,40*cam.zoom)
-            if steel and item.data.kind=="architect":
-                body = pygame.Rect(x-39*cam.zoom,y-72*cam.zoom,78*cam.zoom,72*cam.zoom)
             if body.collidelist(foreground)>=0:
                 obscured.add(item.sequence)
     covered = []
     for item in items:
-        if steel and (item.kind=="wall" or (item.kind=="prop" and item.data[2]=="wall")):
-            steel.blit(screen,"world/bulkhead",item.foot_anchor,int(cam.zoom),
-                       render.steel_masks[item.data[:2]])
-        else:
-            draw_render_item(item,cam,render.enemy_animations)
+        draw_render_item(item,cam,render.enemy_animations)
         if item.sequence in obscured:
             pose = render.enemy_animations.pose_for(item.data)
             if pose is None:
                 continue
             x,y = item.foot_anchor
-            steel_mask = steel and steel.has_enemy(item.data.kind)
-            if steel_mask:
-                from last_echo.steel_art import origin
-                z = int(cam.zoom)
-                key,i,row,_ = steel.enemy_frame(pose,item.data)
-                image = steel.cells[key,z,row,i]
-                box = image.get_rect(topleft=origin((x,y),steel.entries[key]["pivot"],z))
-            else:
-                image,offset = enemy_render(pose,max(8,round(ACTORS[pose.skin or pose.kind][1]*cam.zoom)))
-                box = image.get_rect(midbottom=(round(x),round(y)+offset))
+            image,offset = enemy_render(pose,max(8,round(ACTORS[pose.skin or pose.kind][1]*cam.zoom)))
+            box = image.get_rect(midbottom=(round(x),round(y)+offset))
             rect = box.clip(screen.get_rect())
             if rect:
                 covered.append((rect,screen.subsurface(rect).convert_alpha(),
-                                image.subsurface(rect.move(-box.x,-box.y)),steel_mask))
-    for rect,original,mask,steel_mask in covered:
+                                image.subsurface(rect.move(-box.x,-box.y))))
+    for rect,original,mask in covered:
         overlay = pygame.Surface(rect.size,pygame.SRCALPHA)
         # Use the changed pixels and the sprite alpha as a binary intersection.
-        tint = (135,167,184,255) if steel_mask else (191,205,234,130)
+        tint = (191,205,234,130)
         pygame.transform.threshold(overlay,original,None,(0,0,0,255),
                                    tint,1,screen.subsurface(rect).convert_alpha())
         overlay.blit(mask,(0,0),special_flags=pygame.BLEND_RGBA_MIN)
         overlay.fill(tint[:3],special_flags=pygame.BLEND_RGB_MAX)
         screen.blit(overlay,rect)
+
+
+def draw_scene(render, game, cam, debug=False, verify=False):
+    items = build_render_queue(render, game, cam, debug)
+    if steel:
+        draw_steel_scene(items,render,cam)
+    else:
+        draw_legacy_scene(items,render,cam)
     if verify:
         x,y = actor_foot_anchor(game.player,cam)
         rect = pygame.Rect(x-12*cam.zoom,y-32*cam.zoom,24*cam.zoom,26*cam.zoom)

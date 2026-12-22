@@ -73,7 +73,6 @@ class SteelArt:
         self.entries = data["assets"]
         self.cells = {}
         self.flashes = {}
-        self.trap_cuts = {}
         self.blocks = WeakKeyDictionary()
         self.split_attacks = WeakKeyDictionary()
         self.shifts = WeakKeyDictionary()
@@ -113,8 +112,6 @@ class SteelArt:
             image = self.sky_plane(key)
         else:
             image = (self.flashes if flash else self.cells)[key,z,r,i]
-        if key=="world/bulkhead" and tuple(pos) in self.trap_cuts:
-            image = self.cut_wall(z,i,tuple(self.trap_cuts[tuple(pos)]))
         dst.blit(image,at,area)
         return at
 
@@ -136,24 +133,12 @@ class SteelArt:
         return plane
 
     def trap_tile(self,dst,pos,z,key,i):
-        # A 48x64 bulkhead can hide the plate in front of it or clip rising
-        # jets behind it. Index just the intersecting projected grid offsets.
-        x,y = pos
-        for dx,dy in ((-24,-12),(24,-12),(0,-24),(-24,-36),(24,-36),(0,-48),
-                      (-24,12),(24,12),(0,24),(-24,36),(24,36)):
-            self.trap_cuts.setdefault((x-dx*z,y-dy*z),[]).append((dx,dy,key,i))
+        # Traps are floor objects. Later wall and actor blits cover them.
         self.blit(dst,key,pos,z,i)
 
-    @lru_cache(128)
-    def cut_wall(self,z,index,cuts):
-        wall = self.cells["world/bulkhead",z,0,index].copy()
-        mask = pg.mask.from_surface(wall)
-        _,base = self.entries["world/bulkhead"]["pivot"]
-        for dx,dy,key,i in cuts:
-            stencil = pg.mask.from_surface(self.cells[key,z,0,i])
-            mask.erase(stencil,(dx*z,(dy+base-self.entries[key]["pivot"][1])*z))
-        mask.to_surface(surface=wall,setcolor=None,unsetcolor=(12,20,33,0))
-        return wall
+    @lru_cache(maxsize=256)
+    def sprite_mask(self,key,z,row,index):
+        return pg.mask.from_surface(self.cells[key,z,row,index])
 
     def angle(self,key,dx,dy):
         bearing = math.degrees(math.atan2(dy,dx))
@@ -277,15 +262,21 @@ class SteelArt:
             return "spawn",age,None
         return "idle",p.clock,None
 
-    def player(self,dst,p,pos,z,active):
+    def player_frame(self,p):
+        """The exact body cell used for rendering and wall silhouettes."""
         dx,dy = p.attack_direction if p.attack_time else (p.aim_x,p.aim_y)
         action,t,phase = self.pose(p)
         key = "player/service_unit_"+action
+        name = ("rear" if dx+dy < -1e-7 else "front")+("_left" if dx-dy < -1e-7 else "_right")
+        row = self.entries[key]["rows"].index(name)
+        return key,self.frame(key,t,phase),row,phase
+
+    def player(self,dst,p,pos,z,active):
+        dx,dy = p.attack_direction if p.attack_time else (p.aim_x,p.aim_y)
+        key,i,row,phase = self.player_frame(p)
+        action = key.removeprefix("player/service_unit_")
         a = self.entries[key]
         left = dx-dy < -1e-7
-        name = ("rear" if dx+dy < -1e-7 else "front")+("_left" if left else "_right")
-        row = a["rows"].index(name)
-        i = self.frame(key,t,phase)
         x,y = origin(pos,a["pivot"],z)
         def joint(name):
             u,v = a["sockets"][row][i][name]
@@ -596,6 +587,10 @@ class SteelArt:
                     line(ink,(26,top+offset),(24+half-2,top-rise+offset))
             line(light if not crate else lip,(24-half,top-rise),(24,top))
         return surface
+
+    @lru_cache(maxsize=12)
+    def prop_mask(self,kind,z):
+        return pg.mask.from_surface(self.prop_surface(kind,z))
 
     def draw_prop(self,dst,kind,pos,z):
         dst.blit(self.prop_surface(kind,z),origin(pos,(24,36),z))

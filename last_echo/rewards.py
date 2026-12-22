@@ -14,6 +14,12 @@ def profile():
     try:
         data = json.loads(SAVE.read_text())
         if isinstance(data, dict) and isinstance(data.get("scores"), list):
+            # Migrate the old [score, seed] format to score-only entries.
+            data["scores"] = [
+                int(entry.get("score", 0)) if isinstance(entry, dict)
+                else int(entry[0]) if isinstance(entry, (list, tuple)) else int(entry)
+                for entry in data["scores"]
+            ]
             return data
     except (OSError, ValueError):
         pass

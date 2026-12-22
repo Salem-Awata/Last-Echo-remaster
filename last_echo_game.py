@@ -2035,17 +2035,20 @@ def draw_menu(kind, game):
     else:
         image = text_image(big_font, title, TEXT)
         screen.blit(image, image.get_rect(center=(320, 123)))
-    detail = {"title": "ENTER  Random    D  Daily    F  Fixed 42", "pause": f"SEED {game.seed}",
-              "gameover": f"WAVE {game.wave}   SCORE {game.score}   SEED {game.seed}",
+    detail = {"title": "ENTER  Random    D  Daily    F  Fixed 42", "pause": "PAUSED",
+              "gameover": f"WAVE {game.wave}   SCORE {game.score}",
               "win": f"WAVE {game.wave} COMPLETE   SCORE {game.score}   COINS {game.rewards.coins}"}[kind]
     image = text_image(small_font, detail, CYAN)
     screen.blit(image, image.get_rect(center=(320, 159 if steel else 149)))
     if kind in ("win","gameover"):
         for i,(name,value) in enumerate(game.breakdown.items()):
             screen.blit(text_image(small_font,f"{name.upper()}   {value}",GUARD),(6,110+i*17))
-        screen.blit(text_image(small_font,"LOCAL BEST    /    SEED",CYAN),(480,90))
-        for i,(score,seed) in enumerate(game.board):
-            screen.blit(text_image(small_font,f"{i+1}.   {score}    /    {seed}",TEXT),(480,110+i*15))
+        # The local leaderboard stores scores only. Older score/seed records
+        # are read compatibly, but seeds are never shown or saved anymore.
+        screen.blit(text_image(small_font,"LOCAL LEADERBOARD",CYAN),(470,90))
+        for i,entry in enumerate(game.board):
+            score = entry.get("score", 0) if isinstance(entry, dict) else (entry[0] if isinstance(entry, (list, tuple)) else entry)
+            screen.blit(text_image(small_font,f"{i+1:>2}.   {score:>7}",TEXT),(470,110+i*15))
     for rect, name in menu_buttons(kind):
         if steel:
             command = "menu" if name=="MAIN MENU" else name.lower()
@@ -2404,7 +2407,7 @@ async def main():
                 menu = "win"
             if menu in ("gameover","win"):
                 data = profile()
-                game.board = sorted(data["scores"]+[[game.score,seed]],reverse=True)[:10]
+                game.board = sorted(data["scores"] + [game.score], reverse=True)[:10]
                 try:
                     save(dict(data,scores=game.board,halo=menu=="win" or data.get("halo",False)))
                 except OSError:

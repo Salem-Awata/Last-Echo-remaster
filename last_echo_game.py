@@ -260,7 +260,7 @@ def slash_outline(player):
 
 
 def make_generator_config(wave=None, template_override=None):
-    wave = min(FINAL_WAVE, max(1, int(wave or 1)))
+    wave = max(1, int(wave or 1))
     config = GeneratorConfig(room_count=rooms_for_wave(wave), wave=wave)
     if wave == 1:
         # A compact start room still leaves space around the player.
@@ -308,7 +308,7 @@ class Game:
         self.wave = 0
         self.wave_break = 0.0
         self.state = "playing"
-        self.spawn_wave(min(FINAL_WAVE, max(1, wave or self.generator.config.wave or 1)))
+        self.spawn_wave(max(1, wave or self.generator.config.wave or 1))
 
     def adopt_generator(self, generator):
         """Use a prepared map for the next wave, preserving player progress."""
@@ -331,9 +331,6 @@ class Game:
     # ------------------------------------------------------------- spawning
 
     def spawn_wave(self, number):
-        if number > FINAL_WAVE:
-            self.state = "won"
-            return
         self.explored = set()
         self.traps = []
         self.broken = set()
@@ -847,6 +844,10 @@ class Game:
     def buy_shop_option(self, index):
         if self.state != "shop" or self.shop_bought or not 0 <= index < len(self.shop_options):
             return False
+        price = self.shop_price(index)
+        if self.rewards.coins < price:
+            return False
+        self.rewards.coins -= price
         attr, amount, _ = PERKS[self.shop_options[index]]
         setattr(self.player,attr,getattr(self.player,attr)+amount)
         if attr == "max_health":
@@ -855,6 +856,12 @@ class Game:
         self.sold = index
         self.shop_bought = True
         return True
+
+    def shop_price(self, index):
+        """Wave-scaled price for one of the three sector upgrade cards."""
+        if not 0 <= index < len(self.shop_options):
+            return 0
+        return round(SHOP_PRICES["ability"] * (1 + 0.15 * (self.wave - 1)))
 
     def reroll_shop(self):
         if self.state != "shop" or self.rewards.coins < 5 or self.shop_bought:
@@ -884,12 +891,6 @@ class Game:
             self.boost = False
             self.player.health = min(self.player.max_health,self.player.health+self.player.regen)
             self.award(clear=250, flawless=200 if self.clean else 0, speed=max(0,300-int(6*(self.player.clock-self.started))))
-            if self.wave >= FINAL_WAVE:
-                self.wave_break = 0.0
-                self.state = "won"
-                self.next_wave_pending = False
-                self.next_wave_generator = None
-                return
             self.wave_break = 3.0
             return
         if self.next_wave_pending and self.next_wave_generator is None:
@@ -1832,7 +1833,7 @@ def draw_shop(game):
                 draw_button(screen,rect,"R  REROLL / 5 COINS" if i==5 else "ENTER  CONTINUE >",face)
             continue
         key=cards[i]
-        price=(0,0,0,SHOP_PRICES["heal"],20)[i]
+        price = game.shop_price(i) if i < 3 else (SHOP_PRICES["heal"],20)[i-3]
         sold=(i<3 and game.shop_bought and game.sold==i) or (i==4 and game.boost)
         locked=sold or (i<3 and game.shop_bought) or game.rewards.coins<price or (i==3 and game.player.health>=game.player.max_health)
         accent=STEEL if locked else CYAN
@@ -2409,7 +2410,7 @@ async def main():
                 except OSError:
                     pass
 
-        if (game.state == "playing" and game.wave < FINAL_WAVE and game.wave_break > 0
+        if (game.state == "playing" and game.wave_break > 0
                 and not game.next_wave_pending and not game.next_wave_error
                 and generation_job is None):
             next_wave = game.wave + 1

@@ -189,7 +189,7 @@ class SteelArt:
             self.last_hp = p.health
             self.last_glint = self.last_repair = -100
         self.floor_events = [event for event in self.floor_events if p.clock-event[3]<.42]
-        if any(p.visual_motion) and not p.dash_time and p.clock-self.last_step>=.16:
+        if getattr(p,"visual_move_requested",True) and any(p.visual_motion) and not p.dash_time and p.clock-self.last_step>=.16:
             self.floor_events.append(("oil_dust",p.x-3*p.visual_motion[0],p.y-3*p.visual_motion[1],p.clock))
             self.last_step = p.clock
         if p.health>self.last_hp:
@@ -270,7 +270,7 @@ class SteelArt:
             return "revive",elapsed,None
         if p.visual_hurt:
             return "hurt",0,1-p.visual_hurt/.15
-        if math.hypot(*p.visual_motion)>1e-5:
+        if getattr(p,"visual_move_requested",True) and math.hypot(*p.visual_motion)>1e-5:
             return "run",p.clock,None
         age = getattr(self,"age",1)
         if age*1000 < sum(self.entries["player/service_unit_spawn"]["durations_ms"]):
@@ -542,35 +542,123 @@ class SteelArt:
     def marker(self,dst,sheet,name,pos):
         self.blit(dst,sheet,pos,i=self.entries[sheet]["states"].index(name))
 
+    @lru_cache(maxsize=12)
+    def prop_surface(self, kind, z):
+        """Draw compact industrial cover using the same palette as bulkheads."""
+        surface = pg.Surface((48*z,48*z),pg.SRCALPHA)
+        if z == 2:
+            # Rasterize each native pixel as a whole 2x2 block once, then cache.
+            native = self.prop_surface(kind,1)
+            for y in range(48):
+                for x in range(48):
+                    color = native.get_at((x,y))
+                    if color.a:
+                        surface.fill(color,(2*x,2*y,2,2))
+            return surface
+        ink, dark, mid, light = (12,20,33),(28,43,61),(53,76,99),(103,137,160)
+        rust, oxide, lip = (96,59,54),(146,80,56),(135,167,184)
+
+        def polygon(color, points):
+            pg.draw.polygon(surface,color,[(x*z,y*z) for x,y in points])
+
+        def line(color, a, b):
+            pg.draw.line(surface,color,tuple(v*z for v in a),tuple(v*z for v in b),z)
+
+        if kind == "destructible_barrel":
+            # Banded coolant drum, with an inset lid and dark contact edge.
+            for y,h,color in ((14,23,ink),(15,21,rust)):
+                pg.draw.rect(surface,color,pg.Rect(13*z,y*z,22*z,h*z))
+            pg.draw.ellipse(surface,ink,(12*z,29*z,24*z,11*z))
+            pg.draw.ellipse(surface,oxide,(13*z,28*z,22*z,10*z))
+            pg.draw.rect(surface,oxide,(13*z,16*z,22*z,17*z))
+            pg.draw.rect(surface,rust,(13*z,21*z,22*z,3*z))
+            pg.draw.rect(surface,rust,(13*z,29*z,22*z,3*z))
+            pg.draw.ellipse(surface,ink,(12*z,10*z,24*z,12*z))
+            pg.draw.ellipse(surface,lip,(13*z,11*z,22*z,10*z))
+            pg.draw.ellipse(surface,oxide,(17*z,13*z,14*z,6*z))
+            line(lip,(15,25),(15,28))
+        else:
+            crate = kind == "destructible_crate"
+            height = 15 if crate else 9 if kind == "cover" else 16
+            half = 17 if crate else 21
+            rise = half//2
+            top = 36-height
+            polygon(ink,[(24-half-1,36-rise),(24,37),(24+half+1,36-rise),
+                         (24+half+1,top-rise),(24,top-2*rise-1),(24-half-1,top-rise)])
+            polygon(rust if crate else dark,[(24-half,top-rise),(24,top),(24,36),(24-half,36-rise)])
+            polygon(oxide if crate else mid,[(24,top),(24+half,top-rise),(24+half,36-rise),(24,36)])
+            polygon(lip if crate else light,[(24-half,top-rise),(24,top-2*rise),(24+half,top-rise),(24,top)])
+            polygon(oxide if crate else mid,[(24-half+3,top-rise),(24,top-2*rise+2),
+                                              (24+half-3,top-rise),(24,top-2)])
+            for offset in (4,8):
+                if offset < height:
+                    line(dark if not crate else rust,(24-half+2,top-rise+offset),(22,top+offset))
+                    line(ink,(26,top+offset),(24+half-2,top-rise+offset))
+            line(light if not crate else lip,(24-half,top-rise),(24,top))
+        return surface
+
+    def draw_prop(self,dst,kind,pos,z):
+        dst.blit(self.prop_surface(kind,z),origin(pos,(24,36),z))
+
+    def draw_threshold(self,dst,pos,z):
+        # A flush steel inlay, no legacy stair or stone decal.
+        x,y = map(round,pos)
+        for offset in (-4,0,4):
+            pg.draw.line(dst,(103,137,160),(x-10*z,y+(offset-5)*z),
+                         (x+10*z,y+(offset+5)*z),z)
+
     def overview(self,dst,render_map,game):
-        # Plot floor coordinates once per map. World cells and pins stay native.
+        """A fitted schematic independent of gameplay zoom and camera position."""
         if not hasattr(render_map,"instrument_map"):
             floor = [(x,y) for x,y,*_ in render_map.floors]
             if not floor:
                 return
             xs,ys = zip(*floor)
             cx,cy = (min(xs)+max(xs))/2,(min(ys)+max(ys))/2
-            factor = min(160/max(1,max(xs)-min(xs)),84/max(1,max(ys)-min(ys)))
-            chart = self.nine("ui/instrument_bezels",(190,128),2).copy()
-            rx,ry = max(1,round(HALF_WIDTH*factor)),max(1,round(HALF_HEIGHT*factor))
-            for x,y in floor:
-                u,v = round(95+(x-cx)*factor),round(71+(y-cy)*factor)
-                pg.draw.polygon(chart,(80,109,131),((u-rx,v),(u,v-ry),(u+rx,v),(u,v+ry)))
-            chart.blit(self.fonts[1].render("SECTOR MAP",False,(204,228,232)),(10,8))
+            factor = min(556/(max(xs)-min(xs)+2*HALF_WIDTH),
+                         210/(max(ys)-min(ys)+2*HALF_HEIGHT))
+            chart = self.nine("ui/instrument_bezels",(616,280),2).copy()
+            chart.blit(self.fonts[1].render("SECTOR MAP / M CLOSE",False,(204,228,232)),(18,12))
+            chart.blit(self.fonts[1].render("CYAN YOU   RED HOSTILES   GOLD SALVAGE",False,(204,228,232)),(18,260))
             render_map.instrument_map = chart,cx,cy,factor
-        chart,cx,cy,factor = render_map.instrument_map
-        dst.blit(chart,(8,232))
+        base,cx,cy,factor = render_map.instrument_map
+        chart = base.copy()
+        rx,ry = max(1,round(HALF_WIDTH*factor)),max(1,round(HALF_HEIGHT*factor))
 
-        def pin(name,col,row):
-            pos = (103+((col-row)*HALF_WIDTH-cx)*factor,303+((col+row)*HALF_HEIGHT-cy)*factor)
-            self.marker(dst,"ui/map_pins",name,pos)
+        def point(x,y):
+            return round(308+(x-cx)*factor),round(143+(y-cy)*factor)
+
+        def diamond(x,y,color):
+            u,v = point(x,y)
+            pg.draw.polygon(chart,color,((u-rx,v),(u,v-ry),(u+rx,v),(u,v+ry)))
+
+        for x,y,_,_,door,kind in render_map.floors:
+            color = (80,109,131)
+            if kind and kind != "hazard" and (x,y) not in game.broken:
+                color = (28,43,61)
+            if door:
+                color = (135,167,184)
+            diamond(x,y,color)
+        for x,y,_ in render_map.walls:
+            diamond(x,y,(28,43,61))
+        for col,row in game.traps:
+            diamond((col-row)*HALF_WIDTH,(col+row)*HALF_HEIGHT,(144,45,66))
+
+        def map_pos(col,row):
+            return point((col-row)*HALF_WIDTH,(col+row)*HALF_HEIGHT)
 
         for i,room in enumerate(game.rooms):
-            pin("explored" if i in game.explored else "unknown",*room.center)
+            self.marker(chart,"ui/map_pins","explored" if i in game.explored else "unknown",map_pos(*room.center))
+        for x,y in game.rewards.drops:
+            pg.draw.circle(chart,(255,213,121),map_pos(x,y),2)
         for enemy in game.enemies:
+            pos = map_pos(enemy.x,enemy.y)
             if enemy.kind=="architect":
-                pin("boss",enemy.x,enemy.y)
-        pin("player",game.player.x,game.player.y)
+                self.marker(chart,"ui/map_pins","boss",pos)
+            else:
+                pg.draw.circle(chart,(231,66,74),pos,2)
+        self.marker(chart,"ui/map_pins","player",map_pos(game.player.x,game.player.y))
+        dst.blit(chart,(12,74))
 
     def panel(self,dst,rect):
         dst.blit(self.nine("ui/panel",rect.size,0),rect)

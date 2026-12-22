@@ -153,6 +153,7 @@ class Player:
         self.visual_hurt = 0.0
         self.clock = 0.0
         self.visual_motion = (0, 0)
+        self.visual_move_requested = False
         self.left = False
         self.vel = [0.0, 0.0]
         self.direction = 0
@@ -316,6 +317,8 @@ class Game:
         self.rooms = generator.rooms
         self.player.x, self.player.y = map(float, generator.spawn)
         self.player.vel = [0.0, 0.0]
+        self.player.visual_motion = (0, 0)
+        self.player.visual_move_requested = False
         self.player.dash_trail.clear()
         self.player.attack_time = self.player.combo_timer = self.player.dash_time = 0
         self.player.buffer = 0
@@ -414,6 +417,7 @@ class Game:
     def update(self, dt, move, attack, aim, dash=False):
         if self.state != "playing":
             return
+        self.player.visual_move_requested = bool(move[0] or move[1])
         if attack and not self.player.attack_button_down:
             self.player.buffer = .22
         if self.freeze > 0 and not dash:
@@ -451,6 +455,7 @@ class Game:
             player.combo_step = 0
         old_x, old_y = player.x, player.y
         mc, mr = move
+        player.visual_move_requested = bool(mc or mr)
         # Screen-space directions have equal speed on the isometric view.
         player.dash_cooldown = max(0.0, player.dash_cooldown - dt)
         player.dash_trail = [(x, y, life - dt) for x, y, life in player.dash_trail
@@ -1429,6 +1434,9 @@ def draw_render_item(item, cam, animations=None):
                 key,index,flash = item.data[4]
                 steel.blit(screen,key,item.foot_anchor,int(cam.zoom),index,flash=flash)
                 return
+            if steel:
+                steel.draw_prop(screen,kind,item.foot_anchor,int(cam.zoom))
+                return
             if kind == "pillar" and draw_tower(screen, round(sx), round(sy + cam.zoomed_half_height), cam.zoom, palette, item.data[4]):
                 return
             if kind != "pillar" and draw_moon_prop(screen, kind, sx, sy + cam.zoomed_half_height, cam.zoom, palette):
@@ -1557,6 +1565,10 @@ class RenderMap:
     def prepare(self, enemies, zoom):
         if zoom == self.prepared_zoom:
             return
+        if steel:
+            # All Steel cells are already cached by the loader.
+            self.prepared_zoom = zoom
+            return
         from last_echo.character_sprites import warm_actors
         from last_echo.assets_config import PROPS, TOWER_IDLE
         from last_echo.asset_visuals import wall_tile, terrain_tile
@@ -1641,8 +1653,9 @@ class RenderMap:
                             tile = 0 if cell==EMPTY else self.floor_styles[(wx,wy)][0]
                             steel.blit(chunk,"world/tread",(x,y+cam.zoomed_half_height),
                                        int(cam.zoom),(0,1,2,0,1,3,4)[tile])
-                            if cell==EMPTY:
-                                continue
+                            if door:
+                                steel.draw_threshold(chunk,(x,y+cam.zoomed_half_height),int(cam.zoom))
+                            continue
                         elif cell==EMPTY:
                             draw_terrain(chunk,x,y,cam,2,-9,self.biome)
                             continue
@@ -2126,7 +2139,7 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
         for i in range(6):
             d = 60*(.45-t)
             pygame.draw.circle(screen,GUARD,(u+d*math.cos(i),v+d*math.sin(i)),max(1,int(t*7)))
-    if steel and overview:
+    if steel and overview and menu is None and game.state == "playing":
         steel.overview(screen,render_map,game)
     draw_hud(game, render_map, view)
     if game.state == "shop" and menu is None:
@@ -2230,11 +2243,10 @@ async def main():
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 clicked = True
             elif event.type == pygame.MOUSEWHEEL:
-                if steel and overview:
-                    continue
                 if steel:
-                    cam.set_zoom(2 if event.y>0 else 1)
-                    cam.center_on(*focus)
+                    if event.y:
+                        cam.set_zoom(2 if event.y>0 else 1)
+                        cam.center_on(*focus)
                 elif event.y > 0:
                     cam.set_zoom(round(cam.zoom * 2) / 2 + 0.5)
                 elif event.y < 0 and cam.zoom > 0.5:
@@ -2254,12 +2266,14 @@ async def main():
                     camera_debug = not camera_debug
                 elif event.key == pygame.K_m:
                     overview = not overview
-                    if overview:
-                        cam.enter_overview(game.grid.width, game.grid.height,
-                                           render_map.content_cells)
-                    else:
-                        cam.exit_overview(player.x, player.y)
-                        focus[:] = [player.x, player.y]
+                    # Steel uses an independent schematic; legacy mode fits the world.
+                    if not steel:
+                        if overview:
+                            cam.enter_overview(game.grid.width, game.grid.height,
+                                               render_map.content_cells)
+                        else:
+                            cam.exit_overview(player.x, player.y)
+                            focus[:] = [player.x, player.y]
                 elif event.key == pygame.K_F9:
                     # Dev reload: regenerate the current seed/wave through
                     # the loading path instead of blocking an input frame.
@@ -2288,9 +2302,6 @@ async def main():
             focus[:] = [player.x, player.y]
             update_caption()
 
-        if steel and overview and cam.zoom != 1:
-            cam.x, cam.y = cam.x/cam.zoom, cam.y/cam.zoom
-            cam.set_zoom(1)
         keys = pygame.key.get_pressed()
         # WASD describes screen directions. Convert them to the isometric grid.
         screen_dx = int(keys[pygame.K_d]) - int(keys[pygame.K_a])
@@ -2359,23 +2370,22 @@ async def main():
         if render_map.generator is not game.generator:
             render_map = RenderMap(game.generator, next_wave_seed(seed, game.wave))
             player = game.player
-            if overview:
+            if overview and not steel:
+                saved_zoom = cam.saved_zoom
                 cam.enter_overview(game.grid.width, game.grid.height,
                                    render_map.content_cells)
+                cam.saved_zoom = saved_zoom
             else:
                 cam.center_on(player.x, player.y)
                 focus[:] = [player.x, player.y]
 
-        if not overview and game.state == "playing":
+        if (steel or not overview) and game.state == "playing":
             player = game.player
             k = min(1.0, 8 * dt)
             focus[0] += (player.x - focus[0]) * k
             focus[1] += (player.y - focus[1]) * k
             cam.center_on(focus[0], focus[1])
 
-        if steel and overview and cam.zoom != 1:
-            cam.x, cam.y = cam.x/cam.zoom, cam.y/cam.zoom
-            cam.set_zoom(1)
         # Round the camera once, after the player and camera have moved.
         audio.play(render_map.biome,True)
         view = copy.copy(cam)

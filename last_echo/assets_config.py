@@ -3,69 +3,70 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets"
-KNIGHT = ASSETS / "knight/Spritesheets/With shadows"  # Legacy inspection only.
+LEGACY_ASSETS = ROOT / "legacy/asset_archive"
+KNIGHT = LEGACY_ASSETS / "knight/Spritesheets/With shadows"  # Legacy inspection only.
 KNIGHT_FILES = {k: KNIGHT / (k+".png") for k in ("Idle","Walk","Run","TakeDamage","Rolling")}
 ATLAS = ASSETS / "tileset.png"  # 32px diamonds and upright scenery.
 TOWER = ASSETS / "tower/Tower-Sheet.png"  # Only slots 8 through 15 loop cleanly.
-CASTLE = ASSETS / "castle/castle-Sheet.png"  # Kept for legacy crest helper.
-MAGE = ASSETS / "mage/Mage-Sheet.png"  # Six frames per directional cast.
+CASTLE = LEGACY_ASSETS / "castle/castle-Sheet.png"  # Kept for legacy crest helper.
+MAGE = LEGACY_ASSETS / "mage/Mage-Sheet.png"  # Six frames per directional cast.
 # File, frame width, height, occupied frame count for each horizontal strip.
 STRIPS = {
     "hunter": {
-        "idle": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/1 - Idle.png", 240, 128, 12),
-        "walk": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/2 - Run.png", 240, 128, 8),
-        "jump": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/3 - jump.png", 240, 128, 4),
-        "mid_air": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/4 - mid-air.png", 240, 128, 1),
-        "fall": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/5 - fall.png", 240, 128, 4),
-        "dash": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/6 - dash.png", 240, 128, 4),
-        "jump_up_attack": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/7 - jump-up-attack.png", 240, 128, 4),
-        "jump_down_attack": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/8 - jump-down-attack.png", 240, 128, 4),
-        "idle_up_attack": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/9 - idle-up-attack.png", 240, 128, 4),
-        "attack": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/10 - attack 1.png", 240, 128, 3),
-        "alternate": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/11 - attack 3.png", 240, 128, 5),
-        "dash_attack": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/12 - dash attack.png", 240, 128, 3),
-        "special_dash": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/13 - spetial dash.png", 240, 128, 5),
-        "hurt": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/14 - hit.png", 240, 128, 1),
-        "die": ("assets/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/15 - death.png", 240, 128, 10),
+        "idle": ("legacy/asset_archive/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/1 - Idle.png", 240, 128, 12),
+        "walk": ("legacy/asset_archive/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/2 - Run.png", 240, 128, 8),
+        "jump": ("legacy/asset_archive/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/3 - jump.png", 240, 128, 4),
+        "mid_air": ("legacy/asset_archive/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/4 - mid-air.png", 240, 128, 1),
+        "fall": ("legacy/asset_archive/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/5 - fall.png", 240, 128, 4),
+        "dash": ("legacy/asset_archive/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/6 - dash.png", 240, 128, 4),
+        "jump_up_attack": ("legacy/asset_archive/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/7 - jump-up-attack.png", 240, 128, 4),
+        "jump_down_attack": ("legacy/asset_archive/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/8 - jump-down-attack.png", 240, 128, 4),
+        "idle_up_attack": ("legacy/asset_archive/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/9 - idle-up-attack.png", 240, 128, 4),
+        "attack": ("legacy/asset_archive/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/10 - attack 1.png", 240, 128, 3),
+        "alternate": ("legacy/asset_archive/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/11 - attack 3.png", 240, 128, 5),
+        "dash_attack": ("legacy/asset_archive/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/12 - dash attack.png", 240, 128, 3),
+        "special_dash": ("legacy/asset_archive/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/13 - spetial dash.png", 240, 128, 5),
+        "hurt": ("legacy/asset_archive/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/14 - hit.png", 240, 128, 1),
+        "die": ("legacy/asset_archive/shadow_series/SHADOW Series - The Free Assets/SHADOW Series - The Blind Huntress/Sprite Sheet/15 - death.png", 240, 128, 10),
     },
     "stalker": {
-        "idle": ("assets/demon_blood_monster/Characters(100x100 split)/Blood Monster_A/Blood Monster_A/Blood Monster_A_Idle.png", 100, 100, 6),
-        "walk": ("assets/demon_blood_monster/Characters(100x100 split)/Blood Monster_A/Blood Monster_A/Blood Monster_A_Walk.png", 100, 100, 8),
-        "attack": ("assets/demon_blood_monster/Characters(100x100 split)/Blood Monster_A/Blood Monster_A/Blood Monster_A_Attack01.png", 100, 100, 8),
-        "alternate": ("assets/demon_blood_monster/Characters(100x100 split)/Blood Monster_A/Blood Monster_A/Blood Monster_A_Attack02.png", 100, 100, 8),
-        "hurt": ("assets/demon_blood_monster/Characters(100x100 split)/Blood Monster_A/Blood Monster_A/Blood Monster_A_Hurt.png", 100, 100, 4),
-        "die": ("assets/demon_blood_monster/Characters(100x100 split)/Blood Monster_A/Blood Monster_A/Blood Monster_A_Death.png", 100, 100, 4),
+        "idle": ("legacy/asset_archive/demon_blood_monster/Characters(100x100 split)/Blood Monster_A/Blood Monster_A/Blood Monster_A_Idle.png", 100, 100, 6),
+        "walk": ("legacy/asset_archive/demon_blood_monster/Characters(100x100 split)/Blood Monster_A/Blood Monster_A/Blood Monster_A_Walk.png", 100, 100, 8),
+        "attack": ("legacy/asset_archive/demon_blood_monster/Characters(100x100 split)/Blood Monster_A/Blood Monster_A/Blood Monster_A_Attack01.png", 100, 100, 8),
+        "alternate": ("legacy/asset_archive/demon_blood_monster/Characters(100x100 split)/Blood Monster_A/Blood Monster_A/Blood Monster_A_Attack02.png", 100, 100, 8),
+        "hurt": ("legacy/asset_archive/demon_blood_monster/Characters(100x100 split)/Blood Monster_A/Blood Monster_A/Blood Monster_A_Hurt.png", 100, 100, 4),
+        "die": ("legacy/asset_archive/demon_blood_monster/Characters(100x100 split)/Blood Monster_A/Blood Monster_A/Blood Monster_A_Death.png", 100, 100, 4),
     },
     "brute": {
-        "idle": ("assets/demon_blood_monster/Characters(100x100 split)/Demon_A/Demon_A/Demon_A_Idle.png", 100, 100, 6),
-        "walk": ("assets/demon_blood_monster/Characters(100x100 split)/Demon_A/Demon_A/Demon_A_Walk.png", 100, 100, 8),
-        "attack": ("assets/demon_blood_monster/Characters(100x100 split)/Demon_A/Demon_A/Demon_A_Attack02.png", 100, 100, 7),
-        "alternate": ("assets/demon_blood_monster/Characters(100x100 split)/Demon_A/Demon_A/Demon_A_Attack01.png", 100, 100, 7),
-        "hurt": ("assets/demon_blood_monster/Characters(100x100 split)/Demon_A/Demon_A/Demon_A_Hurt.png", 100, 100, 4),
-        "die": ("assets/demon_blood_monster/Characters(100x100 split)/Demon_A/Demon_A/Demon_A_Death.png", 100, 100, 4),
+        "idle": ("legacy/asset_archive/demon_blood_monster/Characters(100x100 split)/Demon_A/Demon_A/Demon_A_Idle.png", 100, 100, 6),
+        "walk": ("legacy/asset_archive/demon_blood_monster/Characters(100x100 split)/Demon_A/Demon_A/Demon_A_Walk.png", 100, 100, 8),
+        "attack": ("legacy/asset_archive/demon_blood_monster/Characters(100x100 split)/Demon_A/Demon_A/Demon_A_Attack02.png", 100, 100, 7),
+        "alternate": ("legacy/asset_archive/demon_blood_monster/Characters(100x100 split)/Demon_A/Demon_A/Demon_A_Attack01.png", 100, 100, 7),
+        "hurt": ("legacy/asset_archive/demon_blood_monster/Characters(100x100 split)/Demon_A/Demon_A/Demon_A_Hurt.png", 100, 100, 4),
+        "die": ("legacy/asset_archive/demon_blood_monster/Characters(100x100 split)/Demon_A/Demon_A/Demon_A_Death.png", 100, 100, 4),
     },
     "ranger": {
-        "idle": ("assets/shadow_series/SHADOW Series - Hallokin (free)/png (free)/idle.png", 192, 128, 6),
-        "walk": ("assets/shadow_series/SHADOW Series - Hallokin (free)/png (free)/run.png", 192, 128, 4),
-        "attack": ("assets/shadow_series/SHADOW Series - Hallokin (free)/png (free)/attack-2.png", 192, 128, 7),
-        "alternate": ("assets/shadow_series/SHADOW Series - Hallokin (free)/png (free)/jump - attack forwared.png", 192, 128, 5),
-        "hurt": ("assets/shadow_series/SHADOW Series - Hallokin (free)/png (free)/hit.png", 192, 128, 1),
+        "idle": ("legacy/asset_archive/shadow_series/SHADOW Series - Hallokin (free)/png (free)/idle.png", 192, 128, 6),
+        "walk": ("legacy/asset_archive/shadow_series/SHADOW Series - Hallokin (free)/png (free)/run.png", 192, 128, 4),
+        "attack": ("legacy/asset_archive/shadow_series/SHADOW Series - Hallokin (free)/png (free)/attack-2.png", 192, 128, 7),
+        "alternate": ("legacy/asset_archive/shadow_series/SHADOW Series - Hallokin (free)/png (free)/jump - attack forwared.png", 192, 128, 5),
+        "hurt": ("legacy/asset_archive/shadow_series/SHADOW Series - Hallokin (free)/png (free)/hit.png", 192, 128, 1),
     },
     "phantom": {
-        "idle": ("assets/shadow_series/SHADOW Series - Shadeflit (Free)/idle.png", 277, 161, 6),
-        "walk": ("assets/shadow_series/SHADOW Series - Shadeflit (Free)/run.png", 277, 161, 6),
-        "turn": ("assets/shadow_series/SHADOW Series - Shadeflit (Free)/run-turn.png", 277, 161, 1),
+        "idle": ("legacy/asset_archive/shadow_series/SHADOW Series - Shadeflit (Free)/idle.png", 277, 161, 6),
+        "walk": ("legacy/asset_archive/shadow_series/SHADOW Series - Shadeflit (Free)/run.png", 277, 161, 6),
+        "turn": ("legacy/asset_archive/shadow_series/SHADOW Series - Shadeflit (Free)/run-turn.png", 277, 161, 1),
     },
     "architect": {
-        "idle": ("assets/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/idle.png", 247, 87, 14),
-        "walk": ("assets/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/walk.png", 247, 87, 14),
-        "attack": ("assets/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/Attack 1.png", 247, 87, 10),
-        "alternate": ("assets/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/Attack 2.png", 247, 87, 9),
-        "windup": ("assets/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/new/Pre-Attack 3.png", 247, 87, 3),
-        "special": ("assets/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/new/mid-Attack 3.png", 247, 87, 4),
-        "recover": ("assets/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/new/end-Attack 3.png", 247, 87, 7),
-        "hurt": ("assets/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/new/hit.png", 247, 87, 1),
-        "die": ("assets/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/new/death.png", 247, 87, 33),
+        "idle": ("legacy/asset_archive/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/idle.png", 247, 87, 14),
+        "walk": ("legacy/asset_archive/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/walk.png", 247, 87, 14),
+        "attack": ("legacy/asset_archive/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/Attack 1.png", 247, 87, 10),
+        "alternate": ("legacy/asset_archive/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/Attack 2.png", 247, 87, 9),
+        "windup": ("legacy/asset_archive/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/new/Pre-Attack 3.png", 247, 87, 3),
+        "special": ("legacy/asset_archive/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/new/mid-Attack 3.png", 247, 87, 4),
+        "recover": ("legacy/asset_archive/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/new/end-Attack 3.png", 247, 87, 7),
+        "hurt": ("legacy/asset_archive/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/new/hit.png", 247, 87, 1),
+        "die": ("legacy/asset_archive/shadow_series/SHADOW Series - The Shadowed Wetlands Boss v1.1/Sprite Sheet/new/death.png", 247, 87, 33),
     },
 }
 SHEETS = {k:{name:v[:2] for name,v in clips.items()} for k,clips in STRIPS.items()}

@@ -35,25 +35,48 @@ class SteelTraps(unittest.TestCase):
             self.assertEqual(self.art.trap_frame("plate",phase),("traps/pressure_plate_"+clip,i))
             self.assertEqual(g.player.health,hp-(8 if phase>.86 else 0))
 
-    def test_wall_stencil_preserves_plate_and_wall(self):
+    def test_front_wall_covers_trap_pixels(self):
         a = self.art
         a.cells = {}
         for z,field in ((1,"path"),(2,"double")):
             plate = "traps/pressure_plate_warning"
-            for key in ("world/bulkhead",plate):
+            wall = "world/bulkhead"
+            for key in (wall,plate):
                 entry = a.entries[key]
                 w,h = entry["cell"]
                 a.cells[key,z,0,0] = pg.image.load(str(ROOT/entry[field])).subsurface(0,0,w*z,h*z)
-            a.trap_cuts = {}
             dst = pg.Surface((96*z,96*z),pg.SRCALPHA)
             a.trap_tile(dst,(48*z,40*z),z,plate,0)
             before = dst.copy()
-            a.blit(dst,"world/bulkhead",(48*z,64*z),z)
-            changed = 0
+            wall_only = pg.Surface(dst.get_size(),pg.SRCALPHA)
+            a.blit(wall_only,wall,(48*z,64*z),z)
+            a.blit(dst,wall,(48*z,64*z),z)
+            overlap = 0
             for y in range(96*z):
                 for x in range(96*z):
-                    if before.get_at((x,y)).a:
-                        self.assertEqual(dst.get_at((x,y)),before.get_at((x,y)))
-                    elif dst.get_at((x,y)).a:
-                        changed += 1
-            self.assertGreater(changed,500*z*z)
+                    wall_pixel = wall_only.get_at((x,y))
+                    trap_pixel = before.get_at((x,y))
+                    if wall_pixel.a:
+                        self.assertEqual(dst.get_at((x,y)),wall_pixel)
+                        overlap += bool(trap_pixel.a)
+                    elif trap_pixel.a:
+                        self.assertEqual(dst.get_at((x,y)),trap_pixel)
+                    else:
+                        self.assertEqual(dst.get_at((x,y)).a,0)
+            self.assertGreater(overlap,0)
+            # Shifted test arrangement guarantees the wall really overlaps the plate.
+            self.assertGreater(pg.mask.from_surface(wall_only).count(),500*z*z)
+
+    def test_traps_spawn_only_on_traversable_tiles(self):
+        from last_echo_game import Game
+        count = 0
+        for seed in range(30):
+            for wave in (2,5,11):
+                game = Game(seed,wave)
+                for col,row in game.traps:
+                    count += 1
+                    self.assertTrue(game.grid.is_walkable(col,row))
+                    self.assertTrue(game.grid.is_traversable(col,row))
+                    self.assertNotIn((col,row),game.grid.blocked)
+                    self.assertNotIn((col,row),game.generator.doors)
+        self.assertGreater(count,0)

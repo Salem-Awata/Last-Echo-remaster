@@ -96,8 +96,9 @@ def tile(kind,state,frame,width):
 def draw(surface,g,cam,steel=None):
     phase=g.trap_time()%1
     if steel:
-        steel.trap_cuts.clear()
         for c in sorted(g.traps,key=sum):
+            if not g.grid.is_traversable(*c):
+                continue
             x,y=render_world_to_screen(*c,cam)
             key,i=steel.trap_frame(g.trap_types.get(c,"plate"),phase)
             pos = x,y+cam.zoomed_half_height

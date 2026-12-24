@@ -55,10 +55,10 @@ ATTACK_PROFILES = {
 }
 
 
-def update_attack_state(enemy, distance, dt, visible=True):
+def update_attack_state(enemy, distance, dt, visible=True, profile=None):
     """Advance a single attack cycle and return True at its impact moment."""
-    windup, active, recovery, reach = ATTACK_PROFILES.get(
-        enemy.kind, ATTACK_PROFILES["stalker"])
+    windup, active, recovery, reach = (
+        profile or ATTACK_PROFILES.get(enemy.kind, ATTACK_PROFILES["stalker"]))
     if not hasattr(enemy, "attack_phase"):
         enemy.attack_phase = "ready"
         enemy.phase_time = 0.0

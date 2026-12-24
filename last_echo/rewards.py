@@ -2,24 +2,31 @@
 import math
 import random
 
-from last_echo.constants import COIN_PICKUP_RADIUS, COIN_VALUE, SHOP_PRICES
+from last_echo.constants import (
+    COIN_PICKUP_RADIUS, COIN_VALUE, SHOP_PRICES, STEEL_WAVE_START,
+    steel_kill_drop_rate,
+)
 
 from pathlib import Path
 import json
+import sys
+
+WEB = sys.platform == "emscripten"
 
 SAVE = Path(__file__).resolve().parents[1] / "saves" / "profile.json"
 
 
 def profile():
     try:
-        data = json.loads(SAVE.read_text())
+        if WEB:
+            from platform import window
+            data = json.loads(window.localStorage.getItem("last_echo") or "")
+        else:
+            data = json.loads(SAVE.read_text())
         if isinstance(data, dict) and isinstance(data.get("scores"), list):
-            # Migrate the old [score, seed] format to score-only entries.
-            data["scores"] = [
-                int(entry.get("score", 0)) if isinstance(entry, dict)
-                else int(entry[0]) if isinstance(entry, (list, tuple)) else int(entry)
-                for entry in data["scores"]
-            ]
+            data["scores"] = [e if isinstance(e, dict) and "name" in e else
+                {"name": "---", "score": int(e.get("score", 0) if isinstance(e, dict)
+                 else e[0] if isinstance(e, list) else e)} for e in data["scores"]]
             return data
     except (OSError, ValueError):
         pass
@@ -28,11 +35,15 @@ def profile():
 
 def save(data):
     try:
+        if WEB:
+            from platform import window
+            window.localStorage.setItem("last_echo", json.dumps(data))
+            return
         SAVE.parent.mkdir(exist_ok=True)
         temp = SAVE.with_suffix(".tmp")
         temp.write_text(json.dumps(data))
         temp.replace(SAVE)
-    except OSError as error:
+    except Exception as error:
         print("Save failed", error)
 
 
@@ -78,9 +89,40 @@ class Rewards:
         self.coins = 0
         self.drops = []
         self.dash_multiplier = 1.0
+        self.kill_drop_rate = 1.0
+        self.drop_credit = 0.0
+        self.bonus_multiplier = 1.0
+        self.bonus_credit = 0.0
+
+    def configure_wave(self, wave, steel=False):
+        if steel and wave >= STEEL_WAVE_START:
+            rate = steel_kill_drop_rate(wave)
+            self.kill_drop_rate = rate
+            self.bonus_multiplier = rate
+        else:
+            self.kill_drop_rate = 1.0
+            self.bonus_multiplier = 1.0
+        self.drop_credit = 0.0
+        self.bonus_credit = 0.0
 
     def drop(self, x, y):
         self.drops.append((x, y))
+
+    def kill_drop(self, x, y):
+        self.drop_credit += self.kill_drop_rate
+        count = int(self.drop_credit + 1e-9)
+        if count:
+            self.drop_credit = max(0.0, self.drop_credit - count)
+            for _ in range(count):
+                self.drop(x, y)
+
+    def bonus_coins(self, amount):
+        if amount <= 0:
+            return
+        total = amount * self.bonus_multiplier + self.bonus_credit
+        whole = int(total + 1e-9)
+        self.bonus_credit = max(0.0, total - whole)
+        self.coins += whole
 
     def collect(self, player):
         remaining = []

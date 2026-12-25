@@ -4,7 +4,7 @@ import random
 
 from last_echo.constants import (
     COIN_PICKUP_RADIUS, COIN_VALUE, SHOP_PRICES, STEEL_WAVE_START,
-    steel_kill_drop_rate,
+    STEEL_WORLD_DROP_RATE, steel_kill_drop_rate,
 )
 
 from pathlib import Path
@@ -92,6 +92,8 @@ class Rewards:
         self.dash_multiplier = 1.0
         self.kill_drop_rate = 1.0
         self.drop_credit = 0.0
+        self.world_drop_rate = 1.0
+        self.world_drop_credit = 0.0
         self.bonus_multiplier = 1.0
         self.bonus_credit = 0.0
 
@@ -103,7 +105,9 @@ class Rewards:
         else:
             self.kill_drop_rate = 1.0
             self.bonus_multiplier = 1.0
+        self.world_drop_rate = STEEL_WORLD_DROP_RATE if steel else 1.0
         self.drop_credit = 0.0
+        self.world_drop_credit = 0.0
         self.bonus_credit = 0.0
         self.wave_coins = 0
 
@@ -115,6 +119,14 @@ class Rewards:
         count = int(self.drop_credit + 1e-9)
         if count:
             self.drop_credit = max(0.0, self.drop_credit - count)
+            for _ in range(count):
+                self.drop(x, y)
+
+    def world_drop(self, x, y):
+        self.world_drop_credit += self.world_drop_rate
+        count = int(self.world_drop_credit + 1e-9)
+        if count:
+            self.world_drop_credit = max(0.0, self.world_drop_credit - count)
             for _ in range(count):
                 self.drop(x, y)
 

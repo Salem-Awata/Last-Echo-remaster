@@ -400,9 +400,6 @@ class Game:
         self.towers = {c: Tower(*c) for c in self.grid.blocked
                        if self.grid.flag_at(*c).kind=="pillar"}
         self.trap_cycle = -1
-        for room in self.rooms:
-            if room.room_type=="treasure":
-                self.rewards.drop(*room.center)
         previous = getattr(self,"room_profiles",{})
         self.previous_profile = max(previous.values(),key=lambda r:r.seconds,default=Profile())
         self.room_profiles = {}
@@ -412,6 +409,9 @@ class Game:
         self.wave = max(1, number)
         number = self.wave
         self.rewards.configure_wave(self.wave, bool(steel))
+        for room in self.rooms:
+            if room.room_type=="treasure":
+                self.rewards.world_drop(*room.center)
         self.wave_break = 0.0
         self.next_wave_error = ""
         self.shop_completed = False
@@ -653,7 +653,7 @@ class Game:
                     (contact is not None or slash_contains(player.x,player.y,dx,dy,x,y,.3,player.swing_reach,player.arc))):
                 self.grid.set_flag(x,y,None)
                 self.broken.add(((x-y)*HALF_WIDTH,(x+y)*HALF_HEIGHT))
-                self.rewards.drop(x,y)
+                self.rewards.world_drop(x,y)
         for enemy in self.enemies[:]:
             if getattr(enemy, "spawn_timer", 0.0) > 0 or enemy in player.slash_hits:
                 continue

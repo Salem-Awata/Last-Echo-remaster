@@ -3,7 +3,7 @@ from unittest.mock import Mock, patch
 
 import last_echo_game as lg
 from last_echo.constants import (
-    COIN_VALUE, SHOP_PRICES,
+    COIN_VALUE, SHOP_PRICES, STEEL_WORLD_DROP_RATE,
     late_wave_count, steel_kill_coin_drops, steel_kill_drop_rate,
     steel_reroll_price, steel_shop_price,
 )
@@ -60,6 +60,30 @@ class SteelEconomyTests(unittest.TestCase):
             game = lg.Game(42, wave=10)
         self.assertEqual(game.rewards.kill_drop_rate, 1.0)
         self.assertEqual(game.rewards.bonus_multiplier, 1.0)
+
+    def test_world_drops_scale_only_under_steel(self):
+        rewards = Rewards()
+        rewards.configure_wave(10, steel=True)
+        self.assertAlmostEqual(rewards.world_drop_rate, STEEL_WORLD_DROP_RATE)
+        for _ in range(5):
+            rewards.world_drop(1, 1)
+        self.assertEqual(len(rewards.drops), int(5 * STEEL_WORLD_DROP_RATE + 1e-9))
+
+        legacy = Rewards()
+        legacy.configure_wave(10, steel=False)
+        self.assertEqual(legacy.world_drop_rate, 1.0)
+        for _ in range(5):
+            legacy.world_drop(1, 1)
+        self.assertEqual(len(legacy.drops), 5)
+
+        with patch.object(lg, "steel", object()):
+            game = lg.Game(1, wave=6)
+        with patch.object(lg, "steel", None):
+            plain = lg.Game(1, wave=6)
+        treasure = sum(room.room_type == "treasure" for room in plain.rooms)
+        self.assertEqual(len(game.rewards.drops),
+                         int(treasure * STEEL_WORLD_DROP_RATE + 1e-9))
+        self.assertEqual(len(plain.rewards.drops), treasure)
 
     def test_steel_shop_prices_rise_with_wave_and_purchases(self):
         self.assertEqual(steel_shop_price(0, 1, 0), 30)

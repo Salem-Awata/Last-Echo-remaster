@@ -11,21 +11,21 @@ from last_echo.rewards import Rewards, shop_choices
 
 
 class SteelEconomyTests(unittest.TestCase):
-    def test_late_kill_coin_drops_decline_from_wave_six(self):
+    def test_late_kill_coin_drops_stay_at_floor_then_rise_with_enemy_count(self):
         self.assertEqual([steel_kill_coin_drops(wave) for wave in range(1, 6)],
                          [late_wave_count(wave) for wave in range(1, 6)])
         drops = [steel_kill_coin_drops(wave) for wave in range(6, 31)]
         self.assertEqual(drops[0], 8)
-        self.assertEqual(drops[-1], 2)
-        self.assertTrue(all(a >= b for a, b in zip(drops, drops[1:])))
-        self.assertTrue(all(2 <= count <= late_wave_count(wave)
+        self.assertEqual(drops[-1], 10)
+        self.assertTrue(all(a <= b for a, b in zip(drops, drops[1:])))
+        self.assertTrue(all(8 <= count <= late_wave_count(wave)
                             for wave, count in zip(range(6, 31), drops)))
         self.assertEqual(steel_kill_coin_drops(6), 8)
-        self.assertEqual(steel_kill_coin_drops(15), 6)
-        self.assertEqual(steel_kill_coin_drops(20), 5)
-        self.assertEqual(steel_kill_coin_drops(30), 2)
-        self.assertLess(steel_kill_coin_drops(30) * COIN_VALUE,
-                        steel_kill_coin_drops(6) * COIN_VALUE)
+        self.assertEqual(steel_kill_coin_drops(15), 8)
+        self.assertEqual(steel_kill_coin_drops(20), 8)
+        self.assertEqual(steel_kill_coin_drops(30), 10)
+        self.assertGreater(steel_kill_coin_drops(30) * COIN_VALUE,
+                           steel_kill_coin_drops(6) * COIN_VALUE)
         self.assertEqual(steel_kill_drop_rate(5), 1.0)
         self.assertLess(steel_kill_drop_rate(30), steel_kill_drop_rate(6))
 
@@ -41,7 +41,7 @@ class SteelEconomyTests(unittest.TestCase):
         rewards.configure_wave(30, steel=True)
         for _ in range(late_wave_count(30)):
             rewards.bonus_coins(2)
-        self.assertEqual(rewards.coins, 4)
+        self.assertEqual(rewards.coins, 20)
 
         legacy = Rewards()
         legacy.configure_wave(30, steel=False)

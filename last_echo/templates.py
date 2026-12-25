@@ -149,9 +149,18 @@ for key,rows in PLANS.items():
                    for y,row in enumerate(rows) for x,ch in enumerate(row) if ch in SYMBOLS])
 
 
-def template_for_wave(wave,room_type):
-    if room_type not in ("arena","boss"):
+def template_for_wave(wave, room_type):
+    """Pick the template key for a wave and room type, or None to skip stamping.
+
+    Every fifth wave is a boss wave: only the boss room is stamped (with the
+    boss template); normal arena rooms stay empty that wave. Other waves
+    stamp arena AND boss rooms with the wave template (legacy index rule
+    min(3, (wave-1)//5): 1-5 foundry, 6-9 reactor, 11-15 depot, 16+ killbox).
+    """
+    wave = max(1, int(wave))
+    if wave % BOSS_WAVE_INTERVAL == 0:
+        return "boss" if room_type == "boss" else None
+    if room_type not in ("arena", "boss"):
         return None
-    if room_type=="boss" and wave%BOSS_WAVE_INTERVAL==0:
-        return "boss"
-    return (TEMPLATE_ORDER+list(PLANS))[(max(1,wave)-1)%12]
+    index = min(3, max(0, (wave - 1) // 5))
+    return TEMPLATE_ORDER[index]

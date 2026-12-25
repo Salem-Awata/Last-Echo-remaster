@@ -10,7 +10,10 @@ from last_echo.constants import (
     STEEL_WAVE_START, STEEL_WINDUP_SCALE_MIN, STEEL_WINDUP_SCALE_PER_WAVE,
     STEEL_WINDUP_SCALE_START, steel_attack_group,
 )
-from last_echo.enemy_navigation import navigation_goal
+from last_echo.collision import can_stand
+from last_echo.enemy_navigation import (
+    closest_step, navigation_goal, nearest_open, next_step,
+)
 from last_echo.npc_states import ATTACK_PROFILES, clear_view
 
 
@@ -142,6 +145,43 @@ def select_attackers(enemies, player, grid, wave):
     return {row[3] for row in candidates[:free]}
 
 
+def _clear_route(grid, enemy, goal):
+    if not clear_view(grid, enemy.x, enemy.y, goal[0], goal[1]):
+        return False
+    radius = getattr(enemy, "radius", 0.0)
+    if radius <= 0:
+        return True
+    dx, dy = goal[0] - enemy.x, goal[1] - enemy.y
+    distance = math.hypot(dx, dy)
+    if distance <= 1e-6:
+        return can_stand(grid, enemy.x, enemy.y, radius)
+    steps = max(1, math.ceil(distance / 0.1))
+    for i in range(1, steps + 1):
+        t = i / steps
+        if not can_stand(grid, enemy.x + dx * t, enemy.y + dy * t, radius):
+            return False
+    return True
+
+
+def route_goal(grid, enemy, goal):
+    if goal is None:
+        return None
+    if _clear_route(grid, enemy, goal):
+        return goal
+    start = nearest_open(grid, enemy.x, enemy.y)
+    if start is None:
+        return goal
+    target = nearest_open(grid, goal[0], goal[1])
+    if target is None:
+        target = (round(goal[0]), round(goal[1]))
+    if start == target:
+        return start
+    step = next_step(start, target, grid.is_traversable)
+    if step is None:
+        step = closest_step(start, target, grid.is_traversable)
+    return step if step is not None else start
+
+
 def coordinate(enemy, player, grid, selected, surround, reach):
     if getattr(enemy, "attack_phase", "ready") != "ready":
         return None
@@ -155,13 +195,16 @@ def coordinate(enemy, player, grid, selected, surround, reach):
     if visible:
         if kind == "ranger":
             goal = navigation_goal(grid, enemy, player)
-            return "cutoff", goal if goal is not None else (round(enemy.x), round(enemy.y))
+            goal = goal if goal is not None else (round(enemy.x), round(enemy.y))
+            return "cutoff", route_goal(grid, enemy, goal)
         goal = surround.get(enemy)
         if goal is None:
             goal = navigation_goal(grid, enemy, player)
-        return "cutoff", goal if goal is not None else (round(enemy.x), round(enemy.y))
+        goal = goal if goal is not None else (round(enemy.x), round(enemy.y))
+        return "cutoff", route_goal(grid, enemy, goal)
     if enemy in surround:
-        return "cutoff", surround[enemy]
+        goal = route_goal(grid, enemy, surround[enemy])
+        return "cutoff", goal if goal is not None else (round(enemy.x), round(enemy.y))
     return None
 
 

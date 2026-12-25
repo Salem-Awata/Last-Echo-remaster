@@ -49,6 +49,27 @@ def reachable(grid, start, goal):
     return next_step(start, goal, grid) is not None
 
 
+def closest_step(start, goal, walkable):
+    """First tile toward the reachable tile nearest an unreachable goal."""
+    if not _walkable(walkable, start):
+        return None
+    queue = deque([start])
+    first = {start: None}
+    best = start
+    best_distance = (start[0] - goal[0]) ** 2 + (start[1] - goal[1]) ** 2
+    while queue:
+        x, y = queue.popleft()
+        for n in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if n in first or not _walkable(walkable, n):
+                continue
+            first[n] = n if (x, y) == start else first[(x, y)]
+            distance = (n[0] - goal[0]) ** 2 + (n[1] - goal[1]) ** 2
+            if distance < best_distance:
+                best, best_distance = n, distance
+            queue.append(n)
+    return first[best]
+
+
 def navigation_goal(grid, enemy, player):
     dx, dy = enemy.x - player.x, enemy.y - player.y
     distance = math.hypot(dx, dy)

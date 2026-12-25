@@ -813,7 +813,7 @@ class Game:
                                             (player.y - enemy.y) / dist)
                                            if dist > 0.001 else (1.0, 0.0))
             if special and windup_started:
-                late_attacks.start_windup(enemy, player)
+                late_attacks.start_windup(enemy, player, dt=dt)
             if tactics_active and windup_started:
                 steel_tactics.begin_windup(enemy, player, self.grid, self.wave, profile)
             if enemy.attack_phase != "ready":
@@ -1270,8 +1270,12 @@ def draw_player(player, cam):
 
 def enemy_warning_points(enemy,cam,facing=None):
     points = []
-    if enemy.kind == "ranger" and facing is None and hasattr(enemy, "attack_start") and hasattr(enemy, "attack_end"):
-        world_points = ranger_lane_points(enemy.attack_start, enemy.attack_end)
+    if enemy.kind == "ranger":
+        if facing is None and hasattr(enemy, "attack_end"):
+            start, end = late_attacks.shot_segment(enemy)
+        else:
+            start, end = late_attacks.shot_segment(enemy, facing)
+        world_points = ranger_lane_points(start, end)
     else:
         facing = facing or getattr(enemy, "attack_facing", (1.0, 0.0))
         world_points = [(enemy.x + dx, enemy.y + dy)
@@ -1370,23 +1374,26 @@ def draw_enemy(enemy, cam, pose=None):
         else:
             pygame.draw.polygon(screen,GUARD,[(x-7,top),(x,top-8),(x+7,top),(x,top+8)])
     if enemy.kind == "ranger" and getattr(enemy,"attack_phase","") == "attack":
-        if steel and getattr(enemy, "late_shot_dirs", ()):
-            dirs = enemy.late_shot_dirs
+        dirs = getattr(enemy, "late_shot_dirs", ()) if steel else ()
+        if dirs:
+            start_world = getattr(enemy, "attack_start", (enemy.x, enemy.y))
             for vx,vy in dirs:
-                end = render_world_to_screen(enemy.x+4.6*vx,enemy.y+4.6*vy,cam)
-                steel.sentry_beam(screen,lens or (x,y-round(cam.zoomed_half_height)),end,
+                end_world = late_attacks.shot_end(enemy, (vx, vy), start_world)
+                end_x, end_y = render_world_to_screen(*end_world, cam)
+                end = (end_x, end_y + round(cam.zoomed_half_height))
+                steel.sentry_beam(screen,lens or (x,y),end,
                                  enemy.phase_time/ATTACK_PROFILES["ranger"][1])
         else:
             vx,vy = enemy.attack_facing
             end_world = getattr(enemy, "attack_end",
-                                (enemy.x + 4.6 * vx, enemy.y + 4.6 * vy))
+                                late_attacks.shot_end(enemy, (vx, vy)))
             end_x, end_y = render_world_to_screen(*end_world, cam)
             end = (end_x, end_y + round(cam.zoomed_half_height))
             if steel:
                 steel.sentry_beam(screen,lens or (x,y),end,
                                  enemy.phase_time/ATTACK_PROFILES["ranger"][1])
             else:
-                pygame.draw.line(screen,DANGER,lens or (x,y-round(cam.zoomed_half_height)),end,3)
+                pygame.draw.line(screen,DANGER,lens or (x,y),end,3)
                 if lens:
                     pygame.draw.line(screen,GUARD,lens,end,1)
     if enemy.health < enemy.max_health or enemy.elite:

@@ -6,15 +6,29 @@ from last_echo.constants import (
     RANGER_STAGGER_RADIUS, RANGER_STAGGER_INTERVAL,
     RAM_ELITE_CHARGES, RAM_CHARGE_GAP,
 )
-from last_echo.npc_states import ATTACK_PROFILES, attack_contains
+from last_echo.npc_states import ATTACK_PROFILES, ranger_hit
 
 
 def is_special(enemy):
     return enemy.kind == "ranger" or (enemy.kind == "ram" and enemy.elite)
 
 
-def lead_directions(enemy, player):
+def player_velocity(player, dt=0.0):
     vx, vy = getattr(player, "vel", (0.0, 0.0))
+    motion = getattr(player, "visual_motion", None)
+    if motion is None:
+        return vx, vy
+    if math.hypot(motion[0], motion[1]) > 1e-6:
+        if dt > 0:
+            return motion[0] / dt, motion[1] / dt
+        return vx, vy
+    if getattr(player, "clock", 0.0) > 0:
+        return 0.0, 0.0
+    return vx, vy
+
+
+def lead_directions(enemy, player, dt=0.0):
+    vx, vy = player_velocity(player, dt)
     speed = math.hypot(vx, vy)
     lead = min(RANGER_LEAD_MAX, speed * RANGER_LEAD_SECONDS)
     tx, ty = player.x, player.y
@@ -32,11 +46,41 @@ def lead_directions(enemy, player):
     return tuple((math.cos(angle + a), math.sin(angle + a)) for a in offsets)
 
 
-def start_windup(enemy, player, target=None):
+def shot_end(enemy, facing, origin=None):
+    start = origin if origin is not None else (enemy.x, enemy.y)
+    reach = ATTACK_PROFILES["ranger"][3]
+    return start[0] + facing[0] * reach, start[1] + facing[1] * reach
+
+
+def shot_segment(enemy, facing=None):
+    start = getattr(enemy, "attack_start", None)
+    if start is None:
+        start = (enemy.x, enemy.y)
+    if facing is None:
+        end = getattr(enemy, "attack_end", None)
+        if end is not None:
+            return start, end
+        facing = getattr(enemy, "attack_facing", (1.0, 0.0))
+    return start, shot_end(enemy, facing, start)
+
+
+def shot_segments(enemy):
+    start = getattr(enemy, "attack_start", None)
+    if start is None:
+        start = (enemy.x, enemy.y)
+    directions = getattr(enemy, "late_shot_dirs", ())
+    if directions:
+        return tuple((start, shot_end(enemy, facing, start)) for facing in directions)
+    return (shot_segment(enemy),)
+
+
+def start_windup(enemy, player, target=None, dt=0.0):
     if enemy.kind == "ranger":
-        dirs = lead_directions(enemy, player)
+        dirs = lead_directions(enemy, player, dt)
         enemy.late_shot_dirs = dirs
+        enemy.attack_start = (enemy.x, enemy.y)
         enemy.attack_facing = dirs[len(dirs) // 2]
+        enemy.attack_end = shot_end(enemy, enemy.attack_facing, enemy.attack_start)
         return
     tx, ty = target if target is not None else (player.x, player.y)
     dx, dy = tx - enemy.x, ty - enemy.y
@@ -45,9 +89,8 @@ def start_windup(enemy, player, target=None):
 
 
 def shot_hits(enemy, player):
-    dirs = getattr(enemy, "late_shot_dirs", ())
-    dx, dy = player.x - enemy.x, player.y - enemy.y
-    return any(attack_contains("ranger", dx, dy, d) for d in dirs)
+    return any(ranger_hit(player, start, end)
+               for start, end in shot_segments(enemy))
 
 
 def nearby_ranger_blocked(enemy, enemies, now):

@@ -28,6 +28,7 @@ class RoomBot(unittest.TestCase):
                 pair = g.enemies[:]
                 warnings = {}
                 recoveries = set()
+                retreated = set()
                 moved = set()
                 hits = 0
                 stacked = 0
@@ -50,6 +51,8 @@ class RoomBot(unittest.TestCase):
                             moved.add(e)
                         if e.attack_phase=="windup":
                             warnings[e] = warnings.get(e,0)+1
+                        if e.action == "retreat":
+                            retreated.add(e)
                         if e.attack_phase=="recover":
                             recoveries.add(e)
                             warnings[e] = 0
@@ -57,11 +60,12 @@ class RoomBot(unittest.TestCase):
                     stacked = stacked+1 if math.hypot(a.x-b.x,a.y-b.y)<.2 else 0
                     self.assertLess(stacked,12)
                 self.assertTrue(all(e in moved for e in pair))
-                if kind!="stag":
+                if kind=="courier":
+                    self.assertEqual(hits,0)
+                    self.assertEqual(retreated,set(pair))
+                else:
                     self.assertGreater(hits,0)
                     self.assertTrue(recoveries)
-                else:
-                    self.assertEqual(hits,0)
 
     def test_dash_and_warning(self):
         g = arena("stalker")

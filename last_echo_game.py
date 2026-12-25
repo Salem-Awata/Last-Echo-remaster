@@ -54,7 +54,8 @@ from last_echo.constants import (
     STEEL_WAVE_START, STEEL_BORER_TUNNEL_WINDOW, steel_shop_price, steel_reroll_price,
 )
 from last_echo.npc_states import (npc_goal, update_attack_state, clear_view, ATTACK_PROFILES,
-                        attack_contains, attack_outline)
+                                  attack_contains, attack_outline, player_lead, ranger_hit,
+                                  ranger_lane_points)
 from last_echo import late_attacks, steel_tactics
 from last_echo.audio import Audio
 from last_echo.asset_visuals import scenery, islands, wood
@@ -798,9 +799,19 @@ class Game:
                 enemy.origin = (enemy.x,enemy.y)
                 enemy.rush_hit = False
                 enemy.pattern = architect_phase(enemy.health,enemy.max_health) if enemy.kind == "architect" else 1
-                enemy.attack_facing = (((player.x - enemy.x) / dist,
-                                        (player.y - enemy.y) / dist)
-                                       if dist > 0.001 else (1.0, 0.0))
+                if enemy.kind == "ranger":
+                    enemy.attack_start = (enemy.x, enemy.y)
+                    lead_x, lead_y = player_lead(player, dt)
+                    enemy.attack_end = (player.x + lead_x, player.y + lead_y)
+                    aim_x = enemy.attack_end[0] - enemy.attack_start[0]
+                    aim_y = enemy.attack_end[1] - enemy.attack_start[1]
+                    aim_dist = math.hypot(aim_x, aim_y)
+                    enemy.attack_facing = ((aim_x / aim_dist, aim_y / aim_dist)
+                                           if aim_dist > 0.001 else (1.0, 0.0))
+                else:
+                    enemy.attack_facing = (((player.x - enemy.x) / dist,
+                                            (player.y - enemy.y) / dist)
+                                           if dist > 0.001 else (1.0, 0.0))
             if special and windup_started:
                 late_attacks.start_windup(enemy, player)
             if tactics_active and windup_started:
@@ -848,10 +859,14 @@ class Game:
                         enemy.x,enemy.y = slide_move(self.grid,enemy.x,enemy.y,vx*step,vy*step,enemy.radius)
                     hit = impact and math.dist(enemy.target,(player.x,player.y))<.78 and dist<.85 and visible
                 if hit and player.dash_time <= 0:
-                    connected = (late_attacks.shot_hits(enemy, player)
-                                 if special and enemy.kind == "ranger" else
-                                 attack_contains(enemy.kind, player.x - enemy.x,
-                                                 player.y - enemy.y, (vx, vy), enemy.pattern))
+                    if special and enemy.kind == "ranger":
+                        connected = late_attacks.shot_hits(enemy, player)
+                    elif enemy.kind == "ranger":
+                        connected = ranger_hit(player, enemy.attack_start, enemy.attack_end)
+                    else:
+                        connected = attack_contains(
+                            enemy.kind, player.x - enemy.x,
+                            player.y - enemy.y, (vx, vy), enemy.pattern)
                     if connected:
                         self.take_hit(enemy.kind,enemy.damage)
                 if enemy.kind=="phantom" and enemy.attack_phase=="attack":
@@ -1255,9 +1270,14 @@ def draw_player(player, cam):
 
 def enemy_warning_points(enemy,cam,facing=None):
     points = []
-    facing = facing or getattr(enemy, "attack_facing", (1.0, 0.0))
-    for dx,dy in attack_outline(enemy.kind,facing,enemy.pattern):
-        sx,sy = render_world_to_screen(enemy.x+dx,enemy.y+dy,cam)
+    if enemy.kind == "ranger" and facing is None and hasattr(enemy, "attack_start") and hasattr(enemy, "attack_end"):
+        world_points = ranger_lane_points(enemy.attack_start, enemy.attack_end)
+    else:
+        facing = facing or getattr(enemy, "attack_facing", (1.0, 0.0))
+        world_points = [(enemy.x + dx, enemy.y + dy)
+                        for dx, dy in attack_outline(enemy.kind, facing, enemy.pattern)]
+    for wx,wy in world_points:
+        sx,sy = render_world_to_screen(wx,wy,cam)
         points.append((sx,sy+round(cam.zoomed_half_height)))
     return points
 
@@ -1350,17 +1370,20 @@ def draw_enemy(enemy, cam, pose=None):
         else:
             pygame.draw.polygon(screen,GUARD,[(x-7,top),(x,top-8),(x+7,top),(x,top+8)])
     if enemy.kind == "ranger" and getattr(enemy,"attack_phase","") == "attack":
-        dirs = getattr(enemy, "late_shot_dirs", ()) if steel else ()
-        if dirs:
+        if steel and getattr(enemy, "late_shot_dirs", ()):
+            dirs = enemy.late_shot_dirs
             for vx,vy in dirs:
                 end = render_world_to_screen(enemy.x+4.6*vx,enemy.y+4.6*vy,cam)
                 steel.sentry_beam(screen,lens or (x,y-round(cam.zoomed_half_height)),end,
                                  enemy.phase_time/ATTACK_PROFILES["ranger"][1])
         else:
             vx,vy = enemy.attack_facing
-            end = render_world_to_screen(enemy.x+4.6*vx,enemy.y+4.6*vy,cam)
+            end_world = getattr(enemy, "attack_end",
+                                (enemy.x + 4.6 * vx, enemy.y + 4.6 * vy))
+            end_x, end_y = render_world_to_screen(*end_world, cam)
+            end = (end_x, end_y + round(cam.zoomed_half_height))
             if steel:
-                steel.sentry_beam(screen,lens or (x,y-round(cam.zoomed_half_height)),end,
+                steel.sentry_beam(screen,lens or (x,y),end,
                                  enemy.phase_time/ATTACK_PROFILES["ranger"][1])
             else:
                 pygame.draw.line(screen,DANGER,lens or (x,y-round(cam.zoomed_half_height)),end,3)

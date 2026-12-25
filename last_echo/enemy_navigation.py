@@ -1,5 +1,6 @@
 """Choose nearby walkable navigation goals for different enemy silhouettes."""
 import math
+from collections import deque
 
 
 def nearest_open(grid, x, y):
@@ -12,6 +13,40 @@ def nearest_open(grid, x, y):
     if not candidates:
         return None
     return min(candidates, key=lambda p: (p[0] - x) ** 2 + (p[1] - y) ** 2)
+
+
+def _walkable(walkable, cell):
+    if hasattr(walkable, "is_traversable"):
+        return walkable.is_traversable(*cell)
+    try:
+        return walkable(*cell)
+    except TypeError:
+        return walkable(cell)
+
+
+def next_step(start, goal, walkable):
+    """Return the next tile from start toward goal, or None if unreachable."""
+    if not _walkable(walkable, goal):
+        return None
+    came = {goal: None}
+    queue = deque([goal])
+    while queue:
+        x, y = queue.popleft()
+        if (x, y) == start:
+            return came[start]
+        for n in ((x+1, y), (x-1, y), (x, y+1), (x, y-1)):
+            if n not in came and _walkable(walkable, n):
+                came[n] = (x, y)
+                queue.append(n)
+    return None
+
+
+def reachable(grid, start, goal):
+    if start == goal:
+        return grid.is_traversable(*start)
+    if not grid.is_traversable(*start) or not grid.is_traversable(*goal):
+        return False
+    return next_step(start, goal, grid) is not None
 
 
 def navigation_goal(grid, enemy, player):
@@ -29,4 +64,10 @@ def navigation_goal(grid, enemy, player):
         x, y = player.x - uy * 3 * side, player.y + ux * 3 * side
     else:
         x, y = player.x, player.y
-    return nearest_open(grid, x, y)
+    goal = nearest_open(grid, x, y)
+    if goal is None:
+        return None
+    start = nearest_open(grid, enemy.x, enemy.y)
+    if start is not None and not reachable(grid, start, goal):
+        return nearest_open(grid, player.x, player.y)
+    return goal

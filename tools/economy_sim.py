@@ -7,7 +7,8 @@ from last_echo.rewards import Rewards
 from last_echo_game import Game
 
 
-def wave_sources(game, wave, toll=False):
+def wave_sources(game, wave, toll=False, breakable_collection=1.0):
+    breakable_collection = min(1.0, max(0.0, breakable_collection))
     rewards = Rewards()
     rewards.configure_wave(wave, steel=True)
     treasure = sum(room.room_type == "treasure" for room in game.rooms)
@@ -21,7 +22,8 @@ def wave_sources(game, wave, toll=False):
     before = len(rewards.drops)
     for _ in range(breaks):
         rewards.world_drop(0, 0)
-    break_coins = (len(rewards.drops) - before) * COIN_VALUE
+    break_coins = ((len(rewards.drops) - before) * COIN_VALUE
+                   * breakable_collection)
 
     kill_coins = courier_coins = boss_coins = toll_coins = 0
     for enemy in game.enemies:
@@ -40,7 +42,8 @@ def wave_sources(game, wave, toll=False):
             before_coins = rewards.coins
             rewards.bonus_coins(2)
             toll_coins += rewards.coins - before_coins
-    total = len(rewards.drops) * COIN_VALUE + rewards.coins
+    total = (kill_coins + courier_coins + boss_coins + toll_coins
+             + break_coins + treasure_coins)
     return {
         "kill": kill_coins,
         "courier": courier_coins,
@@ -83,19 +86,23 @@ def simulate_purchases(incomes):
     }
 
 
-def simulate(seeds=range(1, 11), waves=30):
+def simulate(seeds=range(1, 11), waves=30, breakable_collection=1.0):
     rows = []
     for wave in range(1, waves + 1):
         games = [(seed, Game(seed, wave=wave)) for seed in seeds]
-        base = [wave_sources(game, wave) for _, game in games]
-        with_toll = [wave_sources(game, wave, toll=True) for _, game in games]
+        base = [wave_sources(game, wave, breakable_collection=breakable_collection)
+                for _, game in games]
+        with_toll = [wave_sources(game, wave, toll=True,
+                                  breakable_collection=breakable_collection)
+                     for _, game in games]
         row = {"wave": wave, "enemies": statistics.mean(len(game.enemies) for _, game in games)}
         for key in ("kill", "courier", "boss", "breakable", "treasure", "total"):
             row[key] = statistics.mean(item[key] for item in base)
-        row["toll"] = statistics.mean(item["toll"] for item in with_toll)
+        row["base"] = row["total"]
         row["with_toll"] = statistics.mean(item["total"] for item in with_toll)
+        row["toll"] = row["with_toll"] - row["base"]
         rows.append(row)
-    incomes = [int(round(row["total"])) for row in rows]
+    incomes = [int(round(row["base"])) for row in rows]
     purchase_rows, summary = simulate_purchases(incomes)
     for row, purchase in zip(rows, purchase_rows):
         row.update({key: value for key, value in purchase.items() if key != "wave"})
@@ -106,20 +113,27 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--seeds", type=int, default=10)
     parser.add_argument("--waves", type=int, default=30)
+    parser.add_argument("--breakable-collection", type=float, default=1.0)
     args = parser.parse_args()
-    rows, summary = simulate(range(1, args.seeds + 1), args.waves)
-    print("wave enemies kills courier boss breakable treasure total toll with_toll price reroll buy left")
+    rows, summary = simulate(range(1, args.seeds + 1), args.waves,
+                             args.breakable_collection)
+    print("wave enemies kills courier boss breakable treasure base toll_bonus with_toll "
+          "upgrade reroll base_buy base_left")
     for row in rows:
         print(
             f"{row['wave']:>2} {row['enemies']:>7.1f} {row['kill']:>5.1f} "
             f"{row['courier']:>7.1f} {row['boss']:>4.1f} {row['breakable']:>9.1f} "
-            f"{row['treasure']:>8.1f} {row['total']:>5.1f} {row['toll']:>4.1f} "
-            f"{row['with_toll']:>9.1f} {row['price']:>5} {row['reroll']:>6} "
-            f"{'yes' if row['bought'] else 'no ':>3} {row['left']:>4}")
+            f"{row['treasure']:>8.1f} {row['base']:>5.1f} {row['toll']:>10.1f} "
+            f"{row['with_toll']:>9.1f} {row['price']:>7} {row['reroll']:>6} "
+            f"{'yes' if row['bought'] else 'no ':>8} {row['left']:>9}")
     print(
-        f"seeds={args.seeds} waves={args.waves} purchases={summary['purchases']} "
-        f"average_gap={summary['average_gap']:.2f} max_gap={summary['max_gap']} "
-        f"trailing_gap={summary['trailing_gap']} peak_left={max(row['left'] for row in rows)}")
+        f"seeds={args.seeds} waves={args.waves} "
+        f"breakable_collection={args.breakable_collection:.2f} "
+        f"purchases={summary['purchases']} average_gap={summary['average_gap']:.2f} "
+        f"max_gap={summary['max_gap']} trailing_gap={summary['trailing_gap']} "
+        f"peak_left={max(row['left'] for row in rows)}")
+    print("base_buy/base_left simulate rounded average base income (Toll excluded); "
+          "toll_bonus is optional income.")
 
 
 if __name__ == "__main__":

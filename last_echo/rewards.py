@@ -87,6 +87,7 @@ def shop_choices(seed, wave):
 class Rewards:
     def __init__(self):
         self.coins = 0
+        self.wave_coins = 0
         self.drops = []
         self.dash_multiplier = 1.0
         self.kill_drop_rate = 1.0
@@ -104,6 +105,7 @@ class Rewards:
             self.bonus_multiplier = 1.0
         self.drop_credit = 0.0
         self.bonus_credit = 0.0
+        self.wave_coins = 0
 
     def drop(self, x, y):
         self.drops.append((x, y))
@@ -123,12 +125,14 @@ class Rewards:
         whole = int(total + 1e-9)
         self.bonus_credit = max(0.0, total - whole)
         self.coins += whole
+        self.wave_coins += whole
 
     def collect(self, player):
         remaining = []
         for x, y in self.drops:
             if math.hypot(x - player.x, y - player.y) <= COIN_PICKUP_RADIUS:
                 self.coins += COIN_VALUE
+                self.wave_coins += COIN_VALUE
             else:
                 remaining.append((x, y))
         self.drops = remaining

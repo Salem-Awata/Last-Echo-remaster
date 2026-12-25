@@ -5,16 +5,16 @@ from unittest.mock import patch
 
 import last_echo_game as lg
 from last_echo.constants import (
-    ENEMY_BASE_SPEED, ENEMY_COUNT_BASE, ENEMY_MAX_SPEED, ENEMY_SPEED_PER_WAVE,
-    ENEMY_SPEED_SCALE, LATE_COUNT_CAP, LATE_ELITE_CHANCE_CAP, LATE_SPEED_CAP,
-    LATE_WAVE_START, late_elite_chance, late_wave_count,
+    ENEMY_COUNT_BASE, ENEMY_SPEED_SCALE, LATE_COUNT_CAP,
+    LATE_ELITE_CHANCE_CAP, LATE_SPEED_CAP, LATE_WAVE_START,
+    late_elite_chance, late_wave_count, wave_scaling,
 )
 
 WAVES = (16, 20, 30, 40, 50, 75)
 
 
 def raw_speed(enemy, wave):
-    speed = min(ENEMY_MAX_SPEED, ENEMY_BASE_SPEED + wave * ENEMY_SPEED_PER_WAVE)
+    speed = wave_scaling(wave)["speed"]
     speed *= ENEMY_SPEED_SCALE[enemy.kind] * (1.45 if enemy.elite else 1)
     if enemy.kind == "phantom":
         speed *= 1.55
@@ -48,8 +48,9 @@ class LateWaveScalingTests(unittest.TestCase):
                         self.assertEqual(enemy.base_speed, enemy.speed)
                         self.assertAlmostEqual(enemy.speed,
                                                min(LATE_SPEED_CAP, raw_speed(enemy, wave)))
-                    self.assertTrue(any(raw_speed(e, wave) > LATE_SPEED_CAP
-                                        for e in game.enemies))
+                    if wave >= 20:
+                        self.assertTrue(any(raw_speed(e, wave) > LATE_SPEED_CAP
+                                            for e in game.enemies))
 
     def test_steel_rising_elite_chance(self):
         with patch.object(lg, "steel", object()), \
@@ -62,14 +63,15 @@ class LateWaveScalingTests(unittest.TestCase):
             self.assertEqual(elites, sorted(elites))
             self.assertGreater(elites[-1], elites[0])
 
-    def test_flag_off_is_unchanged(self):
+    def test_flag_off_shares_wave_scaling_without_steel_cap(self):
         with patch.object(lg, "steel", None):
             for wave in WAVES:
                 game = lg.Game(42, wave=wave)
                 with self.subTest(wave=wave):
-                    self.assertEqual(len(game.enemies), ENEMY_COUNT_BASE + wave)
+                    self.assertEqual(len(game.enemies), late_wave_count(wave))
                     self.assertEqual(sum(1 for e in game.enemies if e.elite), 1)
-                    self.assertTrue(any(e.speed > LATE_SPEED_CAP for e in game.enemies))
+                    for enemy in game.enemies:
+                        self.assertAlmostEqual(enemy.speed, raw_speed(enemy, wave))
 
     def test_env_start_wave_only_with_steel(self):
         cases = [

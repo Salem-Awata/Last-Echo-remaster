@@ -646,7 +646,7 @@ class SteelArt:
             self.marker(chart,"ui/map_pins","explored" if i in game.explored else "unknown",map_pos(*room.center))
         for x,y in game.rewards.drops:
             pg.draw.circle(chart,(255,213,121),map_pos(x,y),2)
-        for enemy in game.enemies:
+        for enemy in game.active_enemies:
             pos = map_pos(enemy.x,enemy.y)
             if enemy.kind=="architect":
                 self.marker(chart,"ui/map_pins","boss",pos)

@@ -33,6 +33,8 @@ SHOP_PRICES = {"health": 25, "heal": 15, "speed": 30, "dash": 25, "ability": 20}
 # Movement speeds are measured in grid tiles per second.
 PLAYER_SPEED = 4.0
 ENEMY_BASE_SPEED = 1.5
+# Compatibility constants retained for existing imports. wave_scaling() is the
+# one source of truth for enemy stats and wave pacing.
 ENEMY_SPEED_PER_WAVE = 0.08
 ENEMY_MAX_SPEED = 3.0
 ENEMY_SPEED_SCALE = {
@@ -41,12 +43,21 @@ ENEMY_SPEED_SCALE = {
     "phantom": 1.05, "ravager": 1.0, "architect": 0.75,
 }
 
-# Early-wave health tuning. Later waves continue the same ramp.
-ENEMY_HEALTH_BY_WAVE = {
-    1: 32, 2: 40, 3: 48, 4: 57, 5: 66,
-    6: 75, 7: 84, 8: 93, 9: 102, 10: 111,
-    11: 120, 12: 129, 13: 138, 14: 147, 15: 156,
-}
+# Per-wave scaling. Every enemy spawn reads these through wave_scaling().
+WAVE_HEALTH_BASE = 32
+WAVE_HEALTH_GROWTH = 0.08
+WAVE_DAMAGE_BASE = 8
+WAVE_DAMAGE_GROWTH = 0.04
+WAVE_SPEED_GROWTH = 0.01
+WAVE_SPEED_GROWTH_CAP = 0.25
+WAVE_COUNT_STEP = 1
+WAVE_SPAWN_DELAY_BASE = 0.8
+WAVE_SPAWN_DELAY_GROWTH = 0.03
+WAVE_SPAWN_DELAY_MIN = 0.25
+ENEMY_DAMAGE_SCALE = {"architect": 2.0, "brute": 2.0}
+ENEMY_HEALTH_SCALE = {"phantom": 0.5, "brute": 1.35}
+ENEMY_PHANTOM_SPEED_BONUS = 1.55
+ELITE_SPEED_MULTIPLIER = 1.45
 ARCHITECT_HEALTH_SCALE = {5: 2.0, 10: 2.5, 15: 3.2}
 ENEMY_COUNT_BASE = 2
 LATE_WAVE_START = 16
@@ -104,11 +115,33 @@ STEEL_REROLL_WAVE_GROWTH = 0.08
 STEEL_REROLL_REPEAT_GROWTH = 0.35
 
 
-def late_wave_count(wave):
+def wave_scaling(wave):
+    """Return every per-wave enemy stat and multiplier from one formula."""
     wave = max(1, int(wave))
-    if wave < LATE_WAVE_START:
-        return ENEMY_COUNT_BASE + wave
-    return min(LATE_COUNT_CAP, ENEMY_COUNT_BASE + wave)
+    steps = wave - 1
+    health_multiplier = (1 + WAVE_HEALTH_GROWTH) ** steps
+    damage_multiplier = (1 + WAVE_DAMAGE_GROWTH) ** steps
+    speed_multiplier = min(1 + WAVE_SPEED_GROWTH_CAP,
+                           1 + WAVE_SPEED_GROWTH * steps)
+    spawn_delay_multiplier = max(WAVE_SPAWN_DELAY_MIN,
+                                 1 - WAVE_SPAWN_DELAY_GROWTH * steps)
+    return {
+        "wave": wave,
+        "health": WAVE_HEALTH_BASE * health_multiplier,
+        "damage": WAVE_DAMAGE_BASE * damage_multiplier,
+        "speed": ENEMY_BASE_SPEED * speed_multiplier,
+        "count": min(LATE_COUNT_CAP,
+                     ENEMY_COUNT_BASE + wave * WAVE_COUNT_STEP),
+        "spawn_delay": WAVE_SPAWN_DELAY_BASE * spawn_delay_multiplier,
+        "health_multiplier": health_multiplier,
+        "damage_multiplier": damage_multiplier,
+        "speed_multiplier": speed_multiplier,
+        "spawn_delay_multiplier": spawn_delay_multiplier,
+    }
+
+
+def late_wave_count(wave):
+    return wave_scaling(wave)["count"]
 
 
 def steel_attack_group(wave):
@@ -164,10 +197,7 @@ def late_elite_chance(wave):
 
 
 def enemy_health_for_wave(wave):
-    wave = max(1, int(wave))
-    if wave in ENEMY_HEALTH_BY_WAVE:
-        return ENEMY_HEALTH_BY_WAVE[wave]
-    return ENEMY_HEALTH_BY_WAVE[15] + (wave - 15) * 12
+    return wave_scaling(wave)["health"]
 
 
 def architect_health_scale(wave):

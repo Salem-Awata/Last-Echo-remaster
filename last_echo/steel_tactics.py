@@ -7,6 +7,7 @@ from last_echo.constants import (
     STEEL_RECOVERY_SCALE_MIN, STEEL_RECOVERY_SCALE_PER_WAVE, STEEL_RECOVERY_SCALE_START,
     STEEL_SURROUND_AHEAD_SECONDS, STEEL_SURROUND_ENGAGE_DISTANCE,
     STEEL_SURROUND_MIN_RADIUS, STEEL_SURROUND_REACH_FACTOR, STEEL_SURROUND_SLOTS_MAX,
+    STEEL_BOSS_KINDS, STEEL_BOSS_MIN_WINDUP,
     STEEL_CHARGER_KINDS, STEEL_CHARGER_MIN_WINDUP,
     STEEL_WAVE_START, STEEL_WINDUP_SCALE_MIN, STEEL_WINDUP_SCALE_PER_WAVE,
     STEEL_WINDUP_SCALE_START, steel_attack_group,
@@ -37,6 +38,8 @@ def attack_profile(kind, wave):
     windup = max(STEEL_MIN_WINDUP, base[0] * windup_scale(wave))
     if kind in STEEL_CHARGER_KINDS:
         windup = max(STEEL_CHARGER_MIN_WINDUP, windup)
+    if kind in STEEL_BOSS_KINDS:
+        windup = max(STEEL_BOSS_MIN_WINDUP, windup)
     recovery = max(STEEL_MIN_RECOVERY, base[2] * recovery_scale(wave))
     return windup, base[1], recovery, base[3]
 

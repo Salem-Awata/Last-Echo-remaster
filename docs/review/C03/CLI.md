@@ -22,7 +22,7 @@ python -m tools.weapon_lab --lab --package C:\path\to\delivery.zip
 | E | Next sector: cold, ash, dusk. A preview room shows only in its own |
 | G | Attack in the eight directions by itself |
 | T | Hold a draft's ready art through contact when it has no energized sheet |
-| L | Try the raised grip for the upward lance |
+| L | Raised grip for the upward lance: off, timed (never during contact), always |
 | V, P, N | Speed 1 / 0.25 / 0.1, pause, one frame |
 | F1, C | Debug view, clean view |
 | B, K | Preview character on or off, preview room on or off (with `--package`) |
@@ -46,6 +46,10 @@ python -m tools.art_preview delivery.zip --out build\preview              # four
 ```
 
 `review_package --sockets FILE` lists body frames whose hand misses the forearm. `python -m tools.contact_report PACKAGE --ready-only FOLDER --out DIR` compares drawn tips and effects with the real hits.
+
+`python -m tools.art_compare --control OLD.zip --candidate NEW.zip --with ACTOR.zip --out DIR` compares two art packages under the same input and traces the lance lift frame by frame.
+
+`python -m tools.art_audit` takes the same options and lists torn effects, overhang between drawn directions and the lance's distance from its line. `python -m tools.combat_bench --out DIR` runs four simulated fights with each weapon.
 
 Scripts in a package are listed and never run. A refused package or entry gives exit code 1.
 

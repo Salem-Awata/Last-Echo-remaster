@@ -47,8 +47,7 @@ WORLD_EXTRAS = {
     "drum": ([48, 72], [24, 60], 1, PROP_HOOK), "insulator": ([48, 72], [24, 60], 1, PROP_HOOK),
     "switch": ([48, 72], [24, 60], 1, PROP_HOOK)}
 # Sheets that nothing draws today, whatever their quality.
-NO_HOOK = {"weapons/stackbreaker_raised": "nothing draws a raised weapon",
-           "fx/echo_core_shield": "nothing draws a shield under the player",
+NO_HOOK = {"fx/echo_core_shield": "nothing draws a shield under the player",
            **{f"world/{s}_{n}": e[3] for s in SECTORS for n, e in WORLD_EXTRAS.items()}}
 INSPECT = ("weapons/stackbreaker_master", "weapons/rail_lance_master", "weapons/arc_baton_master",
            "icons/stackbreaker", "icons/rail_lance", "icons/arc_baton", "icons/echo_core", "ui/echo_core_chip")

@@ -32,7 +32,7 @@ def moment(spec, phase):
     return middle/spec.total_ms
 
 
-def drawn(weapon, direction, phase, lift=False, **options):
+def drawn(weapon, direction, phase, lift="off", **options):
     """One lab frame plus every sheet the renderer used: key -> (position, frame, row)."""
     seen, original = {}, lg.steel.blit
 
@@ -45,7 +45,7 @@ def drawn(weapon, direction, phase, lift=False, **options):
     return game, seen
 
 
-def tip_error(weapon, direction, phase, lift=False):
+def tip_error(weapon, direction, phase, lift="off"):
     """Drawn tip minus the real end of the hit shape, in native pixels (x, y)."""
     game, seen = drawn(weapon, direction, phase, lift)
     p = game.player
@@ -133,7 +133,7 @@ def seeded_fight(kit, weapon, seed=42, wave=3, ticks=900):
     return states
 
 
-def picture(weapon, direction, phase, zoom=1, lift=False):
+def picture(weapon, direction, phase, zoom=1, lift="off"):
     """The area around the player from a clean frame."""
     game, _ = drawn(weapon, direction, phase, lift, zoom=zoom)
     cam = lab.lab_camera(game, zoom)
@@ -185,8 +185,8 @@ def measure(live, full, ready):
             if name != "today" and kit is live:
                 continue                        # No candidate art for the sword.
             with patch.object(lg, "steel", kit):
-                for lift in (False, True) if weapon == "rail_lance" and kit is not live else (False,):
-                    data["tips"][f"{weapon} {name}{' lifted' if lift else ''}"] = {
+                for lift in ("off", "always") if weapon == "rail_lance" and kit is not live else ("off",):
+                    data["tips"][f"{weapon} {name}{' lifted' if lift != 'off' else ''}"] = {
                         phase: {d: tip_error(weapon, d, phase, lift) for d in lab.SCREEN_DIRECTIONS}
                         for phase in ("contact", "recovery")}
         data["effects"][weapon] = {"today": effect_size(weapon, live)}
@@ -250,13 +250,13 @@ def boards(live, full, ready, room, out):
     eight = tuple(lab.SCREEN_DIRECTIONS)
     for weapon in lab.LAB_WEAPONS:
         kits = [live] if weapon == "capacitor" else [live, ready(weapon), full(weapon)]
-        board([(kit, weapon, phase, eight, False, 1) for phase in ("contact", "recovery") for kit in kits],
+        board([(kit, weapon, phase, eight, "off", 1) for phase in ("contact", "recovery") for kit in kits],
               out/f"{weapon}_8_directions.png")
-        board([(kit, weapon, "contact", ("right", "down", "left", "up"), False, 2) for kit in kits],
+        board([(kit, weapon, "contact", ("right", "down", "left", "up"), "off", 2) for kit in kits],
               out/f"{weapon}_contact_2x.png")
     lance = full("rail_lance")
     board([(lance, "rail_lance", phase, ("up",)*1, lift, 2) for phase in ("contact", "recovery")
-           for lift in (False, True)], out/"lance_up_lift_2x.png")
+           for lift in ("off", "always")], out/"lance_up_lift_2x.png")
     if room is not live:
         mask_board([live, room], out/"wall_masks_2x.png")
 

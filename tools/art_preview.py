@@ -87,6 +87,16 @@ def replacements(accepted, weapon, actor=None, room=None, study=False):
         item = accepted.get(f"player/{character}_{weapon}_{own}")
         if item:
             result["player/service_unit_"+action] = item, weapons.WEAPONS[weapon]
+    raised = accepted.get(f"weapons/{weapon}_raised")
+    if raised:
+        # A raised weapon in a low hand looks broken, so each action needs its own body sheet too.
+        ready_for = [a for a in WEAPON_ACTIONS[weapon] if f"player/{character}_{weapon}_{WEAPON_ACTIONS[weapon][a]}" in accepted]
+        if ready_for:
+            result["weapons/raised"] = raised, None
+        missing = [a for a in WEAPON_ACTIONS[weapon] if a not in ready_for]
+        if missing:
+            notes.append(f"{weapon}: raised weapon not used for {', '.join(missing)}, "
+                         f"{character} has no own body sheet there")
     if room:
         for name, own in review.WORLD_SHEETS.items():
             item = accepted.get(f"world/{room}_{own}")
@@ -103,8 +113,12 @@ def dressed(art, changes):
     result.entries, result.cells, result.flashes = dict(art.entries), dict(art.cells), dict(art.flashes)
     for name in ("blocks", "split_attacks", "shifts"):
         setattr(result, name, WeakKeyDictionary())
+    result.raised_actions = ()
+    if "weapons/raised" in changes:
+        # The same body sheets that replacements() asked for. They are the only ones with a spec.
+        result.raised_actions = tuple(k.removeprefix("player/service_unit_") for k, (_, spec) in changes.items() if spec)
     for sheet, (item, spec) in changes.items():
-        entry = {**art.entries[sheet], **item.entry}
+        entry = {**art.entries.get(sheet, art.entries["weapons/capacitor_blade"]), **item.entry}
         if sheet.startswith("world/"):
             entry["frames"] = art.entries[sheet]["frames"]      # Extra columns stay in the gallery.
         if spec:

@@ -37,7 +37,7 @@ class ContactReportTests(LabCase, PackageCase):
     def test_lift_is_measured_only_for_the_upward_lance(self):
         for weapon in ("stackbreaker", "rail_lance"):
             for name in lab.SCREEN_DIRECTIONS:
-                plain, lifted = (report.tip_error(weapon, name, "contact", lift) for lift in (False, True))
+                plain, lifted = (report.tip_error(weapon, name, "contact", lift) for lift in ("off", "always"))
                 move = lab.LANCE_LIFT if (weapon, name) == ("rail_lance", "up") else (0, 0)
                 self.assertTrue(math.isclose(lifted[0]-plain[0], move[0]) and
                                 math.isclose(lifted[1]-plain[1], move[1]), (weapon, name))

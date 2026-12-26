@@ -292,7 +292,7 @@ class IsolationTests(LabCase):
     def run_lab(self, events, frames=12):
         class Args:
             weapon, scene, sector, clean, package = None, "ring", "cold", False, []
-            captures, study, lift = "unused", False, False
+            captures, study, lift = "unused", False, "off"
         Args.frames = frames
         script = iter(events)
         with patch.object(pygame.event, "get", side_effect=lambda: next(script, [])), \

@@ -102,6 +102,35 @@ STEEL_BORER_TUNNEL_WINDOW = 0.47
 STEEL_ATTACK_GROUP_BASE = 2
 STEEL_ATTACK_GROUP_STEP_WAVES = 3
 STEEL_ATTACK_GROUP_CAP = 5
+STEEL_CHARGER_KINDS = ("ram", "borer")
+STEEL_CHARGER_MIN_WINDUP = 0.60
+STEEL_SUPPORT_BUFF_DAMAGE = 1.15
+STEEL_SUPPORT_BUFF_SPEED = 1.10
+STEEL_SUPPORT_BUFF_DURATION = 2.5
+STEEL_MONSTER_ROLES = {
+    "drone": "swarm", "stalker": "stalker", "sentinel": "tank",
+    "brute": "tank", "ranger": "ranged", "ram": "charger",
+    "borer": "charger", "ravager": "support", "courier": "courier",
+    "phantom": "phantom", "architect": "boss",
+}
+STEEL_ROLE_KINDS = {
+    "swarm": "drone", "tank": "sentinel", "ranged": "ranger",
+    "charger": "ram", "support": "ravager",
+}
+STEEL_KIND_COLORS = {
+    "drone": (255, 204, 91),
+    "sentinel": (179, 222, 255),
+    "brute": (194, 111, 58),
+    "ranger": (106, 236, 255),
+    "ram": (231, 66, 74),
+    "borer": (255, 134, 45),
+    "ravager": (91, 255, 158),
+    "courier": (255, 213, 121),
+    "stalker": (193, 65, 87),
+    "phantom": (145, 105, 223),
+    "architect": (205, 48, 79),
+}
+STEEL_ELITE_COLOR = (184, 120, 255)
 STEEL_COIN_DROP_FLOOR = 8
 STEEL_COIN_DROP_PER_ENEMY = 0.3125
 STEEL_WORLD_DROP_RATE = 0.6
@@ -241,6 +270,10 @@ def steel_modifier_multipliers(modifier):
 def steel_elite_boss_wave(wave):
     wave = max(1, int(wave))
     return wave % STEEL_ELITE_BOSS_CADENCE == 0
+
+
+def steel_warning_color(kind, elite=False):
+    return STEEL_ELITE_COLOR if elite else STEEL_KIND_COLORS.get(kind, (231, 66, 74))
 
 
 def late_elite_chance(wave):

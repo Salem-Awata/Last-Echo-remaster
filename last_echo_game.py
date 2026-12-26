@@ -57,8 +57,10 @@ from last_echo.constants import (
     STEEL_WAVE_START, STEEL_BORER_TUNNEL_WINDOW, steel_shop_price, steel_reroll_price,
     STEEL_MODIFIER_LABELS, STEEL_MINIBOSS_HEALTH, STEEL_MINIBOSS_DAMAGE,
     STEEL_MINIBOSS_SPEED, STEEL_ELITE_BOSS_HEALTH, STEEL_ELITE_BOSS_DAMAGE,
-    STEEL_ELITE_BOSS_ADDS, steel_miniboss_wave, steel_miniboss_kind,
+    STEEL_ELITE_BOSS_ADDS, STEEL_SUPPORT_BUFF_DAMAGE, STEEL_SUPPORT_BUFF_SPEED,
+    STEEL_SUPPORT_BUFF_DURATION, steel_miniboss_wave, steel_miniboss_kind,
     steel_wave_modifier, steel_modifier_multipliers, steel_elite_boss_wave,
+    steel_warning_color,
 )
 from last_echo.npc_states import (npc_goal, update_attack_state, clear_view, ATTACK_PROFILES,
                                   attack_contains, attack_outline, player_lead, ranger_hit,
@@ -809,6 +811,7 @@ class Game:
         surround = (steel_tactics.assign_surround(self.grid, active, player, selected)
                     if tactics_active else {})
         for enemy in active[:]:
+            buffed = bool(steel) and getattr(enemy, "support_buff", 0) > player.clock
             if enemy.kind == "ravager":
                 enemy.aura -= dt
                 if enemy.aura <= 0:
@@ -819,6 +822,7 @@ class Game:
                             self.effects.append(Effect(ally.x,ally.y,HEAL))
                             if steel:
                                 self.effects[-1].repair_pair = enemy,ally
+                                ally.support_buff = player.clock + STEEL_SUPPORT_BUFF_DURATION
             enemy.trail = [(x,y,t-dt) for x,y,t in enemy.trail if t>dt]
             if enemy.kind == "architect":
                 phase = architect_phase(enemy.health, enemy.max_health)
@@ -918,7 +922,8 @@ class Game:
                         if (not enemy.rush_hit and math.dist((enemy.x,enemy.y),(player.x,player.y))<.42
                                 and attack_contains("ram",player.x-enemy.origin[0],player.y-enemy.origin[1],(vx,vy))):
                             enemy.rush_hit = True
-                            self.take_hit("ram",enemy.damage)
+                            self.take_hit("ram", enemy.damage * (
+                                STEEL_SUPPORT_BUFF_DAMAGE if buffed else 1.0))
                 if enemy.kind=="borer":
                     borer_move_at = (
                         max(0.0, getattr(enemy, "windup_duration", ATTACK_PROFILES["borer"][0])
@@ -938,7 +943,8 @@ class Game:
                             enemy.kind, player.x - enemy.x,
                             player.y - enemy.y, (vx, vy), enemy.pattern)
                     if connected:
-                        self.take_hit(enemy.kind,enemy.damage)
+                        self.take_hit(enemy.kind, enemy.damage * (
+                            STEEL_SUPPORT_BUFF_DAMAGE if buffed else 1.0))
                 if enemy.kind=="phantom" and enemy.attack_phase=="attack":
                     enemy.trail.append((enemy.x,enemy.y,.14))
                     enemy.x,enemy.y = slide_move(self.grid,enemy.x,enemy.y,vx*10*dt,vy*10*dt,enemy.radius)
@@ -951,7 +957,8 @@ class Game:
             distance = math.hypot(dx, dy)
             if distance < 0.001:
                 continue
-            step = min(distance, enemy.speed * dt)
+            speed = enemy.speed * (STEEL_SUPPORT_BUFF_SPEED if buffed else 1.0)
+            step = min(distance, speed * dt)
             dx, dy = dx / distance * step, dy / distance * step
             old_x, old_y = enemy.x, enemy.y
             enemy.x, enemy.y = slide_move(
@@ -1374,12 +1381,17 @@ def draw_enemy(enemy, cam, pose=None):
             for facing in late_dirs:
                 points = enemy_warning_points(enemy, cam, facing)
                 if len(points) > 2:
-                    steel.warning(screen, points, progress)
+                    steel.warning(screen, points, progress,
+                                  steel_warning_color(enemy.kind, enemy.elite))
             points = []
         else:
             points = [] if enemy.kind in ("borer","courier") else enemy_warning_points(enemy,cam)
         if len(points) > 2:
-            (steel.warning if steel else warning)(screen,points,progress)
+            if steel:
+                steel.warning(screen, points, progress,
+                              steel_warning_color(enemy.kind, enemy.elite))
+            else:
+                warning(screen, points, progress)
             if steel and enemy.kind=="architect" and enemy.pattern!=3 and pose and pose.direction>=2:
                 rear_edge = points+[points[0]]
     elif steel and enemy.kind=="architect" and pose and pose.state=="attack":

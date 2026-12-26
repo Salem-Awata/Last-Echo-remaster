@@ -113,6 +113,27 @@ STEEL_OVERCLOCK_BASE = 25
 STEEL_REROLL_BASE = 15
 STEEL_REROLL_WAVE_GROWTH = 0.08
 STEEL_REROLL_REPEAT_GROWTH = 0.35
+STEEL_MINIBOSS_START = 3
+STEEL_MINIBOSS_CADENCE = 5
+STEEL_MINIBOSS_KINDS = ("brute", "ram", "borer", "ravager", "sentinel")
+STEEL_MINIBOSS_HEALTH = 2.0
+STEEL_MINIBOSS_DAMAGE = 1.25
+STEEL_MINIBOSS_SPEED = 1.1
+STEEL_MODIFIER_INTERVAL = 10
+STEEL_MODIFIER_ORDER = ("plated", "vicious", "veteran")
+STEEL_MODIFIER_LABELS = {
+    "plated": "MOD: PLATED",
+    "vicious": "MOD: VICIOUS",
+    "veteran": "MOD: VETERAN",
+}
+STEEL_PLATED_HEALTH = 1.25
+STEEL_VICIOUS_DAMAGE = 1.2
+STEEL_VETERAN_HEALTH = 1.15
+STEEL_VETERAN_DAMAGE = 1.15
+STEEL_ELITE_BOSS_CADENCE = 20
+STEEL_ELITE_BOSS_HEALTH = 1.6
+STEEL_ELITE_BOSS_DAMAGE = 1.25
+STEEL_ELITE_BOSS_ADDS = 4
 
 
 def wave_scaling(wave):
@@ -186,6 +207,41 @@ def steel_reroll_price(wave, rerolls=0):
     wave_mult = 1 + STEEL_REROLL_WAVE_GROWTH * (wave - 1)
     repeat_mult = 1 + STEEL_REROLL_REPEAT_GROWTH * rerolls
     return max(1, round(STEEL_REROLL_BASE * wave_mult * repeat_mult))
+
+
+def steel_miniboss_wave(wave):
+    wave = max(1, int(wave))
+    return (wave >= STEEL_MINIBOSS_START
+            and (wave - STEEL_MINIBOSS_START) % STEEL_MINIBOSS_CADENCE == 0)
+
+
+def steel_miniboss_kind(wave):
+    wave = max(1, int(wave))
+    cycle = max(0, (wave - STEEL_MINIBOSS_START) // STEEL_MINIBOSS_CADENCE)
+    return STEEL_MINIBOSS_KINDS[cycle % len(STEEL_MINIBOSS_KINDS)]
+
+
+def steel_wave_modifier(wave):
+    wave = max(1, int(wave))
+    if wave % STEEL_MODIFIER_INTERVAL:
+        return None
+    decade = max(0, wave // STEEL_MODIFIER_INTERVAL - 1)
+    return STEEL_MODIFIER_ORDER[decade % len(STEEL_MODIFIER_ORDER)]
+
+
+def steel_modifier_multipliers(modifier):
+    if modifier == "plated":
+        return STEEL_PLATED_HEALTH, 1.0
+    if modifier == "vicious":
+        return 1.0, STEEL_VICIOUS_DAMAGE
+    if modifier == "veteran":
+        return STEEL_VETERAN_HEALTH, STEEL_VETERAN_DAMAGE
+    return 1.0, 1.0
+
+
+def steel_elite_boss_wave(wave):
+    wave = max(1, int(wave))
+    return wave % STEEL_ELITE_BOSS_CADENCE == 0
 
 
 def late_elite_chance(wave):

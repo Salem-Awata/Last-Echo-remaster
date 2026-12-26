@@ -55,6 +55,10 @@ from last_echo.constants import (
     ENEMY_DAMAGE_SCALE, ENEMY_HEALTH_SCALE, ENEMY_PHANTOM_SPEED_BONUS,
     ELITE_SPEED_MULTIPLIER,
     STEEL_WAVE_START, STEEL_BORER_TUNNEL_WINDOW, steel_shop_price, steel_reroll_price,
+    STEEL_MODIFIER_LABELS, STEEL_MINIBOSS_HEALTH, STEEL_MINIBOSS_DAMAGE,
+    STEEL_MINIBOSS_SPEED, STEEL_ELITE_BOSS_HEALTH, STEEL_ELITE_BOSS_DAMAGE,
+    STEEL_ELITE_BOSS_ADDS, steel_miniboss_wave, steel_miniboss_kind,
+    steel_wave_modifier, steel_modifier_multipliers, steel_elite_boss_wave,
 )
 from last_echo.npc_states import (npc_goal, update_attack_state, clear_view, ATTACK_PROFILES,
                                   attack_contains, attack_outline, player_lead, ranger_hit,
@@ -185,6 +189,7 @@ class Enemy:
         self.repath_timer = 0.0
         self.hit_flash = 0.0
         self.elite = False
+        self.miniboss = False
         self.pattern = 1
         self.aura = 3
         self.trail = []
@@ -358,13 +363,14 @@ class Game:
         return [enemy for enemy in self.enemies
                 if getattr(enemy, "spawn_timer", 0.0) <= 0]
 
-    def make_enemy(self, x, y, kind="stalker", elite=False, wave=None):
+    def make_enemy(self, x, y, kind="stalker", elite=False, wave=None, miniboss=False):
         """Create one enemy from the shared wave scaling for its wave."""
         wave = max(1, int(self.wave if wave is None else wave))
         stats = wave_scaling(wave)
         enemy = Enemy(x, y, wave)
         enemy.kind = enemy.skin = kind
         enemy.elite = bool(elite)
+        enemy.miniboss = bool(miniboss)
         enemy.damage = stats["damage"] * ENEMY_DAMAGE_SCALE.get(kind, 1.0)
         enemy.speed = (stats["speed"] * ENEMY_SPEED_SCALE.get(kind, 1.0)
                        * (ELITE_SPEED_MULTIPLIER if enemy.elite else 1.0))
@@ -373,6 +379,17 @@ class Game:
         enemy.max_health = stats["health"] * ENEMY_HEALTH_SCALE.get(kind, 1.0)
         if kind == "architect":
             enemy.max_health *= architect_health_scale(wave)
+        if steel:
+            if kind == "architect" and enemy.elite and steel_elite_boss_wave(wave):
+                enemy.max_health *= STEEL_ELITE_BOSS_HEALTH
+                enemy.damage *= STEEL_ELITE_BOSS_DAMAGE
+            if enemy.miniboss:
+                enemy.max_health *= STEEL_MINIBOSS_HEALTH
+                enemy.damage *= STEEL_MINIBOSS_DAMAGE
+                enemy.speed *= STEEL_MINIBOSS_SPEED
+            hp_mult, damage_mult = steel_modifier_multipliers(steel_wave_modifier(wave))
+            enemy.max_health *= hp_mult
+            enemy.damage *= damage_mult
         enemy.health = enemy.max_health
         if steel and wave >= LATE_WAVE_START:
             enemy.speed = min(LATE_SPEED_CAP, enemy.speed)
@@ -419,21 +436,31 @@ class Game:
         stats = wave_scaling(number)
         count = stats["count"]
         late = bool(steel) and number >= LATE_WAVE_START
+        self.wave_modifier = steel_wave_modifier(number) if steel else None
         for index in range(count):
             pos = self.find_spawn_point()
             if pos is not None:
                 pool = ROSTERS[biome_for_wave(number)]
                 if number < 5:
                     pool = pool[:number]
-                kind = "architect" if number%5==0 and not index else pool[(index+number)%len(pool)]
+                boss = number%5==0 and not index
+                kind = "architect" if boss else pool[(index+number)%len(pool)]
                 if number>=6 and index==count-1:
                     kind = self.previous_profile.preference(pool) or kind
                 if kind=="courier" and any(e.kind=="courier" for e in self.enemies):
                     kind = pool[0]
+                miniboss = (bool(steel) and not boss and index == 0
+                            and steel_miniboss_wave(number))
+                if miniboss:
+                    kind = steel_miniboss_kind(number)
                 elite = number >= 4 and index == 1
                 if late and self.rng.random() < late_elite_chance(number):
                     elite = True
-                enemy = self.make_enemy(pos[0], pos[1], kind, elite)
+                if steel and boss and steel_elite_boss_wave(number):
+                    elite = True
+                if miniboss:
+                    elite = False
+                enemy = self.make_enemy(pos[0], pos[1], kind, elite, miniboss=miniboss)
                 enemy.spawn_timer = index * stats["spawn_delay"]
                 self.enemies.append(enemy)
         from last_echo.traps import layout
@@ -697,7 +724,9 @@ class Game:
                 self.enemies.remove(enemy)
                 self.streak = min(10,self.streak+1)
                 self.award(kills=100, chain=10*(self.streak-1), risk=25*(self.threat-1),
-                           elite=500 if enemy.kind=="architect" else 150 if enemy.elite else 0)
+                           elite=500 if enemy.kind=="architect" else
+                           300 if getattr(enemy,"miniboss",False) else
+                           150 if enemy.elite else 0)
                 self.rewards.bonus_coins(player.bounty)
                 self.rewards.kill_drop(enemy.x, enemy.y)
                 burst = Effect(enemy.x, enemy.y, DANGER, 0.5, 0.4, 2.5)
@@ -802,7 +831,9 @@ class Game:
                     if steel:
                         self.effects[-1].art_kind = "phase_shock"
                         steel.shifts[enemy] = phase,self.effects[-1]
-                    self.summon_adds(enemy, 2)
+                    adds = (STEEL_ELITE_BOSS_ADDS if steel and enemy.elite
+                            and steel_elite_boss_wave(self.wave) else 2)
+                    self.summon_adds(enemy, adds)
             enemy.attack_timer = max(0.0, enemy.attack_timer - dt)
             enemy.hit_flash = max(0.0, enemy.hit_flash - dt)
             enemy.visual_direction = (0.0, 0.0)
@@ -1402,11 +1433,12 @@ def draw_enemy(enemy, cam, pose=None):
             steel.repair_pulse(screen,(x,y),int(s),pose,enemy,lambda ally: actor_foot_anchor(ally,cam))
     else:
         draw_enemy_sprite(screen, enemy, x, y, s, pose)
-    if enemy.elite or enemy.health < enemy.max_health:
+    miniboss = bool(getattr(enemy,"miniboss",False))
+    if enemy.elite or miniboss or enemy.health < enemy.max_health:
         body_height = ACTORS[getattr(enemy,"skin",enemy.kind)][1]
         if steel and steel.has_enemy(enemy.kind):
             body_height = max(body_height,steel.enemy_height(enemy.kind))
-    if enemy.elite:
+    if enemy.elite or miniboss:
         top = y-round((body_height+10)*s)
         if steel:
             steel.elite_badge(screen,(x,top-6*s),int(s))
@@ -1435,7 +1467,7 @@ def draw_enemy(enemy, cam, pose=None):
                 pygame.draw.line(screen,DANGER,lens or (x,y),end,3)
                 if lens:
                     pygame.draw.line(screen,GUARD,lens,end,1)
-    if enemy.health < enemy.max_health or enemy.elite:
+    if enemy.health < enemy.max_health or enemy.elite or miniboss:
         w = max(2, round(24 * s))
         h = max(2, round(3 * s))
         ratio = max(0.0, enemy.health / enemy.max_health)
@@ -2119,11 +2151,20 @@ def draw_instruments(game,render_map):
     for i,name in enumerate(chips):
         steel.marker(screen,"ui/status_chips",name,(452+i*18,38))
 
+    modifier = getattr(game,"wave_modifier",None)
+    miniboss = next((e for e in game.enemies if getattr(e,"miniboss",False)),None)
+    if miniboss:
+        steel.bezel(screen,(8,352,180,40),"hint")
+        label(f"MINIBOSS / {miniboss.kind.upper()}",98,372,ALARM)
+    elif modifier:
+        steel.bezel(screen,(8,352,180,40),"hint")
+        label(STEEL_MODIFIER_LABELS[modifier],98,372,CYAN)
     boss = next((e for e in game.enemies if e.kind=="architect"),None)
     if boss:
         steel.bezel(screen,(197,352,246,40),"boss")
         symbol("boss",215,364)
-        label(f"ARCHITECT / PHASE {architect_phase(boss.health,boss.max_health)}",320,364)
+        title = "ELITE ARCHITECT" if boss.elite else "ARCHITECT"
+        label(f"{title} / PHASE {architect_phase(boss.health,boss.max_health)}",320,364)
         steel.meter(screen,"boss",(208,375,224,10),boss.health/boss.max_health)
     elif game.wave==1:
         steel.bezel(screen,(8,366,460,26),"hint")

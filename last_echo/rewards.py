@@ -149,8 +149,10 @@ class Rewards:
                 remaining.append((x, y))
         self.drops = remaining
 
-    def buy(self, key, player):
-        price = SHOP_PRICES.get(key)
+    def buy(self, key, player, price=None):
+        """Buy a service at its base price, or at the given shop price."""
+        if price is None:
+            price = SHOP_PRICES.get(key)
         if price is None or self.coins < price:
             return False
         self.coins -= price

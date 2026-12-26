@@ -23,9 +23,9 @@ DIFFICULTIES = {level.key: level for level in (
     Difficulty("easy", enemy_damage=.80, warning_time=1.15, attack_group=-1,
                start_cores=1, max_cores=2),
     Difficulty("normal"),
-    Difficulty("hard", enemy_damage=1.10, attack_group=1, counter_picks=2,
+    Difficulty("hard", enemy_damage=1.15, attack_group=1, counter_picks=2,
                repairs_per_shop=2),
-    Difficulty("hardcore", enemy_damage=1.20, enemy_health=1.10, attack_group=1,
+    Difficulty("hardcore", enemy_damage=1.20, attack_group=1,
                counter_picks=3, max_cores=0, repairs_per_shop=1),
 )}
 DEFAULT_DIFFICULTY = "normal"

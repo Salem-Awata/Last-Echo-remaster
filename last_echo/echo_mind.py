@@ -63,11 +63,12 @@ class Blackboard:
             return
         self.key = key
         self.field = {goal:0}
+        open_cells = self.grid.lookup.open
         queue = deque([goal])
         while queue:
             x,y = queue.popleft()
             for cell in ((x+1,y),(x-1,y),(x,y+1),(x,y-1)):
-                if cell not in self.field and self.grid.is_traversable(*cell):
+                if cell not in self.field and cell in open_cells:
                     self.field[cell] = self.field[x,y]+1
                     queue.append(cell)
 
@@ -134,8 +135,39 @@ class Blackboard:
 
 def separate(grid,enemies,dt):
     """Yield to a committed warning. Never shift its origin or push through cover."""
+    if len(enemies)<2:
+        return
+    # Tiles as wide as the largest gap, so a pair that touches is always in neighbouring
+    # tiles. Pairs still run in list order, because every push changes the next one.
+    size = (2*max(e.radius for e in enemies)+.055)*1.001
+    tiles,places = {},[]
+    for i,e in enumerate(enemies):
+        place = math.floor(e.x/size),math.floor(e.y/size)
+        places.append(place)
+        tiles.setdefault(place,set()).add(i)
+
+    def later_neighbours(place,after):
+        u,v = place
+        return sorted(j for cell in ((u-1,v-1),(u,v-1),(u+1,v-1),(u-1,v),(u,v),(u+1,v),
+                                     (u-1,v+1),(u,v+1),(u+1,v+1)) if cell in tiles
+                      for j in tiles[cell] if j>after)
+
+    def track(i):
+        """File a pushed enemy under its new tile. True if the tile changed."""
+        e = enemies[i]
+        place = math.floor(e.x/size),math.floor(e.y/size)
+        if place==places[i]:
+            return False
+        tiles[places[i]].discard(i)
+        tiles.setdefault(place,set()).add(i)
+        places[i] = place
+        return True
+
     for i,a in enumerate(enemies):
-        for b in enemies[i+1:]:
+        waiting = later_neighbours(places[i],i)[::-1]
+        while waiting:
+            j = waiting.pop()
+            b = enemies[j]
             dx,dy = a.x-b.x,a.y-b.y
             gap = a.radius+b.radius+.055
             if abs(dx)>=gap or abs(dy)>=gap:
@@ -148,4 +180,7 @@ def separate(grid,enemies,dt):
             for e,sign in ((a,1),(b,-1)):
                 if getattr(e,"attack_phase","ready") in ("ready","recover","attack"):
                     e.x,e.y = slide_move(grid,e.x,e.y,sign*step*ux,sign*step*uy,e.radius)
+            track(j)
+            if track(i):
+                waiting = later_neighbours(places[i],j)[::-1]
 

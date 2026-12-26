@@ -79,6 +79,7 @@ from collections import deque
 from dataclasses import dataclass, replace
 import heapq
 
+from last_echo.collision import GridLookup
 from last_echo.grid_flags import (
     LARGE_LANE, ORIENTATIONS, baseline_unreachable, clearance_error_score,
     flags_signature, reachable_cells, restore_obstacle, standable_cells,
@@ -223,6 +224,14 @@ class MapGrid:
         self.flags = [[None] * width for _ in range(height)]
         self.blocked = set()  # cells whose flag.blocks_move is True
         self.flags_version = 0  # invalidates grid_flags flood-fill caches
+        self._lookup = None
+
+    @property
+    def lookup(self):
+        """Prepared collision answers. Change cells only through set() and set_flag()."""
+        if self._lookup is None:
+            self._lookup = GridLookup(self)
+        return self._lookup
 
     def in_bounds(self, x, y):
         return 0 <= x < self.width and 0 <= y < self.height
@@ -233,6 +242,8 @@ class MapGrid:
     def set(self, x, y, value):
         if self.in_bounds(x, y):
             self.cells[y][x] = value
+            if self._lookup is not None:
+                self._lookup.refresh(x, y)
 
     def is_walkable(self, x, y):
         return (self.in_bounds(x, y)
@@ -251,6 +262,8 @@ class MapGrid:
         if flag is not None and flag.blocks_move:
             self.blocked.add((x, y))
         self.flags_version += 1
+        if self._lookup is not None:
+            self._lookup.refresh(x, y)
 
     def clear_flags_in(self, cells):
         for (x, y) in cells:

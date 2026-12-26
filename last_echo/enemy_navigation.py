@@ -24,8 +24,38 @@ def _walkable(walkable, cell):
         return walkable(cell)
 
 
+ROUTES_KEPT = 64  # Goals remembered per grid. A crowd shares far fewer at a time.
+
+
+def _shared_next_step(start, goal, lookup):
+    """next_step() that continues the search an earlier enemy began from this goal.
+
+    The search runs outward from the goal, so the step it finds for a tile does not
+    depend on who asked first.
+    """
+    routes, open_cells = lookup.routes, lookup.open
+    if goal not in open_cells:
+        return None
+    route = routes.pop(goal, None) or ({goal: None}, deque([goal]))
+    routes[goal] = route  # Last used stays longest.
+    if len(routes) > ROUTES_KEPT:
+        del routes[next(iter(routes))]
+    came, queue = route
+    while queue and start not in came:
+        cell = queue.popleft()
+        x, y = cell
+        for n in ((x+1, y), (x-1, y), (x, y+1), (x, y-1)):
+            if n in open_cells and n not in came:
+                came[n] = cell
+                queue.append(n)
+    return came.get(start)
+
+
 def next_step(start, goal, walkable):
     """Return the next tile from start toward goal, or None if unreachable."""
+    lookup = getattr(walkable, "lookup", None)
+    if lookup is not None:
+        return _shared_next_step(start, goal, lookup)
     if not _walkable(walkable, goal):
         return None
     came = {goal: None}

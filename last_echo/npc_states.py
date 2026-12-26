@@ -133,6 +133,14 @@ def update_attack_state(enemy, distance, dt, visible=True, profile=None):
 def clear_view(grid, x1, y1, x2, y2):
     """Check the cells between two positions before a creature can hit."""
     steps = max(1, math.ceil(math.hypot(x2 - x1, y2 - y1) * 4))
+    lookup = getattr(grid, "lookup", None)
+    if lookup is not None:
+        open_cells, dx, dy = lookup.open, x2 - x1, y2 - y1
+        for i in range(1, steps):
+            t = i / steps
+            if (round(x1 + dx * t), round(y1 + dy * t)) not in open_cells:
+                return False
+        return True
     for i in range(1, steps):
         t = i / steps
         if not grid.is_traversable(round(x1 + (x2 - x1) * t),

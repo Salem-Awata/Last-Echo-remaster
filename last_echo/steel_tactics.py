@@ -162,9 +162,15 @@ def _clear_route(grid, enemy, goal):
     if distance <= 1e-6:
         return can_stand(grid, enemy.x, enemy.y, radius)
     steps = max(1, math.ceil(distance / 0.1))
+    ex, ey, floor = enemy.x, enemy.y, math.floor
+    lookup = getattr(grid, "lookup", None)
+    roomy = lookup.roomy if lookup is not None and radius < 0.5 else ()
     for i in range(1, steps + 1):
         t = i / steps
-        if not can_stand(grid, enemy.x + dx * t, enemy.y + dy * t, radius):
+        x, y = ex + dx * t, ey + dy * t
+        if (floor(x + 0.5), floor(y + 0.5)) in roomy:
+            continue  # The same shortcut as in can_stand, without the call.
+        if not can_stand(grid, x, y, radius):
             return False
     return True
 
@@ -182,9 +188,9 @@ def route_goal(grid, enemy, goal):
         target = (round(goal[0]), round(goal[1]))
     if start == target:
         return start
-    step = next_step(start, target, grid.is_traversable)
+    step = next_step(start, target, grid)
     if step is None:
-        step = closest_step(start, target, grid.is_traversable)
+        step = closest_step(start, target, grid)
     return step if step is not None else start
 
 

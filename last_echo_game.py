@@ -2020,7 +2020,7 @@ def purchase(g,i,audio):
         if ok:
             g.sold=i
     elif i==3:
-        ok=g.player.health<g.player.max_health and g.rewards.buy("heal",g.player)
+        ok=g.player.health<g.player.max_health and g.rewards.buy("heal",g.player,g.shop_price(3))
     elif i==4:
         price=g.shop_price(4)
         ok=not g.boost and g.rewards.coins>=price

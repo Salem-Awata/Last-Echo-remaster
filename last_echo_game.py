@@ -65,6 +65,7 @@ from last_echo.constants import (
 from last_echo.npc_states import (npc_goal, update_attack_state, clear_view, ATTACK_PROFILES,
                                   attack_contains, attack_outline, player_lead, ranger_hit,
                                   ranger_lane_points)
+from last_echo import miniboss_attacks
 from last_echo import late_attacks, steel_tactics
 from last_echo.audio import Audio
 from last_echo.asset_visuals import scenery, islands, wood
@@ -845,6 +846,14 @@ class Game:
             reach = ATTACK_PROFILES.get(enemy.kind, ATTACK_PROFILES["stalker"])[3]
             visible = dist <= reach and clear_view(self.grid, enemy.x, enemy.y, player.x, player.y)
             previous_phase = getattr(enemy, "attack_phase", "ready")
+            if steel and getattr(enemy, "miniboss_special", None):
+                miniboss_attacks.update(enemy, player, dt, player.clock, self.grid, self.take_hit)
+                continue
+            if steel and miniboss_attacks.trigger_in_range(
+                    enemy, player, self.grid, self.wave, player.clock):
+                miniboss_attacks.start(enemy, player, self.grid, self.wave, player.clock)
+                miniboss_attacks.update(enemy, player, dt, player.clock, self.grid, self.take_hit)
+                continue
             if enemy.kind=="courier" and dist<6:
                 enemy.escape -= dt
                 if enemy.escape<=0:
@@ -1345,22 +1354,36 @@ def draw_player(player, cam):
     player.aim_x, player.aim_y = aim
 
 
-def enemy_warning_points(enemy,cam,facing=None):
-    points = []
+def enemy_warning_world_points(enemy, facing=None):
     if enemy.kind == "ranger":
         if facing is None and hasattr(enemy, "attack_end"):
             start, end = late_attacks.shot_segment(enemy)
         else:
             start, end = late_attacks.shot_segment(enemy, facing)
-        world_points = ranger_lane_points(start, end)
-    else:
-        facing = facing or getattr(enemy, "attack_facing", (1.0, 0.0))
-        world_points = [(enemy.x + dx, enemy.y + dy)
-                        for dx, dy in attack_outline(enemy.kind, facing, enemy.pattern)]
-    for wx,wy in world_points:
-        sx,sy = render_world_to_screen(wx,wy,cam)
-        points.append((sx,sy+round(cam.zoomed_half_height)))
+        return ranger_lane_points(start, end)
+    facing = facing or getattr(enemy, "attack_facing", (1.0, 0.0))
+    return [(enemy.x + dx, enemy.y + dy)
+            for dx, dy in attack_outline(enemy.kind, facing, enemy.pattern)]
+
+
+def _project_warning_polygon(world_points, cam):
+    points = []
+    for wx, wy in world_points:
+        sx, sy = render_world_to_screen(wx, wy, cam)
+        points.append((sx, sy + round(cam.zoomed_half_height)))
     return points
+
+
+def enemy_warning_polygons(enemy, cam):
+    if steel and getattr(enemy, "miniboss_special", None):
+        polygons = miniboss_attacks.warning_polygons(enemy)
+    else:
+        polygons = [enemy_warning_world_points(enemy)]
+    return [_project_warning_polygon(polygon, cam) for polygon in polygons]
+
+
+def enemy_warning_points(enemy,cam,facing=None):
+    return _project_warning_polygon(enemy_warning_world_points(enemy, facing), cam)
 
 
 def draw_enemy(enemy, cam, pose=None):
@@ -1371,29 +1394,28 @@ def draw_enemy(enemy, cam, pose=None):
         windup = getattr(enemy, "windup_duration",
                          ATTACK_PROFILES.get(enemy.kind, ATTACK_PROFILES["stalker"])[0])
         progress = min(1.0, enemy.phase_time / windup)
-        if enemy.kind=="borer":
+        special = bool(steel) and getattr(enemy, "miniboss_special", None)
+        if enemy.kind=="borer" and not special:
             u,v = render_world_to_screen(*enemy.target,cam)
             warning_ring(screen,(u,v+cam.zoomed_half_height),26*s,progress,steel)
-        if enemy.kind=="ram":
+        if enemy.kind=="ram" and not special:
             pygame.draw.circle(screen,DANGER,(x,y),round(4*s*(1+math.sin(30*progress))),2)
         late_dirs = getattr(enemy, "late_shot_dirs", ()) if steel and enemy.kind == "ranger" else ()
-        if late_dirs:
-            for facing in late_dirs:
-                points = enemy_warning_points(enemy, cam, facing)
-                if len(points) > 2:
+        if special:
+            polygons = enemy_warning_polygons(enemy, cam)
+        elif late_dirs:
+            polygons = [enemy_warning_points(enemy, cam, facing) for facing in late_dirs]
+        else:
+            polygons = [] if enemy.kind in ("borer","courier") else [enemy_warning_points(enemy,cam)]
+        for points in polygons:
+            if len(points) > 2:
+                if steel:
                     steel.warning(screen, points, progress,
                                   steel_warning_color(enemy.kind, enemy.elite))
-            points = []
-        else:
-            points = [] if enemy.kind in ("borer","courier") else enemy_warning_points(enemy,cam)
-        if len(points) > 2:
-            if steel:
-                steel.warning(screen, points, progress,
-                              steel_warning_color(enemy.kind, enemy.elite))
-            else:
-                warning(screen, points, progress)
-            if steel and enemy.kind=="architect" and enemy.pattern!=3 and pose and pose.direction>=2:
-                rear_edge = points+[points[0]]
+                else:
+                    warning(screen, points, progress)
+                if steel and enemy.kind=="architect" and enemy.pattern!=3 and pose and pose.direction>=2:
+                    rear_edge = points+[points[0]]
     elif steel and enemy.kind=="architect" and pose and pose.state=="attack":
         trace = steel.boss_impact(screen,(x,y),pose,enemy_warning_points(enemy,cam),int(s))
         if pose.direction>=2 and pose.phase!=3:

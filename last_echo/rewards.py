@@ -16,32 +16,63 @@ WEB = sys.platform == "emscripten"
 SAVE = Path(__file__).resolve().parents[1] / "saves" / "profile.json"
 
 
-def profile():
+def score_row(entry):
+    """One readable leaderboard row, or None for a damaged entry."""
+    if isinstance(entry, list) and entry:
+        entry = entry[0]        # Old [score, seed] pairs.
+    row = entry if isinstance(entry, dict) else {"score": entry}
+    score = row.get("score", 0)
+    if type(score) not in (int, float) or type(score) is float and not math.isfinite(score):
+        return None
+    if "name" not in row:
+        return {"name": "---", "score": int(score)}
+    row = dict(row, score=score)
+    if not isinstance(row["name"], str):
+        row["name"] = "---"
+    if not isinstance(row.get("level", ""), str):
+        del row["level"]
+    return row
+
+
+def read_profile():
+    """The stored profile, or None when it is missing or cannot be read. Never writes."""
     try:
         if WEB:
             from platform import window
             data = json.loads(window.localStorage.getItem("last_echo") or "")
         else:
             data = json.loads(SAVE.read_text())
-        if isinstance(data, dict) and isinstance(data.get("scores"), list):
-            data["scores"] = [e if isinstance(e, dict) and "name" in e else
-                {"name": "---", "score": int(e.get("score", 0) if isinstance(e, dict)
-                 else e[0] if isinstance(e, list) else e)} for e in data["scores"]]
-            return data
     except (OSError, ValueError):
-        pass
-    return {"scores":[]}
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("scores"), list):
+        return None
+    data["scores"] = [row for row in map(score_row, data["scores"]) if row]
+    for field in ("name", "level"):
+        if not isinstance(data.get(field, ""), str):
+            del data[field]
+    return data
+
+
+def profile():
+    return read_profile() or {"scores":[]}
 
 
 def save(data):
+    """Write the profile. An unreadable one is set aside first, not replaced."""
     try:
+        damaged = read_profile() is None
         if WEB:
             from platform import window
+            old = window.localStorage.getItem("last_echo")
+            if damaged and old:
+                window.localStorage.setItem("last_echo_damaged", old)
             window.localStorage.setItem("last_echo", json.dumps(data))
             return
         SAVE.parent.mkdir(exist_ok=True)
         temp = SAVE.with_suffix(".tmp")
         temp.write_text(json.dumps(data))
+        if damaged and SAVE.exists():
+            SAVE.replace(SAVE.with_suffix(".damaged.json"))
         temp.replace(SAVE)
     except Exception as error:
         print("Save failed", error)

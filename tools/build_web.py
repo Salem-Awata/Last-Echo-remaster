@@ -19,6 +19,7 @@ MODULES = (
     "last_echo/knight_sprites.py", "last_echo/asset_visuals.py", "last_echo/moon_visuals.py", "last_echo/mapgen.py",
     "last_echo/render_queue.py", "last_echo/rewards.py", "last_echo/sprite_colors.py", "last_echo/templates.py",
     "last_echo/steel_art.py", "last_echo/ui_panels.py", "last_echo/visual_background.py",
+    "last_echo/difficulty.py", "last_echo/late_attacks.py", "last_echo/miniboss_attacks.py", "last_echo/steel_tactics.py",
 )
 
 def steel_files():

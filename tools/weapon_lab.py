@@ -27,6 +27,7 @@ import pygame
 import last_echo_game as lg
 from last_echo import weapons
 from last_echo.collision import slide_move
+from last_echo.constants import SLASH_DAMAGE_END, SLASH_DAMAGE_START
 from last_echo.grid_flags import CellFlags
 
 SCREEN_DIRECTIONS = {"right": (1, 0), "down_right": (1, 1), "down": (0, 1), "down_left": (-1, 1),
@@ -165,7 +166,7 @@ LAB_WEAPONS = ("capacitor", "stackbreaker", "rail_lance")
 LAB_UPGRADES = (None, "Reach", "Sweep", "Tempo", "Rhythm", "Refrain", "Afterimage")
 LAB_HELP = """1 2 3 weapon   R reset   TAB scene   U upgrade   E sector   G eight directions
 B actor   K room   F1 debug   C clean   P pause   N one frame   V speed   F12 picture   ESC quit
-T hold ready art at contact   L lift the upward lance"""
+T hold ready art at contact   L lance lift: off, timed, always"""
 
 
 SECTORS = ("cold", "ash", "dusk")
@@ -269,6 +270,31 @@ def lab_status(game):
 
 
 @contextmanager
+def raised_weapon():
+    """Hold the raised sheet instead of the ready one during the windup of a prepared action.
+
+    Only a preview kit has raised_actions, see tools.art_preview. Everything else, and every
+    other moment, is drawn exactly as before. The hand comes from the body sheet's sockets.
+    """
+    art = lg.steel
+    actions, original = getattr(art, "raised_actions", ()), art.blit
+
+    def blit(dst, key, pos, z=1, i=0, r=0, **kwargs):
+        player = art.subject
+        if key == "weapons/capacitor_blade" and player.attack_time:
+            progress = player.attack_elapsed/player.attack_duration
+            if progress < SLASH_DAMAGE_START and art.pose(player)[0] in actions:
+                key = "weapons/raised"
+                i, r = art.frame(key, progress=progress/SLASH_DAMAGE_START), art.angle(key, *player.attack_direction)
+        return original(dst, key, pos, z, i, r, **kwargs)
+    if not actions:
+        yield
+        return
+    with patch.object(art, "blit", blit):
+        yield
+
+
+@contextmanager
 def preview_drawing(outline=True):
     """Retime the sword's art and show the hit shape while a draft is equipped."""
     draw = lg.draw_player
@@ -288,7 +314,8 @@ def preview_drawing(outline=True):
             pygame.draw.polygon(lg.screen, lg.CYAN if live else (103, 137, 160), points, 2 if live else 1)
         player.attack_elapsed = weapons.art_progress(spec, progress)*player.attack_duration
         try:
-            draw(player, cam)
+            with raised_weapon():
+                draw(player, cam)
         finally:
             player.attack_elapsed = elapsed
     with patch.object(lg, "draw_player", draw_player):
@@ -328,7 +355,7 @@ def board(key, folder, seed=42):
 
 
 # What the hand carries: the live names of the arm, the ready blade and the energized one.
-HELD_SHEETS = ("weapons/forearm", "weapons/capacitor_blade", "weapons/energized")
+HELD_SHEETS = ("weapons/forearm", "weapons/capacitor_blade", "weapons/energized", "weapons/raised")
 LANCE_LIFT = 6, -5          # Codex One's proposal for the thrust up the screen.
 
 
@@ -342,9 +369,33 @@ def straight_up_lance(player):
     return row == 225
 
 
+LIFT_MODES = ("off", "timed", "always")
+LIFT_RAMP_MS = 50           # Time to reach the full lift, and to give it back.
+
+
+def timed_lift(player):
+    """Share of the lift, 0 to 1: up and down again before contact, and once more after it.
+
+    preview_drawing has already put the player on the sword's art clock, so the
+    contact marks here are the sword's. Contact itself always returns exactly 0.
+    """
+    if not straight_up_lance(player) or not player.attack_time:
+        return 0
+    spec, progress = player.weapon, player.attack_elapsed/player.attack_duration
+    if progress < SLASH_DAMAGE_START:
+        length, share = spec.anticipation_ms, progress/SLASH_DAMAGE_START
+    elif progress > SLASH_DAMAGE_END:
+        length, share = spec.recovery_ms, (progress-SLASH_DAMAGE_END)/(1-SLASH_DAMAGE_END)
+    else:
+        return 0
+    return max(0, min(1, share*length/LIFT_RAMP_MS, (1-share)*length/LIFT_RAMP_MS))
+
+
 @contextmanager
-def lance_lift(on=True):
-    with weapon_offset(*(LANCE_LIFT if on else (0, 0)), only=straight_up_lance):
+def lance_lift(mode="always"):
+    """Raise the upward lance: "off", "timed" (never during contact) or "always"."""
+    only = {"off": lambda player: 0, "timed": timed_lift, "always": straight_up_lance}[mode]
+    with weapon_offset(*LANCE_LIFT, only=only):
         yield
 
 
@@ -353,17 +404,19 @@ def weapon_offset(dx, dy, only=None):
     """Move the drawn arm and weapon by native pixels. Hits and effects never follow.
 
     dx points away from the body, so it is mirrored when the player faces left.
-    only can limit the move to some moments. It receives the player.
+    only can limit the move to some moments. It receives the player and returns
+    True, False or a share between 0 and 1.
     """
     art = lg.steel
     original = art.blit
 
     def blit(dst, key, pos, z=1, *args, **kwargs):
         player = art.subject
-        if key in HELD_SHEETS and (only is None or only(player)):
+        share = (1 if only is None else only(player)) if key in HELD_SHEETS else 0
+        if share:
             ax, ay = player.attack_direction if player.attack_time else (player.aim_x, player.aim_y)
             side = -1 if ax-ay < -1e-7 else 1
-            pos = pos[0]+side*dx*z, pos[1]+dy*z
+            pos = pos[0]+side*round(dx*share)*z, pos[1]+round(dy*share)*z
         return original(dst, key, pos, z, *args, **kwargs)
     with patch.object(art, "blit", blit):
         yield
@@ -561,7 +614,7 @@ def lab_loop(args, wardrobe):
                     study = not study
                     game, render, warnings = reset()
                 elif key == pygame.K_l:
-                    lift = not lift
+                    lift = LIFT_MODES[(LIFT_MODES.index(lift)+1) % len(LIFT_MODES)]
                 elif key == pygame.K_v:
                     speed = {1.0: .25, .25: .1, .1: 1.0}[speed]
                 elif key == pygame.K_SPACE:
@@ -598,7 +651,7 @@ def lab_loop(args, wardrobe):
         note += "" if sector == "cold" else f"  SECTOR {sector.upper()}"
         if lg.steel is not wardrobe.live:
             note += "  PREVIEW ART, NOT LIVE"
-        note += "  STUDY LIFT +6 -5" if lift and weapon == "rail_lance" else ""
+        note += f"  LIFT {lift.upper()}" if lift != "off" and weapon == "rail_lance" else ""
         with lance_lift(lift):
             if capture:
                 draw_lab(game, render, cam, 0, clean=True)
@@ -627,7 +680,8 @@ def main():
                         help="first lab sector; preview rooms show only in their own")
     parser.add_argument("--study", action="store_true",
                         help="hold a draft's ready art through contact when it has no energized sheet")
-    parser.add_argument("--lift", action="store_true", help="try the raised grip for the upward lance")
+    parser.add_argument("--lift", nargs="?", choices=LIFT_MODES, const="timed", default="off",
+                        help="raised grip for the upward lance; timed leaves contact alone")
     parser.add_argument("--clean", action="store_true", help="start the lab without text or shapes")
     parser.add_argument("--captures", default="build/lab_captures", help="folder for F12 pictures")
     parser.add_argument("--package", action="append", default=[],

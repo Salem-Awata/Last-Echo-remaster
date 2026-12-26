@@ -22,6 +22,14 @@ Severity: high. If the shop closed on a long frame before map preparation
 finished, the next wave could start on the old map. The transition now waits
 for a prepared map. Reproduce in test_transitions.py.
 
+## B003 — Repair charges less than the price shown
+
+Status: open. Severity: medium. In Steel mode the Repair card shows
+shop_price(3), which grows by wave (15 at wave 1, 20 at 5, 26 at 10, 38 at 20),
+but purchase() calls rewards.buy("heal"), which always charges 15. Reproduce by
+buying Repair at wave 10. The fix changes the economy, so it needs a decision on
+which price is intended.
+
 # Current limitations
 
 The directional Blind Hunter melee attack and its F1 hitbox are implemented.

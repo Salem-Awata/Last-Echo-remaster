@@ -34,7 +34,8 @@ class SteelCards(unittest.TestCase):
 
             initial = cards()
             self.assertEqual([row[2] for row in initial],["common","rare","legendary",None,None])
-            self.assertEqual([row[1] for row in initial],["idle","hover","idle","locked","locked"])
+            # Nothing is affordable at zero coins, so hover must not show either.
+            self.assertEqual([row[1] for row in initial],["locked"]*5)
             game.purchase(g,4,Mock())
             ticks.return_value = 1040
             denied = cards()[4]
@@ -43,6 +44,13 @@ class SteelCards(unittest.TestCase):
             ticks.return_value = 1250
             self.assertEqual(cards()[4],initial[4])
             game.purchase(g,1,Mock())
+            self.assertFalse(g.shop_bought)
+            g.rewards.coins = 1000
+            ticks.return_value = 1500
+            self.assertEqual([row[1] for row in cards()],["idle","hover","idle","idle","idle"])
+            price = g.shop_price(1)
+            game.purchase(g,1,Mock())
+            self.assertEqual(g.rewards.coins,1000-price)
             self.assertEqual([row[1] for row in cards()[:3]],["locked","sold","locked"])
 
     def test_trim_caps_survive_both_sizes(self):

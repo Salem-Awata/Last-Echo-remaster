@@ -1,10 +1,2 @@
-# pytest call failures at e8d50cc. Keep subtest qualifiers to prevent masking other roles.
-tests/test_asset_usage.py::AssetUsage::test_sheets
-tests/test_cues.py::CueTests::test_hue_separation
-tests/test_echo_mind.py::RoomBot::test_roles[role='courier']
-tests/test_last_echo.py::TemplateTests::test_each_template_stamps_in_sample_seeds
-tests/test_last_echo.py::TemplateTests::test_native_room_minimum_and_iterable_generation
-tests/test_last_echo.py::TemplateTests::test_template_for_wave
-tests/test_last_echo_step0.py::StepZeroTests::test_boss_template_every_fifth_wave
-tests/test_rework.py::Rework::test_light
-tests/test_rework.py::Rework::test_replay
+# Known pytest call failures. None since task C01, see docs/review/C01/REPORT.md.
+# Keep subtest qualifiers if an entry is ever added, to prevent masking other roles.

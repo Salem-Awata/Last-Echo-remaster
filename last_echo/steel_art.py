@@ -646,7 +646,7 @@ class SteelArt:
             self.marker(chart,"ui/map_pins","explored" if i in game.explored else "unknown",map_pos(*room.center))
         for x,y in game.rewards.drops:
             pg.draw.circle(chart,(255,213,121),map_pos(x,y),2)
-        for enemy in game.enemies:
+        for enemy in game.active_enemies:
             pos = map_pos(enemy.x,enemy.y)
             if enemy.kind=="architect":
                 self.marker(chart,"ui/map_pins","boss",pos)
@@ -691,12 +691,12 @@ class SteelArt:
         if outline:
             pg.draw.lines(dst,outline,True,points,1)
 
-    def warning(self,dst,points,progress):
+    def warning(self,dst,points,progress,color=None):
         x,y = (sum(c)/len(points) for c in zip(*points))
         f = max(0,min(1,progress))
         fill = [(x+(u-x)*f,y+(v-y)*f) for u,v in points]
         self.patterned_shape(dst,"fx/warning_patterns",fill,f)
-        pg.draw.lines(dst,(144,45,66),True,points,3)
+        pg.draw.lines(dst,color or (144,45,66),True,points,3)
         pg.draw.lines(dst,(204,228,232),True,points,1)
         for (u,v),(x,y) in zip(points,points[1:]+points[:1]):
             length = math.hypot(x-u,y-v)

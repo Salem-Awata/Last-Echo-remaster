@@ -2,24 +2,31 @@
 import math
 import random
 
-from last_echo.constants import COIN_PICKUP_RADIUS, COIN_VALUE, SHOP_PRICES
+from last_echo.constants import (
+    COIN_PICKUP_RADIUS, COIN_VALUE, SHOP_PRICES, STEEL_WAVE_START,
+    STEEL_WORLD_DROP_RATE, steel_kill_drop_rate,
+)
 
 from pathlib import Path
 import json
+import sys
+
+WEB = sys.platform == "emscripten"
 
 SAVE = Path(__file__).resolve().parents[1] / "saves" / "profile.json"
 
 
 def profile():
     try:
-        data = json.loads(SAVE.read_text())
+        if WEB:
+            from platform import window
+            data = json.loads(window.localStorage.getItem("last_echo") or "")
+        else:
+            data = json.loads(SAVE.read_text())
         if isinstance(data, dict) and isinstance(data.get("scores"), list):
-            # Migrate the old [score, seed] format to score-only entries.
-            data["scores"] = [
-                int(entry.get("score", 0)) if isinstance(entry, dict)
-                else int(entry[0]) if isinstance(entry, (list, tuple)) else int(entry)
-                for entry in data["scores"]
-            ]
+            data["scores"] = [e if isinstance(e, dict) and "name" in e else
+                {"name": "---", "score": int(e.get("score", 0) if isinstance(e, dict)
+                 else e[0] if isinstance(e, list) else e)} for e in data["scores"]]
             return data
     except (OSError, ValueError):
         pass
@@ -28,11 +35,15 @@ def profile():
 
 def save(data):
     try:
+        if WEB:
+            from platform import window
+            window.localStorage.setItem("last_echo", json.dumps(data))
+            return
         SAVE.parent.mkdir(exist_ok=True)
         temp = SAVE.with_suffix(".tmp")
         temp.write_text(json.dumps(data))
         temp.replace(SAVE)
-    except OSError as error:
+    except Exception as error:
         print("Save failed", error)
 
 
@@ -76,17 +87,64 @@ def shop_choices(seed, wave):
 class Rewards:
     def __init__(self):
         self.coins = 0
+        self.wave_coins = 0
         self.drops = []
         self.dash_multiplier = 1.0
+        self.kill_drop_rate = 1.0
+        self.drop_credit = 0.0
+        self.world_drop_rate = 1.0
+        self.world_drop_credit = 0.0
+        self.bonus_multiplier = 1.0
+        self.bonus_credit = 0.0
+
+    def configure_wave(self, wave, steel=False):
+        if steel and wave >= STEEL_WAVE_START:
+            rate = steel_kill_drop_rate(wave)
+            self.kill_drop_rate = rate
+            self.bonus_multiplier = rate
+        else:
+            self.kill_drop_rate = 1.0
+            self.bonus_multiplier = 1.0
+        self.world_drop_rate = STEEL_WORLD_DROP_RATE if steel else 1.0
+        self.drop_credit = 0.0
+        self.world_drop_credit = 0.0
+        self.bonus_credit = 0.0
+        self.wave_coins = 0
 
     def drop(self, x, y):
         self.drops.append((x, y))
+
+    def kill_drop(self, x, y):
+        self.drop_credit += self.kill_drop_rate
+        count = int(self.drop_credit + 1e-9)
+        if count:
+            self.drop_credit = max(0.0, self.drop_credit - count)
+            for _ in range(count):
+                self.drop(x, y)
+
+    def world_drop(self, x, y):
+        self.world_drop_credit += self.world_drop_rate
+        count = int(self.world_drop_credit + 1e-9)
+        if count:
+            self.world_drop_credit = max(0.0, self.world_drop_credit - count)
+            for _ in range(count):
+                self.drop(x, y)
+
+    def bonus_coins(self, amount):
+        if amount <= 0:
+            return
+        total = amount * self.bonus_multiplier + self.bonus_credit
+        whole = int(total + 1e-9)
+        self.bonus_credit = max(0.0, total - whole)
+        self.coins += whole
+        self.wave_coins += whole
 
     def collect(self, player):
         remaining = []
         for x, y in self.drops:
             if math.hypot(x - player.x, y - player.y) <= COIN_PICKUP_RADIUS:
                 self.coins += COIN_VALUE
+                self.wave_coins += COIN_VALUE
             else:
                 remaining.append((x, y))
         self.drops = remaining
@@ -97,10 +155,11 @@ class Rewards:
             return False
         self.coins -= price
         if key == "health":
-            player.max_health += 15
-            player.health += 15
+            player.max_health = int(round(player.max_health)) + 15
+            player.health = int(round(player.health)) + 15
         elif key == "heal":
-            player.health = min(player.max_health, player.health + 30)
+            player.health = min(int(round(player.max_health)),
+                                int(round(player.health)) + 30)
         elif key == "speed":
             player.speed *= 1.05
         elif key == "dash":

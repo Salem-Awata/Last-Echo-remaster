@@ -4,6 +4,51 @@ from last_echo.enemy_navigation import navigation_goal, nearest_open
 
 DETECTION_DISTANCE = 15
 MEMORY_SECONDS = 2.5
+LEAD_TIME = 0.35
+HIT_RADIUS = 0.25
+
+
+def player_lead(player, dt=0.0):
+    """Locked aim offset: moving players are led by their current velocity."""
+    motion = getattr(player, "visual_motion", None)
+    vel = getattr(player, "vel", (0.0, 0.0))
+    if motion is None:
+        if math.hypot(vel[0], vel[1]) <= 1e-6:
+            return 0.0, 0.0
+    else:
+        if math.hypot(motion[0], motion[1]) <= 1e-6:
+            return 0.0, 0.0
+        if math.hypot(vel[0], vel[1]) <= 1e-6 and dt > 0:
+            vel = (motion[0] / dt, motion[1] / dt)
+    return vel[0] * LEAD_TIME, vel[1] * LEAD_TIME
+
+
+def distance_to_segment(px, py, x1, y1, x2, y2):
+    dx, dy = x2 - x1, y2 - y1
+    length_squared = dx * dx + dy * dy
+    if length_squared <= 1e-12:
+        return math.hypot(px - x1, py - y1)
+    t = max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / length_squared))
+    return math.hypot(px - (x1 + dx * t), py - (y1 + dy * t))
+
+
+def ranger_hit(player, start, end):
+    return distance_to_segment(player.x, player.y, start[0], start[1],
+                               end[0], end[1]) <= HIT_RADIUS
+
+
+def ranger_lane_points(start, end, half_width=HIT_RADIUS):
+    """World-space warning outline for the exact segment used by damage."""
+    dx, dy = end[0] - start[0], end[1] - start[1]
+    length = math.hypot(dx, dy)
+    if length > 1e-6:
+        nx, ny = -dy / length * half_width, dx / length * half_width
+    else:
+        nx, ny = 0.0, half_width
+    return [(start[0] + nx, start[1] + ny),
+            (end[0] + nx, end[1] + ny),
+            (end[0] - nx, end[1] - ny),
+            (start[0] - nx, start[1] - ny)]
 
 
 def npc_goal(grid, enemy, player, dt):
@@ -55,10 +100,10 @@ ATTACK_PROFILES = {
 }
 
 
-def update_attack_state(enemy, distance, dt, visible=True):
+def update_attack_state(enemy, distance, dt, visible=True, profile=None):
     """Advance a single attack cycle and return True at its impact moment."""
-    windup, active, recovery, reach = ATTACK_PROFILES.get(
-        enemy.kind, ATTACK_PROFILES["stalker"])
+    windup, active, recovery, reach = (
+        profile or ATTACK_PROFILES.get(enemy.kind, ATTACK_PROFILES["stalker"]))
     if not hasattr(enemy, "attack_phase"):
         enemy.attack_phase = "ready"
         enemy.phase_time = 0.0

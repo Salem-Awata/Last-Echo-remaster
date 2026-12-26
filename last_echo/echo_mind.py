@@ -5,6 +5,7 @@ from collections import Counter, deque
 from dataclasses import dataclass
 
 from last_echo.collision import slide_move
+from last_echo.enemy_navigation import nearest_open, next_step
 from last_echo.npc_states import clear_view
 
 
@@ -107,7 +108,13 @@ class Blackboard:
             return
         options = [c for c in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)) if c in self.field]
         if not options:
-            e.goal = target
+            if start not in self.field:
+                escape = nearest_open(self.grid, e.x, e.y)
+                if escape and escape != start:
+                    e.goal = escape
+                    return
+            step = next_step(start, target, self.grid)
+            e.goal = step or target
             return
         def cost(c):
             d = self.field[c]

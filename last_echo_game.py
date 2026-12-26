@@ -21,6 +21,8 @@ Controls:
     M           - toggle map overview
     Mouse wheel - zoom
     F1          - debug overlay (logical obstacle blocks)
+    F3          - wave metrics overlay
+    F4          - atmosphere effects toggle
     F9          - dev reload of the current seed/wave
     T           - dev cycle through the five inspection templates
     R           - retry (on game over)
@@ -48,11 +50,23 @@ import pygame
 from last_echo.echo_mind import Blackboard, Profile, separate
 from last_echo.constants import (
     DASH_DURATION, DASH_COOLDOWN, DASH_SPEED_MULTIPLIER, PLAYER_SPEED,
-    ENEMY_BASE_SPEED, ENEMY_SPEED_PER_WAVE, ENEMY_MAX_SPEED, ENEMY_SPEED_SCALE,
-    ENEMY_COUNT_BASE, enemy_health_for_wave, architect_health_scale, architect_phase, FINAL_WAVE,
+    ENEMY_SPEED_SCALE, architect_health_scale, architect_phase, FINAL_WAVE,
+    LATE_WAVE_START, LATE_SPEED_CAP, wave_scaling, late_elite_chance,
+    ENEMY_DAMAGE_SCALE, ENEMY_HEALTH_SCALE, ENEMY_PHANTOM_SPEED_BONUS,
+    ELITE_SPEED_MULTIPLIER,
+    STEEL_WAVE_START, STEEL_BORER_TUNNEL_WINDOW, steel_shop_price, steel_reroll_price,
+    STEEL_MODIFIER_LABELS, STEEL_MINIBOSS_HEALTH, STEEL_MINIBOSS_DAMAGE,
+    STEEL_MINIBOSS_SPEED, STEEL_ELITE_BOSS_HEALTH, STEEL_ELITE_BOSS_DAMAGE,
+    STEEL_ELITE_BOSS_ADDS, STEEL_SUPPORT_BUFF_DAMAGE, STEEL_SUPPORT_BUFF_SPEED,
+    STEEL_SUPPORT_BUFF_DURATION, steel_miniboss_wave, steel_miniboss_kind,
+    steel_wave_modifier, steel_modifier_multipliers, steel_elite_boss_wave,
+    steel_warning_color,
 )
 from last_echo.npc_states import (npc_goal, update_attack_state, clear_view, ATTACK_PROFILES,
-                        attack_contains, attack_outline)
+                                  attack_contains, attack_outline, player_lead, ranger_hit,
+                                  ranger_lane_points)
+from last_echo import miniboss_attacks
+from last_echo import late_attacks, steel_tactics
 from last_echo.audio import Audio
 from last_echo.asset_visuals import scenery, islands, wood
 from last_echo.assets_config import DEATH_TIME, TOWER_RUIN, TOWER_ATTACK, STAIRS, ACTORS, ROSTERS, REGIONS, PAVING
@@ -164,17 +178,21 @@ class Enemy:
         self.x, self.y = float(x), float(y)
         self.start_x, self.start_y = self.x, self.y
         self.kind = 'stalker'
-        self.max_health = enemy_health_for_wave(wave)
+        stats = wave_scaling(wave)
+        self.max_health = stats["health"]
         self.health = self.max_health
-        self.speed = min(ENEMY_MAX_SPEED, ENEMY_BASE_SPEED + wave * ENEMY_SPEED_PER_WAVE)
+        self.speed = stats["speed"]
         self.base_speed = self.speed
-        self.damage = 8
+        self.damage = stats["damage"]
+        self.spawn_delay = stats["spawn_delay"]
+        self.spawn_timer = 0.0
         self.radius = 0.26
         self.attack_timer = 0.0
         self.path = []
         self.repath_timer = 0.0
         self.hit_flash = 0.0
         self.elite = False
+        self.miniboss = False
         self.pattern = 1
         self.aura = 3
         self.trail = []
@@ -182,6 +200,30 @@ class Enemy:
         self.summoned = False
         self.escape = 9.
         self.rush_hit = False
+
+
+def player_dps(player, boosted=False):
+    """Sustained slash DPS using the combo finisher and echo repeats."""
+    cooldown = PLAYER_ATTACK_COOLDOWN / (1 + max(0.0, player.haste))
+    flat_bonus = 6 if boosted else 0
+    first = round(player.damage) + flat_bonus
+    finisher = round(player.damage * (1.3 + player.finish)) + flat_bonus
+    finisher_hits = 1 + max(0, int(player.echo))
+    return (first + finisher * finisher_hits) / (2 * cooldown)
+
+
+def whole_hp(value):
+    return max(0, int(round(value)))
+
+
+def displayed_hp(current):
+    if current <= 0:
+        return 0
+    return max(1, int(round(current)))
+
+
+def health_text(current, maximum):
+    return f"{displayed_hp(current)}/{whole_hp(maximum)}"
 
 
 class Tower:
@@ -201,7 +243,9 @@ class Tower:
 
     def update(self,g,dt):
         p = g.player
-        if not self.hp or not g.enemies:
+        deployed = any(getattr(enemy, "spawn_timer", 0.0) <= 0
+                       for enemy in g.enemies)
+        if not self.hp or not deployed:
             self.target = None
             return
         self.timer = max(0,self.timer-dt)
@@ -305,6 +349,7 @@ class Game:
         self.shop_bought = False
         self.shop_completed = False
         self.shop_round = 0
+        self.shop_purchases = 0
         self.wave = 0
         self.wave_break = 0.0
         self.state = "playing"
@@ -330,6 +375,57 @@ class Game:
 
     # ------------------------------------------------------------- spawning
 
+    @property
+    def active_enemies(self):
+        return [enemy for enemy in self.enemies
+                if getattr(enemy, "spawn_timer", 0.0) <= 0]
+
+    def make_enemy(self, x, y, kind="stalker", elite=False, wave=None, miniboss=False):
+        """Create one enemy from the shared wave scaling for its wave."""
+        wave = max(1, int(self.wave if wave is None else wave))
+        stats = wave_scaling(wave)
+        enemy = Enemy(x, y, wave)
+        enemy.kind = enemy.skin = kind
+        enemy.elite = bool(elite)
+        enemy.miniboss = bool(miniboss)
+        enemy.damage = stats["damage"] * ENEMY_DAMAGE_SCALE.get(kind, 1.0)
+        enemy.speed = (stats["speed"] * ENEMY_SPEED_SCALE.get(kind, 1.0)
+                       * (ELITE_SPEED_MULTIPLIER if enemy.elite else 1.0))
+        if kind == "phantom":
+            enemy.speed *= ENEMY_PHANTOM_SPEED_BONUS
+        enemy.max_health = stats["health"] * ENEMY_HEALTH_SCALE.get(kind, 1.0)
+        if kind == "architect":
+            enemy.max_health *= architect_health_scale(wave)
+        if steel:
+            if kind == "architect" and enemy.elite and steel_elite_boss_wave(wave):
+                enemy.max_health *= STEEL_ELITE_BOSS_HEALTH
+                enemy.damage *= STEEL_ELITE_BOSS_DAMAGE
+            if enemy.miniboss:
+                enemy.max_health *= STEEL_MINIBOSS_HEALTH
+                enemy.damage *= STEEL_MINIBOSS_DAMAGE
+                enemy.speed *= STEEL_MINIBOSS_SPEED
+            hp_mult, damage_mult = steel_modifier_multipliers(steel_wave_modifier(wave))
+            enemy.max_health *= hp_mult
+            enemy.damage *= damage_mult
+        enemy.health = enemy.max_health
+        if steel and wave >= LATE_WAVE_START:
+            enemy.speed = min(LATE_SPEED_CAP, enemy.speed)
+        enemy.base_speed = enemy.speed
+        enemy.radius = ACTORS[enemy.skin][2]
+        return enemy
+
+    def update_spawns(self, dt):
+        for enemy in self.enemies:
+            timer = getattr(enemy, "spawn_timer", 0.0)
+            if timer <= 0:
+                continue
+            timer = max(0.0, timer - dt)
+            if timer <= 1e-9:
+                timer = 0.0
+                if steel:
+                    enemy.deployed_at = self.player.clock
+            enemy.spawn_timer = timer
+
     def spawn_wave(self, number):
         self.explored = set()
         self.traps = []
@@ -338,9 +434,6 @@ class Game:
         self.towers = {c: Tower(*c) for c in self.grid.blocked
                        if self.grid.flag_at(*c).kind=="pillar"}
         self.trap_cycle = -1
-        for room in self.rooms:
-            if room.room_type=="treasure":
-                self.rewards.drop(*room.center)
         previous = getattr(self,"room_profiles",{})
         self.previous_profile = max(previous.values(),key=lambda r:r.seconds,default=Profile())
         self.room_profiles = {}
@@ -349,37 +442,43 @@ class Game:
         self.clean = True
         self.wave = max(1, number)
         number = self.wave
+        self.rewards.configure_wave(self.wave, bool(steel))
+        for room in self.rooms:
+            if room.room_type=="treasure":
+                self.rewards.world_drop(*room.center)
         self.wave_break = 0.0
         self.next_wave_error = ""
         self.shop_completed = False
         self.threat = 1 + (number-1)//3
-        count = ENEMY_COUNT_BASE + number
+        stats = wave_scaling(number)
+        count = stats["count"]
+        late = bool(steel) and number >= LATE_WAVE_START
+        self.wave_modifier = steel_wave_modifier(number) if steel else None
         for index in range(count):
             pos = self.find_spawn_point()
             if pos is not None:
-                enemy = Enemy(pos[0], pos[1], number)
                 pool = ROSTERS[biome_for_wave(number)]
                 if number < 5:
                     pool = pool[:number]
-                enemy.kind = "architect" if number%5==0 and not index else pool[(index+number)%len(pool)]
+                boss = number%5==0 and not index
+                kind = "architect" if boss else pool[(index+number)%len(pool)]
                 if number>=6 and index==count-1:
-                    enemy.kind = self.previous_profile.preference(pool) or enemy.kind
-                if enemy.kind=="courier" and any(e.kind=="courier" for e in self.enemies):
-                    enemy.kind = pool[0]
-                enemy.elite = number >= 4 and index == 1
-                enemy.damage = (16 if enemy.kind in ("architect","brute") else 7) + self.threat
-                enemy.speed *= ENEMY_SPEED_SCALE[enemy.kind] * (1.45 if enemy.elite else 1)
-                if enemy.kind == "phantom":
-                    enemy.speed *= 1.55
-                    enemy.health = enemy.max_health = enemy.health//2
-                if enemy.kind == "brute":
-                    enemy.health = enemy.max_health = round(enemy.health*1.35)
-                enemy.base_speed = enemy.speed
-                if enemy.kind == "architect":
-                    enemy.max_health = round(enemy.max_health * architect_health_scale(number))
-                    enemy.health = enemy.max_health
-                enemy.skin = enemy.kind
-                enemy.radius = ACTORS[enemy.skin][2]
+                    kind = self.previous_profile.preference(pool) or kind
+                if kind=="courier" and any(e.kind=="courier" for e in self.enemies):
+                    kind = pool[0]
+                miniboss = (bool(steel) and not boss and index == 0
+                            and steel_miniboss_wave(number))
+                if miniboss:
+                    kind = steel_miniboss_kind(number)
+                elite = number >= 4 and index == 1
+                if late and self.rng.random() < late_elite_chance(number):
+                    elite = True
+                if steel and boss and steel_elite_boss_wave(number):
+                    elite = True
+                if miniboss:
+                    elite = False
+                enemy = self.make_enemy(pos[0], pos[1], kind, elite, miniboss=miniboss)
+                enemy.spawn_timer = index * stats["spawn_delay"]
                 self.enemies.append(enemy)
         from last_echo.traps import layout
         self.trap_types = layout(self,number)
@@ -424,16 +523,18 @@ class Game:
         self.shake = max(0, self.shake-dt)
         self.numbers = [(x,y,n,t-dt) for x,y,n,t in self.numbers if t>dt]
         before = self.player.health, self.player.dash_cooldown
+        self.update_spawns(dt)
         self.update_player(dt, move, attack, aim, dash)
         self.update_enemies(dt)
         self.boss_fall = max(0,self.boss_fall-dt)
         if self.enemies:
             self.update_floor(dt)
-        if self.enemies:
+        active = self.active_enemies
+        if active:
             p = self.player
             room = next((r.id for r in self.rooms if r.contains(round(p.x),round(p.y))),-1)
             self.room_profiles.setdefault(room,Profile()).observe(
-                p,self.enemies,dt,p.dash_cooldown>before[1],before[0]-p.health)
+                p,active,dt,p.dash_cooldown>before[1],before[0]-p.health)
         self.update_effects(dt)
         coins = self.rewards.coins
         self.rewards.collect(self.player)
@@ -568,7 +669,7 @@ class Game:
             if not self.grid.is_traversable(*cell):
                 self.apply_player_slash(player,cell)
                 break
-            target = next((e for e in self.enemies if math.hypot(e.x-x,e.y-y)<e.radius+width),None)
+            target = next((e for e in self.active_enemies if math.hypot(e.x-x,e.y-y)<e.radius+width),None)
             if target:
                 self.apply_player_slash(player,target)
                 break
@@ -596,9 +697,9 @@ class Game:
                     (contact is not None or slash_contains(player.x,player.y,dx,dy,x,y,.3,player.swing_reach,player.arc))):
                 self.grid.set_flag(x,y,None)
                 self.broken.add(((x-y)*HALF_WIDTH,(x+y)*HALF_HEIGHT))
-                self.rewards.drop(x,y)
+                self.rewards.world_drop(x,y)
         for enemy in self.enemies[:]:
-            if enemy in player.slash_hits:
+            if getattr(enemy, "spawn_timer", 0.0) > 0 or enemy in player.slash_hits:
                 continue
             if contact is not None and contact is not enemy:
                 continue
@@ -623,7 +724,7 @@ class Game:
             enemy.health -= damage
             if enemy.health <= enemy.max_health * min(.5,player.execute):
                 enemy.health = 0
-            self.player.health = min(self.player.max_health,self.player.health+player.leech)
+            self.heal_player(player.leech)
             self.freeze, self.shake = .035, .09
             self.numbers.append((enemy.x,enemy.y,damage,.45))
             if getattr(enemy,"attack_phase","ready")=="ready":
@@ -633,16 +734,18 @@ class Game:
             if enemy.health <= 0:
                 if enemy.kind=="courier":
                     self.award(kills=350)
-                    self.rewards.coins += 10
+                    self.rewards.bonus_coins(10)
                 if enemy.kind=="architect":
                     self.boss_fall = DEATH_TIME["architect"]
-                    self.rewards.coins += 30
+                    self.rewards.bonus_coins(30)
                 self.enemies.remove(enemy)
                 self.streak = min(10,self.streak+1)
                 self.award(kills=100, chain=10*(self.streak-1), risk=25*(self.threat-1),
-                           elite=500 if enemy.kind=="architect" else 150 if enemy.elite else 0)
-                self.rewards.coins += player.bounty
-                self.rewards.drop(enemy.x, enemy.y)
+                           elite=500 if enemy.kind=="architect" else
+                           300 if getattr(enemy,"miniboss",False) else
+                           150 if enemy.elite else 0)
+                self.rewards.bonus_coins(player.bounty)
+                self.rewards.kill_drop(enemy.x, enemy.y)
                 burst = Effect(enemy.x, enemy.y, DANGER, 0.5, 0.4, 2.5)
                 burst.art_kind = "shutdown_small"
                 self.effects.append(burst)
@@ -657,11 +760,7 @@ class Game:
             if (self.walkable_at(x, y, .23) and (x, y) not in self.traps
                     and all(math.dist((x, y), (e.x, e.y)) > .7
                             for e in [self.player, *self.enemies])):
-                add = Enemy(x, y, self.wave)
-                add.kind = add.skin = "drone"
-                add.radius = ACTORS["drone"][2]
-                add.speed *= ENEMY_SPEED_SCALE["drone"]
-                add.base_speed = add.speed
+                add = self.make_enemy(x, y, "drone")
                 add.summoned = True
                 if steel:
                     add.deployed_at = self.player.clock
@@ -670,23 +769,32 @@ class Game:
                 if made == count:
                     break
 
+    def heal_player(self, amount):
+        p = self.player
+        amount = max(0, int(round(amount)))
+        p.health = min(whole_hp(p.max_health), whole_hp(p.health) + amount)
+
+    def _lose_player_health(self, amount):
+        p = self.player
+        p.health = max(0, whole_hp(p.health) - max(1, int(round(amount))))
+        if not p.health:
+            if p.revive:
+                p.revive -= 1
+                p.health = max(1, whole_hp(p.max_health) // 2)
+            else:
+                self.state = "gameover"
+
     def take_hit(self,source,damage):
         p = self.player
         if p.dash_time or self.state!="playing":
             return
         self.last_hit = source
-        p.health = max(0,p.health-max(1,damage-p.armor))
+        self._lose_player_health(round(damage - p.armor))
         self.clean = False
         self.streak = 0
         p.visual_hurt = .15
         p.attack_time = p.combo_timer = 0
         self.effects.append(Effect(p.x,p.y,DANGER,.35,.3))
-        if not p.health:
-            if p.revive:
-                p.revive -= 1
-                p.health = p.max_health//2
-            else:
-                self.state = "gameover"
 
     def update_floor(self,dt=1/60):
         for tower in self.towers.values():
@@ -702,34 +810,37 @@ class Game:
             self.clean = False
             self.streak = 0
             self.last_hit = "trap"
-            p.health = max(0,p.health-8)
+            self._lose_player_health(8)
             p.visual_hurt = .15
             p.attack_time = 0
-            if not p.health:
-                if p.revive:
-                    p.revive -= 1
-                    p.health = p.max_health//2
-                else:
-                    self.state = "gameover"
 
     def update_enemies(self, dt):
         player = self.player
-        if not self.enemies:
+        active = self.active_enemies
+        if not active:
             return
         if self.mind.grid is not self.grid:
             self.mind = Blackboard(self.grid,self.wave,self.seed)
-        self.mind.begin(player,self.enemies)
-        for enemy in self.enemies[:]:
+        self.mind.begin(player,active)
+        late_steel = bool(steel) and self.wave >= LATE_WAVE_START
+        tactics_active = bool(steel) and self.wave >= STEEL_WAVE_START
+        selected = (steel_tactics.select_attackers(active, player, self.grid, self.wave)
+                    if tactics_active else set())
+        surround = (steel_tactics.assign_surround(self.grid, active, player, selected)
+                    if tactics_active else {})
+        for enemy in active[:]:
+            buffed = bool(steel) and getattr(enemy, "support_buff", 0) > player.clock
             if enemy.kind == "ravager":
                 enemy.aura -= dt
                 if enemy.aura <= 0:
                     enemy.aura = 3
-                    for ally in self.enemies:
+                    for ally in active:
                         if ally is not enemy and math.hypot(enemy.x-ally.x,enemy.y-ally.y)<3:
                             ally.health = min(ally.max_health, ally.health+5)
                             self.effects.append(Effect(ally.x,ally.y,HEAL))
                             if steel:
                                 self.effects[-1].repair_pair = enemy,ally
+                                ally.support_buff = player.clock + STEEL_SUPPORT_BUFF_DURATION
             enemy.trail = [(x,y,t-dt) for x,y,t in enemy.trail if t>dt]
             if enemy.kind == "architect":
                 phase = architect_phase(enemy.health, enemy.max_health)
@@ -742,7 +853,9 @@ class Game:
                     if steel:
                         self.effects[-1].art_kind = "phase_shock"
                         steel.shifts[enemy] = phase,self.effects[-1]
-                    self.summon_adds(enemy, 2)
+                    adds = (STEEL_ELITE_BOSS_ADDS if steel and enemy.elite
+                            and steel_elite_boss_wave(self.wave) else 2)
+                    self.summon_adds(enemy, adds)
             enemy.attack_timer = max(0.0, enemy.attack_timer - dt)
             enemy.hit_flash = max(0.0, enemy.hit_flash - dt)
             enemy.visual_direction = (0.0, 0.0)
@@ -750,6 +863,14 @@ class Game:
             reach = ATTACK_PROFILES.get(enemy.kind, ATTACK_PROFILES["stalker"])[3]
             visible = dist <= reach and clear_view(self.grid, enemy.x, enemy.y, player.x, player.y)
             previous_phase = getattr(enemy, "attack_phase", "ready")
+            if steel and getattr(enemy, "miniboss_special", None):
+                miniboss_attacks.update(enemy, player, dt, player.clock, self.grid, self.take_hit)
+                continue
+            if steel and miniboss_attacks.trigger_in_range(
+                    enemy, player, self.grid, self.wave, player.clock):
+                miniboss_attacks.start(enemy, player, self.grid, self.wave, player.clock)
+                miniboss_attacks.update(enemy, player, dt, player.clock, self.grid, self.take_hit)
+                continue
             if enemy.kind=="courier" and dist<6:
                 enemy.escape -= dt
                 if enemy.escape<=0:
@@ -758,16 +879,44 @@ class Game:
             if enemy.kind=="sentinel" and previous_phase=="ready" and dist:
                 enemy.guard = ((player.x-enemy.x)/dist,(player.y-enemy.y)/dist)
             self.mind.think(enemy,player,dist,reach,visible,dt)
-            hit = update_attack_state(enemy, dist, dt, visible and (
-                previous_phase!="ready" or enemy.action=="attack"))
-            if enemy.attack_phase == "windup" and previous_phase == "ready":
+            if tactics_active:
+                steer = steel_tactics.coordinate(
+                    enemy, player, self.grid, selected, surround, reach)
+                if steer is not None:
+                    enemy.action, enemy.goal = steer
+            profile = steel_tactics.attack_profile(enemy.kind, self.wave) if tactics_active else None
+            special = late_steel and late_attacks.is_special(enemy)
+            if special:
+                hit = late_attacks.update(enemy, player, dist, visible and (
+                    previous_phase!="ready" or enemy.action=="attack"), dt, player.clock,
+                    active, profile=profile)
+            else:
+                hit = update_attack_state(enemy, dist, dt, visible and (
+                    previous_phase!="ready" or enemy.action=="attack"), profile=profile)
+            windup_started = enemy.attack_phase == "windup" and previous_phase != "windup"
+            if windup_started and (previous_phase == "ready"
+                                   or (late_steel and enemy.kind == "ram")):
                 enemy.target = (player.x,player.y)
                 enemy.origin = (enemy.x,enemy.y)
                 enemy.rush_hit = False
                 enemy.pattern = architect_phase(enemy.health,enemy.max_health) if enemy.kind == "architect" else 1
-                enemy.attack_facing = (((player.x - enemy.x) / dist,
-                                        (player.y - enemy.y) / dist)
-                                       if dist > 0.001 else (1.0, 0.0))
+                if enemy.kind == "ranger":
+                    enemy.attack_start = (enemy.x, enemy.y)
+                    lead_x, lead_y = player_lead(player, dt)
+                    enemy.attack_end = (player.x + lead_x, player.y + lead_y)
+                    aim_x = enemy.attack_end[0] - enemy.attack_start[0]
+                    aim_y = enemy.attack_end[1] - enemy.attack_start[1]
+                    aim_dist = math.hypot(aim_x, aim_y)
+                    enemy.attack_facing = ((aim_x / aim_dist, aim_y / aim_dist)
+                                           if aim_dist > 0.001 else (1.0, 0.0))
+                else:
+                    enemy.attack_facing = (((player.x - enemy.x) / dist,
+                                            (player.y - enemy.y) / dist)
+                                           if dist > 0.001 else (1.0, 0.0))
+            if special and windup_started:
+                late_attacks.start_windup(enemy, player, dt=dt)
+            if tactics_active and windup_started:
+                steel_tactics.begin_windup(enemy, player, self.grid, self.wave, profile)
             if enemy.attack_phase != "ready":
                 # Keep the direction fixed during the warning so the player can move away.
                 vx, vy = getattr(enemy, "attack_facing", (1.0, 0.0))
@@ -783,10 +932,9 @@ class Game:
                         x,y = round(enemy.x)+a,round(enemy.y)+b
                         if (self.walkable_at(x,y,.23) and (x,y) not in self.traps and
                                 all(math.dist((x,y),(e.x,e.y))>.7 for e in [player,*self.enemies])):
-                            drone = Enemy(x,y,self.wave)
-                            drone.kind = drone.skin = "drone"
-                            drone.radius = ACTORS["drone"][2]
+                            drone = self.make_enemy(x,y,"drone")
                             drone.summoned = True
+                            drone.spawn_timer = 0.0
                             self.enemies.append(drone)
                             if steel:
                                 drone.deployed_at = player.clock
@@ -800,16 +948,29 @@ class Game:
                         if (not enemy.rush_hit and math.dist((enemy.x,enemy.y),(player.x,player.y))<.42
                                 and attack_contains("ram",player.x-enemy.origin[0],player.y-enemy.origin[1],(vx,vy))):
                             enemy.rush_hit = True
-                            self.take_hit("ram",enemy.damage)
+                            self.take_hit("ram", enemy.damage * (
+                                STEEL_SUPPORT_BUFF_DAMAGE if buffed else 1.0))
                 if enemy.kind=="borer":
-                    if enemy.attack_phase=="windup" and enemy.phase_time>.78:
+                    borer_move_at = (
+                        max(0.0, getattr(enemy, "windup_duration", ATTACK_PROFILES["borer"][0])
+                            - STEEL_BORER_TUNNEL_WINDOW)
+                        if tactics_active else .78)
+                    if enemy.attack_phase=="windup" and enemy.phase_time>borer_move_at:
                         step = min(dt*6,max(0,math.dist(enemy.target,(enemy.x,enemy.y))-.36))
                         enemy.x,enemy.y = slide_move(self.grid,enemy.x,enemy.y,vx*step,vy*step,enemy.radius)
                     hit = impact and math.dist(enemy.target,(player.x,player.y))<.78 and dist<.85 and visible
-                if (hit and player.dash_time <= 0
-                        and attack_contains(enemy.kind, player.x - enemy.x,
-                                            player.y - enemy.y, (vx, vy), enemy.pattern)):
-                    self.take_hit(enemy.kind,enemy.damage)
+                if hit and player.dash_time <= 0:
+                    if special and enemy.kind == "ranger":
+                        connected = late_attacks.shot_hits(enemy, player)
+                    elif enemy.kind == "ranger":
+                        connected = ranger_hit(player, enemy.attack_start, enemy.attack_end)
+                    else:
+                        connected = attack_contains(
+                            enemy.kind, player.x - enemy.x,
+                            player.y - enemy.y, (vx, vy), enemy.pattern)
+                    if connected:
+                        self.take_hit(enemy.kind, enemy.damage * (
+                            STEEL_SUPPORT_BUFF_DAMAGE if buffed else 1.0))
                 if enemy.kind=="phantom" and enemy.attack_phase=="attack":
                     enemy.trail.append((enemy.x,enemy.y,.14))
                     enemy.x,enemy.y = slide_move(self.grid,enemy.x,enemy.y,vx*10*dt,vy*10*dt,enemy.radius)
@@ -822,7 +983,8 @@ class Game:
             distance = math.hypot(dx, dy)
             if distance < 0.001:
                 continue
-            step = min(distance, enemy.speed * dt)
+            speed = enemy.speed * (STEEL_SUPPORT_BUFF_SPEED if buffed else 1.0)
+            step = min(distance, speed * dt)
             dx, dy = dx / distance * step, dy / distance * step
             old_x, old_y = enemy.x, enemy.y
             enemy.x, enemy.y = slide_move(
@@ -833,7 +995,7 @@ class Game:
                 enemy.sprite_direction = screen_facing(vx, vy)
             if math.hypot(*enemy.visual_direction)<.00001:
                 enemy.goal = (round(enemy.x),round(enemy.y))
-        separate(self.grid,self.enemies,dt)
+        separate(self.grid,active,dt)
 
     def update_effects(self, dt):
         for effect in self.effects:
@@ -851,22 +1013,36 @@ class Game:
         attr, amount, _ = PERKS[self.shop_options[index]]
         setattr(self.player,attr,getattr(self.player,attr)+amount)
         if attr == "max_health":
-            self.player.health += amount
+            self.heal_player(amount)
         self.rewards.dash_multiplier = 1/(1+self.player.recovery)
         self.sold = index
         self.shop_bought = True
+        if steel:
+            self.shop_purchases += 1
         return True
 
     def shop_price(self, index):
         """Wave-scaled price for one of the three sector upgrade cards."""
-        if not 0 <= index < len(self.shop_options):
+        if index < 3 and not 0 <= index < len(self.shop_options):
             return 0
-        return round(SHOP_PRICES["ability"] * (1 + 0.15 * (self.wave - 1)))
+        if not 0 <= index <= 5:
+            return 0
+        if steel:
+            return steel_shop_price(index, self.wave, self.shop_purchases)
+        if index < 3:
+            return round(SHOP_PRICES["ability"] * (1 + 0.15 * (self.wave - 1)))
+        return (SHOP_PRICES["heal"], 20)[index - 3] if index in (3, 4) else 0
+
+    def reroll_price(self):
+        if steel:
+            return steel_reroll_price(self.wave, self.shop_round)
+        return 5
 
     def reroll_shop(self):
-        if self.state != "shop" or self.rewards.coins < 5 or self.shop_bought:
+        price = self.reroll_price()
+        if self.state != "shop" or self.rewards.coins < price or self.shop_bought:
             return False
-        self.rewards.coins -= 5
+        self.rewards.coins -= price
         self.shop_round += 1
         self.shop_options = shop_choices(self.seed, self.wave + self.shop_round * 100)
         return True
@@ -889,7 +1065,7 @@ class Game:
             return
         if self.wave_break <= 0:
             self.boost = False
-            self.player.health = min(self.player.max_health,self.player.health+self.player.regen)
+            self.heal_player(self.player.regen)
             self.award(clear=250, flawless=200 if self.clean else 0, speed=max(0,300-int(6*(self.player.clock-self.started))))
             self.wave_break = 3.0
             return
@@ -939,6 +1115,16 @@ def parse_args(argv):
     if seed is None:
         seed = random.randrange(0, 2**31)
     return seed, wave
+
+
+def env_start_wave():
+    if os.environ.get("LAST_ECHO_ART") != "steel":
+        return None
+    try:
+        wave = int(os.environ.get("LAST_ECHO_START_WAVE", ""))
+    except ValueError:
+        return None
+    return wave if wave >= 1 else None
 
 
 def parse_template_override(argv):
@@ -1018,7 +1204,8 @@ def init_display(seed=0):
     """
     global steel, window, screen, clock, title_font, font, small_font, big_font, background
     pygame.init()
-    window = pygame.display.set_mode((2*SCREEN_WIDTH,2*SCREEN_HEIGHT))
+    window = pygame.display.set_mode((2*SCREEN_WIDTH,2*SCREEN_HEIGHT),
+        0 if sys.platform == "emscripten" else pygame.SCALED)
     screen = pygame.Surface((SCREEN_WIDTH,SCREEN_HEIGHT)).convert()
     steel = None
     if os.environ.get("LAST_ECHO_ART") == "steel":
@@ -1184,13 +1371,36 @@ def draw_player(player, cam):
     player.aim_x, player.aim_y = aim
 
 
-def enemy_warning_points(enemy,cam):
+def enemy_warning_world_points(enemy, facing=None):
+    if enemy.kind == "ranger":
+        if facing is None and hasattr(enemy, "attack_end"):
+            start, end = late_attacks.shot_segment(enemy)
+        else:
+            start, end = late_attacks.shot_segment(enemy, facing)
+        return ranger_lane_points(start, end)
+    facing = facing or getattr(enemy, "attack_facing", (1.0, 0.0))
+    return [(enemy.x + dx, enemy.y + dy)
+            for dx, dy in attack_outline(enemy.kind, facing, enemy.pattern)]
+
+
+def _project_warning_polygon(world_points, cam):
     points = []
-    facing = getattr(enemy, "attack_facing", (1.0, 0.0))
-    for dx,dy in attack_outline(enemy.kind,facing,enemy.pattern):
-        sx,sy = render_world_to_screen(enemy.x+dx,enemy.y+dy,cam)
-        points.append((sx,sy+round(cam.zoomed_half_height)))
+    for wx, wy in world_points:
+        sx, sy = render_world_to_screen(wx, wy, cam)
+        points.append((sx, sy + round(cam.zoomed_half_height)))
     return points
+
+
+def enemy_warning_polygons(enemy, cam):
+    if steel and getattr(enemy, "miniboss_special", None):
+        polygons = miniboss_attacks.warning_polygons(enemy)
+    else:
+        polygons = [enemy_warning_world_points(enemy)]
+    return [_project_warning_polygon(polygon, cam) for polygon in polygons]
+
+
+def enemy_warning_points(enemy,cam,facing=None):
+    return _project_warning_polygon(enemy_warning_world_points(enemy, facing), cam)
 
 
 def draw_enemy(enemy, cam, pose=None):
@@ -1198,18 +1408,31 @@ def draw_enemy(enemy, cam, pose=None):
     x, y = actor_foot_anchor(enemy, cam)
     rear_edge = None
     if getattr(enemy, "attack_phase", "ready") == "windup":
-        windup = ATTACK_PROFILES.get(enemy.kind, ATTACK_PROFILES["stalker"])[0]
+        windup = getattr(enemy, "windup_duration",
+                         ATTACK_PROFILES.get(enemy.kind, ATTACK_PROFILES["stalker"])[0])
         progress = min(1.0, enemy.phase_time / windup)
-        if enemy.kind=="borer":
+        special = bool(steel) and getattr(enemy, "miniboss_special", None)
+        if enemy.kind=="borer" and not special:
             u,v = render_world_to_screen(*enemy.target,cam)
             warning_ring(screen,(u,v+cam.zoomed_half_height),26*s,progress,steel)
-        if enemy.kind=="ram":
+        if enemy.kind=="ram" and not special:
             pygame.draw.circle(screen,DANGER,(x,y),round(4*s*(1+math.sin(30*progress))),2)
-        points = [] if enemy.kind in ("borer","courier") else enemy_warning_points(enemy,cam)
-        if len(points) > 2:
-            (steel.warning if steel else warning)(screen,points,progress)
-            if steel and enemy.kind=="architect" and enemy.pattern!=3 and pose and pose.direction>=2:
-                rear_edge = points+[points[0]]
+        late_dirs = getattr(enemy, "late_shot_dirs", ()) if steel and enemy.kind == "ranger" else ()
+        if special:
+            polygons = enemy_warning_polygons(enemy, cam)
+        elif late_dirs:
+            polygons = [enemy_warning_points(enemy, cam, facing) for facing in late_dirs]
+        else:
+            polygons = [] if enemy.kind in ("borer","courier") else [enemy_warning_points(enemy,cam)]
+        for points in polygons:
+            if len(points) > 2:
+                if steel:
+                    steel.warning(screen, points, progress,
+                                  steel_warning_color(enemy.kind, enemy.elite))
+                else:
+                    warning(screen, points, progress)
+                if steel and enemy.kind=="architect" and enemy.pattern!=3 and pose and pose.direction>=2:
+                    rear_edge = points+[points[0]]
     elif steel and enemy.kind=="architect" and pose and pose.state=="attack":
         trace = steel.boss_impact(screen,(x,y),pose,enemy_warning_points(enemy,cam),int(s))
         if pose.direction>=2 and pose.phase!=3:
@@ -1261,27 +1484,41 @@ def draw_enemy(enemy, cam, pose=None):
             steel.repair_pulse(screen,(x,y),int(s),pose,enemy,lambda ally: actor_foot_anchor(ally,cam))
     else:
         draw_enemy_sprite(screen, enemy, x, y, s, pose)
-    if enemy.elite or enemy.health < enemy.max_health:
+    miniboss = bool(getattr(enemy,"miniboss",False))
+    if enemy.elite or miniboss or enemy.health < enemy.max_health:
         body_height = ACTORS[getattr(enemy,"skin",enemy.kind)][1]
         if steel and steel.has_enemy(enemy.kind):
             body_height = max(body_height,steel.enemy_height(enemy.kind))
-    if enemy.elite:
+    if enemy.elite or miniboss:
         top = y-round((body_height+10)*s)
         if steel:
             steel.elite_badge(screen,(x,top-6*s),int(s))
         else:
             pygame.draw.polygon(screen,GUARD,[(x-7,top),(x,top-8),(x+7,top),(x,top+8)])
     if enemy.kind == "ranger" and getattr(enemy,"attack_phase","") == "attack":
-        vx,vy = enemy.attack_facing
-        end = render_world_to_screen(enemy.x+4.6*vx,enemy.y+4.6*vy,cam)
-        if steel:
-            steel.sentry_beam(screen,lens or (x,y-round(cam.zoomed_half_height)),end,
-                             enemy.phase_time/ATTACK_PROFILES["ranger"][1])
+        dirs = getattr(enemy, "late_shot_dirs", ()) if steel else ()
+        if dirs:
+            start_world = getattr(enemy, "attack_start", (enemy.x, enemy.y))
+            for vx,vy in dirs:
+                end_world = late_attacks.shot_end(enemy, (vx, vy), start_world)
+                end_x, end_y = render_world_to_screen(*end_world, cam)
+                end = (end_x, end_y + round(cam.zoomed_half_height))
+                steel.sentry_beam(screen,lens or (x,y),end,
+                                 enemy.phase_time/ATTACK_PROFILES["ranger"][1])
         else:
-            pygame.draw.line(screen,DANGER,lens or (x,y-round(cam.zoomed_half_height)),end,3)
-            if lens:
-                pygame.draw.line(screen,GUARD,lens,end,1)
-    if enemy.health < enemy.max_health or enemy.elite:
+            vx,vy = enemy.attack_facing
+            end_world = getattr(enemy, "attack_end",
+                                late_attacks.shot_end(enemy, (vx, vy)))
+            end_x, end_y = render_world_to_screen(*end_world, cam)
+            end = (end_x, end_y + round(cam.zoomed_half_height))
+            if steel:
+                steel.sentry_beam(screen,lens or (x,y),end,
+                                 enemy.phase_time/ATTACK_PROFILES["ranger"][1])
+            else:
+                pygame.draw.line(screen,DANGER,lens or (x,y),end,3)
+                if lens:
+                    pygame.draw.line(screen,GUARD,lens,end,1)
+    if enemy.health < enemy.max_health or enemy.elite or miniboss:
         w = max(2, round(24 * s))
         h = max(2, round(3 * s))
         ratio = max(0.0, enemy.health / enemy.max_health)
@@ -1345,7 +1582,7 @@ def build_render_queue(render_map, game, cam, debug=False):
                                            frame),
                 (sx, sy + cam.zoomed_half_height))
 
-    for enemy in game.enemies:
+    for enemy in game.active_enemies:
         add(enemy.x + enemy.y, ACTOR_LAYER, "enemy", enemy,
             actor_foot_anchor(enemy, cam))
 
@@ -1785,10 +2022,13 @@ def purchase(g,i,audio):
     elif i==3:
         ok=g.player.health<g.player.max_health and g.rewards.buy("heal",g.player)
     elif i==4:
-        ok=not g.boost and g.rewards.coins>=20
+        price=g.shop_price(4)
+        ok=not g.boost and g.rewards.coins>=price
         if ok:
-            g.rewards.coins-=20
+            g.rewards.coins-=price
             g.boost=True
+            if steel:
+                g.shop_purchases+=1
     else:
         ok=g.reroll_shop()
     audio.play("pickup" if ok else "hit")
@@ -1826,14 +2066,16 @@ def draw_shop(game):
             rect.x+=round(3*math.sin(age*.12))
         if i>=5:
             if steel:
-                disabled = i==5 and (game.shop_bought or game.rewards.coins<5)
-                draw_button(screen,rect,"R  REROLL / 5 COINS" if i==5 else "ENTER  CONTINUE",face,
+                reroll_price = game.reroll_price()
+                disabled = i==5 and (game.shop_bought or game.rewards.coins<reroll_price)
+                draw_button(screen,rect,
+                            f"R  REROLL / {reroll_price} COINS" if i==5 else "ENTER  CONTINUE",face,
                             command="reroll" if i==5 else "continue",disabled=disabled)
             else:
                 draw_button(screen,rect,"R  REROLL / 5 COINS" if i==5 else "ENTER  CONTINUE >",face)
             continue
         key=cards[i]
-        price = game.shop_price(i) if i < 3 else (SHOP_PRICES["heal"],20)[i-3]
+        price = game.shop_price(i)
         sold=(i<3 and game.shop_bought and game.sold==i) or (i==4 and game.boost)
         locked=sold or (i<3 and game.shop_bought) or game.rewards.coins<price or (i==3 and game.player.health>=game.player.max_health)
         accent=STEEL if locked else CYAN
@@ -1930,7 +2172,7 @@ def draw_instruments(game,render_map):
     steel.meter(screen,"hp",(34,16,94,10),p.health/p.max_health)
     ready = 1-p.dash_cooldown/(DASH_COOLDOWN*game.rewards.dash_multiplier)
     steel.meter(screen,"dash",(34,32,94,10),ready)
-    label(f"{p.health}/{p.max_health}",164,21)
+    label(health_text(p.health,p.max_health),164,21)
     if 0 < p.health <= p.max_health*.2:
         pygame.draw.rect(screen,ALARM,(32,14,98,14),1)
     label("READY" if ready>=1 else f"{math.ceil(p.dash_cooldown*10)/10:.1f}s",164,37,CYAN)
@@ -1960,11 +2202,20 @@ def draw_instruments(game,render_map):
     for i,name in enumerate(chips):
         steel.marker(screen,"ui/status_chips",name,(452+i*18,38))
 
+    modifier = getattr(game,"wave_modifier",None)
+    miniboss = next((e for e in game.enemies if getattr(e,"miniboss",False)),None)
+    if miniboss:
+        steel.bezel(screen,(8,352,180,40),"hint")
+        label(f"MINIBOSS / {miniboss.kind.upper()}",98,372,ALARM)
+    elif modifier:
+        steel.bezel(screen,(8,352,180,40),"hint")
+        label(STEEL_MODIFIER_LABELS[modifier],98,372,CYAN)
     boss = next((e for e in game.enemies if e.kind=="architect"),None)
     if boss:
         steel.bezel(screen,(197,352,246,40),"boss")
         symbol("boss",215,364)
-        label(f"ARCHITECT / PHASE {architect_phase(boss.health,boss.max_health)}",320,364)
+        title = "ELITE ARCHITECT" if boss.elite else "ARCHITECT"
+        label(f"{title} / PHASE {architect_phase(boss.health,boss.max_health)}",320,364)
         steel.meter(screen,"boss",(208,375,224,10),boss.health/boss.max_health)
     elif game.wave==1:
         steel.bezel(screen,(8,366,460,26),"hint")
@@ -1993,7 +2244,7 @@ def draw_hud(game,render_map=None,cam=None):
         label(name,29,y+5)
         screen.fill(INK,(49,y,134,10))
         screen.fill(color,(49,y,round(134*max(0,min(1,ratio))),10))
-    label(f"{p.health}/{p.max_health}",115,20)
+    label(health_text(p.health,p.max_health),115,20)
     label(f"{game.rewards.coins} COINS",49,55,GOLD)
     label(f"THREAT {game.threat}",147,55)
     draw_panel(screen,pygame.Rect(205,8,230,39))
@@ -2014,14 +2265,28 @@ def draw_hud(game,render_map=None,cam=None):
         label("WAVE CLEARED",320,60,CYAN)
 
 
+def toggle_fullscreen():
+    if sys.platform == "emscripten":
+        from platform import window as web
+        if web.document.fullscreenElement:
+            web.document.exitFullscreen()
+        else:
+            web.document.documentElement.requestFullscreen()
+    else:
+        pygame.display.toggle_fullscreen()
+
+
 def menu_buttons(kind):
+    if kind == "title":
+        return [(pygame.Rect(255, 190 + i * 24, 130, 21), n)
+                for i, n in enumerate(("PLAY", "FULLSCREEN", "QUIT"))]
     labels = {"title": ("PLAY", "QUIT"), "pause": ("RESUME", "MAIN MENU"),
               "gameover": ("RETRY", "MAIN MENU"), "win": ("RESTART", "MAIN MENU")}[kind]
     return [(pygame.Rect(255, 178 + i * 29, 130, 23), label)
             for i, label in enumerate(labels)]
 
 
-def draw_menu(kind, game):
+def draw_menu(kind, game, player_name=""):
     if steel:
         steel.marker(screen,"ui/menu_plates",{"gameover":"defeat","win":"victory"}.get(kind,kind),(320,184))
     else:
@@ -2035,7 +2300,7 @@ def draw_menu(kind, game):
     else:
         image = text_image(big_font, title, TEXT)
         screen.blit(image, image.get_rect(center=(320, 123)))
-    detail = {"title": "ENTER  Random    D  Daily    F  Fixed 42", "pause": "PAUSED",
+    detail = {"title": "ENTER  Random    F1  Daily    F2  Fixed 42", "pause": "PAUSED",
               "gameover": f"WAVE {game.wave}   SCORE {game.score}",
               "win": f"WAVE {game.wave} COMPLETE   SCORE {game.score}   COINS {game.rewards.coins}"}[kind]
     image = text_image(small_font, detail, CYAN)
@@ -2047,24 +2312,31 @@ def draw_menu(kind, game):
         # are read compatibly, but seeds are never shown or saved anymore.
         screen.blit(text_image(small_font,"LOCAL LEADERBOARD",CYAN),(470,90))
         for i,entry in enumerate(game.board):
-            score = entry.get("score", 0) if isinstance(entry, dict) else (entry[0] if isinstance(entry, (list, tuple)) else entry)
-            screen.blit(text_image(small_font,f"{i+1:>2}.   {score:>7}",TEXT),(470,110+i*15))
+            row = f"{i+1:>2}. {entry['name']:<12} {entry['score']:>6}"
+            screen.blit(text_image(small_font,row,TEXT),(470,110+i*15))
+    if kind == "title":
+        box = pygame.Rect(225, 166, 190, 18)
+        pygame.draw.rect(screen, (13, 30, 46), box)
+        pygame.draw.rect(screen, CYAN, box, 1)
+        label(player_name + "_" if player_name else "ENTER YOUR NAME", box.centerx, box.centery)
     for rect, name in menu_buttons(kind):
         if steel:
             command = "menu" if name=="MAIN MENU" else name.lower()
+            if name == "FULLSCREEN":
+                command = None
             steel.button(screen,rect,name,steel.fonts[1],command=command)
         else:
             button(screen,rect,name,font)
 
 
-def draw_steel_options(volume,shake,quality):
+def draw_steel_options(volume,shake,quality,debug_metrics=False):
     steel.panel(screen,pygame.Rect(142,275,356,48))
     for x,command,text in ((158,"sound",f"V VOL {volume:.0%}"),
                            (264,"shake","S SHAKE "+("ON" if shake else "OFF")),
-                           (374,"effects","F3 EFFECTS "+("ON" if quality else "OFF"))):
+                           (374,"effects","F4 EFFECTS "+("ON" if quality else "OFF"))):
         steel.marker(screen,"ui/commands",command,(x,289))
         label(text,x+14+3*len(text),289)
-    label("LMB Slash    RMB Dash    M Map    F1 Range    F2 State",320,309)
+    label(f"F3 Metrics {'ON' if debug_metrics else 'OFF'}    F1 Range    F2 State",320,309)
 
 
 # ===========================================================================
@@ -2129,16 +2401,46 @@ def play_camera():
     return Camera(zoom=1) if steel else Camera()
 
 
-def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
+def debug_overlay_lines(game, fps=0.0):
+    stats = wave_scaling(game.wave)
+    active = len(game.active_enemies)
+    pending = max(0, len(game.enemies) - active)
+    rewards = game.rewards
+    return [
+        f"FPS {fps:5.1f}  WAVE {game.wave}  ALIVE {active}  PENDING {pending}",
+        (f"MULT  HP x{stats['health_multiplier']:.2f}  DMG x{stats['damage_multiplier']:.2f}"
+         f"  SPD x{stats['speed_multiplier']:.2f}  SPAWN x{stats['spawn_delay_multiplier']:.2f}"),
+        (f"ENEMY  HP {whole_hp(stats['health'])}  DMG {whole_hp(stats['damage'])}"
+         f"  SPD {stats['speed']:.2f}  COUNT {stats['count']}  GAP {stats['spawn_delay']:.2f}s"),
+        (f"PLAYER DPS {player_dps(game.player, game.boost):.1f}"
+         f"  WAVE COINS +{rewards.wave_coins}  TOTAL {rewards.coins}"),
+        (f"COIN MULT  DROP x{rewards.kill_drop_rate:.2f}"
+         f"  BONUS x{rewards.bonus_multiplier:.2f}"),
+    ]
+
+
+def draw_debug_overlay(game, fps=0.0):
+    rect = pygame.Rect(58, 70, 524, 86)
+    if steel:
+        steel.panel(screen, rect)
+    else:
+        panel(screen, rect)
+    for index, line in enumerate(debug_overlay_lines(game, fps)):
+        screen.blit(text_image(small_font, line, TEXT), (72, 78 + index * 15))
+
+
+def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds,
+                   debug_metrics=False, fps=0.0):
     player = game.player
     if steel:
         steel.observe(game,dt)
-    render_map.prepare(game.enemies, view.zoom)
-    render_map.enemy_animations.update(game.enemies, dt if menu is None else 0,steel=bool(steel))
+    active = game.active_enemies
+    render_map.prepare(active, view.zoom)
+    render_map.enemy_animations.update(active, dt if menu is None else 0,steel=bool(steel))
     if steel:
         # The protected side follows the guard vector even while sidestepping.
         # Save it on the visual snapshot so a fatal hit preserves the facing.
-        for enemy in game.enemies:
+        for enemy in active:
             if enemy.kind=="sentinel" and getattr(enemy,"attack_phase","ready") in ("ready","windup"):
                 render_map.enemy_animations.pose_for(enemy).direction = screen_facing(*enemy.guard)
     if steel:
@@ -2152,7 +2454,7 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
             steel.ambient(screen,view,render_map.biome,player.clock,game.towers.values())
         steel.track_environment(game)
         steel.floor_fx(screen,game,view)
-        for enemy in game.enemies:
+        for enemy in active:
             if hasattr(enemy,"deployed_at"):
                 steel.transient(screen,"arrival",actor_foot_anchor(enemy,view),
                                 player.clock-enemy.deployed_at,int(view.zoom))
@@ -2209,6 +2511,8 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
     if steel and overview and menu is None and game.state == "playing":
         steel.overview(screen,render_map,game)
     draw_hud(game, render_map, view)
+    if debug_metrics:
+        draw_debug_overlay(game, fps)
     if game.state == "shop" and menu is None:
         draw_shop(game)
     if steel and menu is None and game.state=="playing":
@@ -2217,6 +2521,8 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds):
 
 async def main():
     seed, wave = parse_args(sys.argv[1:])
+    if wave is None:
+        wave = env_start_wave()
     init_display(seed)
     template_override = parse_template_override(sys.argv[1:])
     game = await load_game_with_intro(seed, wave, template_override)
@@ -2231,7 +2537,9 @@ async def main():
     overview = False
     menu = "title" if wave is None else None
     debug = False
+    debug_metrics = False
     pending_load = None
+    player_name = profile().get("name", "")
     generation_job = None
 
     def update_caption():
@@ -2261,6 +2569,8 @@ async def main():
                     if rect.collidepoint(tuple(v//2 for v in event.pos)):
                         if button_name == "QUIT":
                             running = False
+                        elif button_name == "FULLSCREEN":
+                            toggle_fullscreen()
                         elif button_name == "MAIN MENU":
                             menu = "title"
                         elif button_name == "RESTART":
@@ -2280,9 +2590,11 @@ async def main():
                 elif menu == "pause" and event.key == pygame.K_s:
                     shake_enabled = not shake_enabled
                 elif menu == "pause" and event.key == pygame.K_F3:
+                    debug_metrics = not debug_metrics
+                elif menu == "pause" and event.key == pygame.K_F4:
                     quality = not quality
-                elif menu == "title" and event.key in (pygame.K_d, pygame.K_f):
-                    challenge = int(date.today().strftime("%Y%m%d")) if event.key == pygame.K_d else 42
+                elif menu == "title" and event.key in (pygame.K_F1, pygame.K_F2):
+                    challenge = int(date.today().strftime("%Y%m%d")) if event.key == pygame.K_F1 else 42
                     pending_load = (challenge,1,None)
                     menu = None
                 elif event.key == pygame.K_RETURN:
@@ -2293,6 +2605,11 @@ async def main():
                     elif menu == "win":
                         pending_load = (seed, 1, None)
                     menu = None
+                elif menu == "title":
+                    if event.key == pygame.K_BACKSPACE:
+                        player_name = player_name[:-1]
+                    elif len(player_name) < 12 and event.unicode.isprintable():
+                        player_name += event.unicode
                 elif event.key == pygame.K_ESCAPE and menu == "pause":
                     menu = None
                 elif event.key == pygame.K_r and menu in ("gameover", "win"):
@@ -2328,6 +2645,8 @@ async def main():
                 elif event.key == pygame.K_F1:
                     debug = not debug
                 elif event.key == pygame.K_F3:
+                    debug_metrics = not debug_metrics
+                elif event.key == pygame.K_F4:
                     quality = not quality
                 elif event.key == pygame.K_F2:
                     camera_debug = not camera_debug
@@ -2407,11 +2726,11 @@ async def main():
                 menu = "win"
             if menu in ("gameover","win"):
                 data = profile()
-                game.board = sorted(data["scores"] + [game.score], reverse=True)[:10]
-                try:
-                    save(dict(data,scores=game.board,halo=menu=="win" or data.get("halo",False)))
-                except OSError:
-                    pass
+                result = {"name": player_name.strip() or "Player", "score": game.score}
+                game.board = sorted(data["scores"] + [result],
+                                    key=lambda e: e["score"], reverse=True)[:10]
+                save(dict(data, name=player_name.strip(), scores=game.board,
+                          halo=menu=="win" or data.get("halo",False)))
 
         if (game.state == "playing" and game.wave_break > 0
                 and not game.next_wave_pending and not game.next_wave_error
@@ -2457,18 +2776,20 @@ async def main():
         audio.play(render_map.biome,True)
         view = copy.copy(cam)
         view.x, view.y = round(cam.x + shake_enabled*game.shake*35*math.sin(player.clock*130)), round(cam.y)
-        draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,pygame.time.get_ticks()/1000)
+        fps = clock.get_fps()
+        draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,
+                       pygame.time.get_ticks()/1000,debug_metrics,fps)
         if menu is not None:
             death_start = (steel.death_start or 0) if steel else getattr(player,"sprite_death_start",0)
             if menu != "gameover" or pygame.time.get_ticks()/1000-death_start >= .8:
-                draw_menu(menu, game)
+                draw_menu(menu, game, player_name)
             if menu == "pause" and steel:
-                draw_steel_options(audio.volume,shake_enabled,quality)
+                draw_steel_options(audio.volume,shake_enabled,quality,debug_metrics)
             elif menu == "pause":
                 panel(screen,pygame.Rect(164,275,312,48))
-                options = f"V  Volume {audio.volume:.0%}    S  Shake {shake_enabled}    F3  Atmosphere {quality}"
+                options = f"V  Volume {audio.volume:.0%}    S  Shake {shake_enabled}    F4  Atmosphere {quality}"
                 screen.blit(text_image(small_font,options,CYAN),(175,283))
-                screen.blit(text_image(small_font,"LMB Slash    RMB Dash    M Map    F1 Range    F2 State",TEXT),(175,302))
+                screen.blit(text_image(small_font,f"LMB Slash    RMB Dash    M Map    F3 Metrics {debug_metrics}    F1 Range    F2 State",TEXT),(175,302))
         if camera_debug:
             text = f"UNIT   COOLDOWN {player.attack_cooldown:.2f}   BURST {player.combo_step}"
             text_surface = small_font.render(text, True, (213, 242, 248), (13, 30, 46))

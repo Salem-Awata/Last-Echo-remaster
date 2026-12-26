@@ -26,8 +26,12 @@ class Profile:
             self.distance += dt * sum(math.hypot(e.x-player.x,e.y-player.y) for e in enemies)/len(enemies)
 
     def preference(self, pool):
+        return next(iter(self.preferences(pool)),None)
+
+    def preferences(self, pool):
+        """Every counter to the player's habit that this pool offers, best first."""
         if self.seconds < 2:
-            return None
+            return []
         if self.damage > 28:
             choices = ("courier","brute","stalker")
         elif self.stationary/self.seconds > .55:
@@ -37,8 +41,8 @@ class Profile:
         elif self.distance/self.seconds > 5:
             choices = ("phantom","drone","ranger")
         else:
-            return None
-        return next((k for k in choices if k in pool),None)
+            return []
+        return [k for k in choices if k in pool]
 
 
 class Blackboard:

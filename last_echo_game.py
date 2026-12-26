@@ -47,6 +47,9 @@ import sys
 
 import pygame
 
+from last_echo.difficulty import (
+    CORE_PROTECTION_SECONDS, DEFAULT_DIFFICULTY, DIFFICULTIES, cycle, difficulty,
+)
 from last_echo.echo_mind import Blackboard, Profile, separate
 from last_echo.constants import (
     DASH_DURATION, DASH_COOLDOWN, DASH_SPEED_MULTIPLIER, PLAYER_SPEED,
@@ -73,7 +76,7 @@ from last_echo.assets_config import DEATH_TIME, TOWER_RUIN, TOWER_ATTACK, STAIRS
 from last_echo.camera import Camera
 from last_echo.collision import can_stand, cell_half_size, slide_move
 from last_echo.machines import draw_unit
-from last_echo.rewards import Rewards, UPGRADES, shop_choices, PERKS, WEIGHTS, RARITY, profile, save
+from last_echo.rewards import Rewards, UPGRADES, shop_choices, boss_upgrade, PERKS, WEIGHTS, RARITY, profile, save
 from last_echo.ui_panels import PixelFont, icon, ALARM, STEEL, INK, panel, button, text_image, TEXT, CYAN, GOLD
 from last_echo.constants import SHOP_PRICES
 from last_echo.enemy_visuals import enemy_kind, draw_enemy_sprite, draw_enemy_pose, EnemyAnimations
@@ -143,6 +146,7 @@ class Player:
                 setattr(self,attr,0)
         self.reach, self.arc, self.window = SLASH_RANGE, SLASH_ARC_HALF_DEGREES, COMBO_WINDOW
         self.damage = PLAYER_DAMAGE
+        self.revive_guard = 0.0
         self.buffer = 0
         self.aim_x, self.aim_y = 1.0, 0.0
         self.dash_time = 0.0
@@ -316,7 +320,10 @@ def make_generator_config(wave=None, template_override=None):
 
 
 class Game:
-    def __init__(self, seed, wave=None, template_override=None, generator=None):
+    def __init__(self, seed, wave=None, template_override=None, generator=None,
+                 level=DEFAULT_DIFFICULTY):
+        # Levels are a Steel feature. The legacy mode always plays Normal.
+        self.level = difficulty(level if steel else DEFAULT_DIFFICULTY)
         if generator is None:
             config = make_generator_config(wave, template_override)
             generator = MapGenerator(config)
@@ -332,6 +339,7 @@ class Game:
 
         spawn_x, spawn_y = self.generator.spawn
         self.player = Player(spawn_x, spawn_y)
+        self.player.revive = self.level.start_cores
         self.enemies = []
         self.effects = []
         self.breakdown = dict(kills=0, chain=0, elite=0, risk=0, clear=0, speed=0, flawless=0)
@@ -350,6 +358,8 @@ class Game:
         self.shop_completed = False
         self.shop_round = 0
         self.shop_purchases = 0
+        self.shop_repairs = 0
+        self.boss_reward = None
         self.wave = 0
         self.wave_break = 0.0
         self.state = "playing"
@@ -407,6 +417,8 @@ class Game:
             hp_mult, damage_mult = steel_modifier_multipliers(steel_wave_modifier(wave))
             enemy.max_health *= hp_mult
             enemy.damage *= damage_mult
+            enemy.max_health *= self.level.enemy_health
+            enemy.damage *= self.level.enemy_damage
         enemy.health = enemy.max_health
         if steel and wave >= LATE_WAVE_START:
             enemy.speed = min(LATE_SPEED_CAP, enemy.speed)
@@ -462,8 +474,11 @@ class Game:
                     pool = pool[:number]
                 boss = number%5==0 and not index
                 kind = "architect" if boss else pool[(index+number)%len(pool)]
-                if number>=6 and index==count-1:
-                    kind = self.previous_profile.preference(pool) or kind
+                pick = count-1-index
+                if number>=6 and pick<self.level.counter_picks:
+                    counters = self.previous_profile.preferences(pool)
+                    if counters:
+                        kind = counters[pick%len(counters)]
                 if kind=="courier" and any(e.kind=="courier" for e in self.enemies):
                     kind = pool[0]
                 miniboss = (bool(steel) and not boss and index == 0
@@ -546,6 +561,7 @@ class Game:
         self.beams = [(a,b,t-dt) for a,b,t in self.beams if t>dt]
         player = self.player
         player.visual_hurt = max(0.0, getattr(player, "visual_hurt", 0.0) - dt)
+        player.revive_guard = max(0.0, player.revive_guard - dt)
         player.attack_time = max(0.0, player.attack_time - dt)
         player.attack_cooldown = max(0.0, player.attack_cooldown - dt)
         player.combo_timer = max(0.0, player.combo_timer - dt)
@@ -781,12 +797,14 @@ class Game:
             if p.revive:
                 p.revive -= 1
                 p.health = max(1, whole_hp(p.max_health) // 2)
+                if steel:
+                    p.revive_guard = CORE_PROTECTION_SECONDS
             else:
                 self.state = "gameover"
 
     def take_hit(self,source,damage):
         p = self.player
-        if p.dash_time or self.state!="playing":
+        if p.dash_time or p.revive_guard or self.state!="playing":
             return
         self.last_hit = source
         self._lose_player_health(round(damage - p.armor))
@@ -804,7 +822,8 @@ class Game:
             if room.contains(round(p.x),round(p.y)):
                 self.explored.add(i)
         time = self.trap_time()
-        if (time%1 > .86 and self.trap_cycle != int(time) and not p.dash_time
+        if (time%1 > .86 and self.trap_cycle != int(time)
+                and not p.dash_time and not p.revive_guard
                 and any(math.dist((p.x,p.y),c)<.5 for c in self.traps)):
             self.trap_cycle = int(time)
             self.clean = False
@@ -824,7 +843,8 @@ class Game:
         self.mind.begin(player,active)
         late_steel = bool(steel) and self.wave >= LATE_WAVE_START
         tactics_active = bool(steel) and self.wave >= STEEL_WAVE_START
-        selected = (steel_tactics.select_attackers(active, player, self.grid, self.wave)
+        selected = (steel_tactics.select_attackers(active, player, self.grid, self.wave,
+                                                   self.level.attack_group)
                     if tactics_active else set())
         surround = (steel_tactics.assign_surround(self.grid, active, player, selected)
                     if tactics_active else {})
@@ -868,7 +888,8 @@ class Game:
                 continue
             if steel and miniboss_attacks.trigger_in_range(
                     enemy, player, self.grid, self.wave, player.clock):
-                miniboss_attacks.start(enemy, player, self.grid, self.wave, player.clock)
+                miniboss_attacks.start(enemy, player, self.grid, self.wave, player.clock,
+                                       self.level.warning_time)
                 miniboss_attacks.update(enemy, player, dt, player.clock, self.grid, self.take_hit)
                 continue
             if enemy.kind=="courier" and dist<6:
@@ -885,6 +906,10 @@ class Game:
                 if steer is not None:
                     enemy.action, enemy.goal = steer
             profile = steel_tactics.attack_profile(enemy.kind, self.wave) if tactics_active else None
+            if self.level.warning_time != 1:
+                windup, *rest = profile or ATTACK_PROFILES.get(enemy.kind, ATTACK_PROFILES["stalker"])
+                profile = (windup*self.level.warning_time, *rest)
+                enemy.windup_duration = profile[0]
             special = late_steel and late_attacks.is_special(enemy)
             if special:
                 hit = late_attacks.update(enemy, player, dist, visible and (
@@ -1003,6 +1028,13 @@ class Game:
             effect.radius += effect.growth * dt
         self.effects = [e for e in self.effects if e.life > 0]
 
+    def apply_perk(self, name):
+        attr, amount, _ = PERKS[name]
+        setattr(self.player,attr,getattr(self.player,attr)+amount)
+        if attr == "max_health":
+            self.heal_player(amount)
+        self.rewards.dash_multiplier = 1/(1+self.player.recovery)
+
     def buy_shop_option(self, index):
         if self.state != "shop" or self.shop_bought or not 0 <= index < len(self.shop_options):
             return False
@@ -1010,11 +1042,7 @@ class Game:
         if self.rewards.coins < price:
             return False
         self.rewards.coins -= price
-        attr, amount, _ = PERKS[self.shop_options[index]]
-        setattr(self.player,attr,getattr(self.player,attr)+amount)
-        if attr == "max_health":
-            self.heal_player(amount)
-        self.rewards.dash_multiplier = 1/(1+self.player.recovery)
+        self.apply_perk(self.shop_options[index])
         self.sold = index
         self.shop_bought = True
         if steel:
@@ -1044,11 +1072,55 @@ class Game:
             return False
         self.rewards.coins -= price
         self.shop_round += 1
-        self.shop_options = shop_choices(self.seed, self.wave + self.shop_round * 100)
+        self.shop_options = self.roll_shop(self.wave + self.shop_round * 100)
+        return True
+
+    def roll_shop(self, wave):
+        # Steel revives come only from Echo Cores, so its shop has no Phoenix.
+        return shop_choices(self.seed, wave, ("Phoenix",) if steel else ())
+
+    def repairs_left(self):
+        """Repairs still allowed in this shop, or None without a limit."""
+        limit = self.level.repairs_per_shop
+        return None if limit is None else max(0, limit-self.shop_repairs)
+
+    def repair(self):
+        p = self.player
+        if p.health >= p.max_health or self.repairs_left() == 0:
+            return False
+        if not self.rewards.buy("heal", p, self.shop_price(3)):
+            return False
+        self.shop_repairs += 1
+        return True
+
+    def offer_boss_reward(self):
+        """One choice after a boss: Echo Core, a rare upgrade, or coins."""
+        self.boss_reward = [("upgrade", boss_upgrade(self.seed, self.wave, self.shop_options)),
+                            ("coins", self.shop_price(0))]
+        if self.level.max_cores:
+            self.boss_reward.insert(0, ("core", None))
+
+    def can_take_boss_reward(self, index):
+        if self.state != "shop" or not self.boss_reward or not 0 <= index < len(self.boss_reward):
+            return False
+        return self.boss_reward[index][0] != "core" or self.player.revive < self.level.max_cores
+
+    def take_boss_reward(self, index):
+        if not self.can_take_boss_reward(index):
+            return False
+        kind, value = self.boss_reward[index]
+        if kind == "core":
+            self.player.revive += 1
+        elif kind == "upgrade":
+            self.apply_perk(value)
+        else:
+            self.rewards.coins += value
+        self.boss_reward = None
         return True
 
     def leave_shop(self):
         if self.state == "shop":
+            self.boss_reward = None
             self.state = "playing"
             self.shop_completed = True
             self.wave_break = 0.05
@@ -1079,8 +1151,11 @@ class Game:
                 self.wave_break = 0.05
                 self.state = "shop"
                 self.shop_round = 0
-                self.shop_options = shop_choices(self.seed, self.wave)
+                self.shop_repairs = 0
+                self.shop_options = self.roll_shop(self.wave)
                 self.shop_bought = False
+                if steel and self.wave%5 == 0:
+                    self.offer_boss_reward()
                 return
             if self.next_wave_generator is None:
                 # The next map may still be preparing after the shop closes.
@@ -1115,6 +1190,14 @@ def parse_args(argv):
     if seed is None:
         seed = random.randrange(0, 2**31)
     return seed, wave
+
+
+def parse_level(argv):
+    """--level easy|normal|hard|hardcore, or None."""
+    for name, value in zip(argv, argv[1:]):
+        if name == "--level" and value.lower() in DIFFICULTIES:
+            return value.lower()
+    return None
 
 
 def env_start_wave():
@@ -2020,7 +2103,7 @@ def purchase(g,i,audio):
         if ok:
             g.sold=i
     elif i==3:
-        ok=g.player.health<g.player.max_health and g.rewards.buy("heal",g.player,g.shop_price(3))
+        ok=g.repair()
     elif i==4:
         price=g.shop_price(4)
         ok=not g.boost and g.rewards.coins>=price
@@ -2034,6 +2117,41 @@ def purchase(g,i,audio):
     audio.play("pickup" if ok else "hit")
     if not ok:
         g.denied=(i,pygame.time.get_ticks())
+
+
+def reward_cards(game):
+    count = len(game.boss_reward)
+    left = 320-(174*count-4)//2
+    return [pygame.Rect(left+174*i,150,170,104) for i in range(count)]
+
+
+def choose_reward(game,index,audio):
+    audio.play("level" if game.take_boss_reward(index) else "hit")
+
+
+def draw_boss_reward(game):
+    """Steel only. Uses the existing revive icon until the Echo Core art lands."""
+    steel.panel(screen,pygame.Rect(48,84,544,204))
+    label("BOSS DOWN / CHOOSE ONE",320,110,CYAN,font)
+    level = game.level
+    for i,(rect,(kind,value)) in enumerate(zip(reward_cards(game),game.boss_reward)):
+        locked = not game.can_take_boss_reward(i)
+        steel.card(screen,rect,shop_card_state(False,locked,rect.collidepoint(pointer()),False),None)
+        steel.keycap(screen,(rect.left+16,rect.top+16),str(i+1))
+        x,y = rect.centerx,rect.top
+        title,desc,status = {
+            "core": ("ECHO CORE","Revive once at half HP",f"HELD {game.player.revive} / {level.max_cores}"),
+            "upgrade": (str(value).upper(),PERKS[value][2] if kind=="upgrade" else "","FREE"),
+            "coins": ("SALVAGE",f"+{value} coins","FREE")}[kind]
+        if kind == "coins":
+            steel.marker(screen,"ui/hud_symbols","coin",(x,y+22))
+        else:
+            steel.blit(screen,"icons/"+("phoenix" if kind=="core" else value.lower()),(x,y+22))
+        ink = (135,167,184) if locked else TEXT
+        label(title,x,y+45,ink if locked else CYAN)
+        label(desc,x,y+63,ink)
+        label("FULL" if locked else status,x,y+84,ink if locked else (255,213,121))
+    label("PRESS 1-3 OR CLICK" if len(game.boss_reward)==3 else "PRESS 1-2 OR CLICK",320,271)
 
 
 def shop_card_state(sold,locked,hover,denied):
@@ -2077,7 +2195,8 @@ def draw_shop(game):
         key=cards[i]
         price = game.shop_price(i)
         sold=(i<3 and game.shop_bought and game.sold==i) or (i==4 and game.boost)
-        locked=sold or (i<3 and game.shop_bought) or game.rewards.coins<price or (i==3 and game.player.health>=game.player.max_health)
+        spent = i==3 and game.repairs_left()==0
+        locked=sold or spent or (i<3 and game.shop_bought) or game.rewards.coins<price or (i==3 and game.player.health>=game.player.max_health)
         accent=STEEL if locked else CYAN
         ink=STEEL if locked else TEXT
         if steel:
@@ -2106,6 +2225,8 @@ def draw_shop(game):
         status = f"{price} COINS"
         if sold:
             status = "SOLD"
+        elif spent:
+            status = "NO REPAIRS LEFT"
         elif i==3 and game.player.health>=game.player.max_health:
             status += " / FULL HP"
         elif game.rewards.coins<price:
@@ -2188,7 +2309,10 @@ def draw_instruments(game,render_map):
     count = len(game.enemies)
     label(f"{count} LEFT",381,22,TEXT,font if count<100 else small_font)
     if render_map:
-        label(BIOMES[render_map.biome]["name"],320,41,TEXT)
+        place = BIOMES[render_map.biome]["name"]
+        if game.level.key != DEFAULT_DIFFICULTY:
+            place += f" / {game.level.label}"
+        label(place,320,41,TEXT)
 
     steel.bezel(screen,(438,8,194,43),"score")
     symbol("score",452,20)
@@ -2201,6 +2325,8 @@ def draw_instruments(game,render_map):
         chips.append(f"combo_{p.combo_step}")
     for i,name in enumerate(chips):
         steel.marker(screen,"ui/status_chips",name,(452+i*18,38))
+    if p.revive>1:
+        label(f"CORES X{p.revive}",596,38,CYAN)
 
     modifier = getattr(game,"wave_modifier",None)
     miniboss = next((e for e in game.enemies if getattr(e,"miniboss",False)),None)
@@ -2230,6 +2356,8 @@ def draw_instruments(game,render_map):
         label("ESC PAUSE",431,379)
     if game.wave_break and game.state=="playing":
         label("WAVE CLEARED",320,60,CYAN)
+    if p.revive_guard:
+        label("ECHO CORE USED / PROTECTED",320,76,CYAN,font)
 
 
 def draw_hud(game,render_map=None,cam=None):
@@ -2277,6 +2405,9 @@ def toggle_fullscreen():
 
 
 def menu_buttons(kind):
+    if kind == "title" and steel:
+        return [(pygame.Rect(255, 186 + i * 19, 130, 18), n)
+                for i, n in enumerate(("PLAY", "LEVEL", "FULLSCREEN", "QUIT"))]
     if kind == "title":
         return [(pygame.Rect(255, 190 + i * 24, 130, 21), n)
                 for i, n in enumerate(("PLAY", "FULLSCREEN", "QUIT"))]
@@ -2286,7 +2417,7 @@ def menu_buttons(kind):
             for i, label in enumerate(labels)]
 
 
-def draw_menu(kind, game, player_name=""):
+def draw_menu(kind, game, player_name="", level=DEFAULT_DIFFICULTY):
     if steel:
         steel.marker(screen,"ui/menu_plates",{"gameover":"defeat","win":"victory"}.get(kind,kind),(320,184))
     else:
@@ -2301,7 +2432,8 @@ def draw_menu(kind, game, player_name=""):
         image = text_image(big_font, title, TEXT)
         screen.blit(image, image.get_rect(center=(320, 123)))
     detail = {"title": "ENTER  Random    F1  Daily    F2  Fixed 42", "pause": "PAUSED",
-              "gameover": f"WAVE {game.wave}   SCORE {game.score}",
+              "gameover": f"WAVE {game.wave}   SCORE {game.score}" + (
+                  f"   {game.level.label}" if steel else ""),
               "win": f"WAVE {game.wave} COMPLETE   SCORE {game.score}   COINS {game.rewards.coins}"}[kind]
     image = text_image(small_font, detail, CYAN)
     screen.blit(image, image.get_rect(center=(320, 159 if steel else 149)))
@@ -2313,6 +2445,8 @@ def draw_menu(kind, game, player_name=""):
         screen.blit(text_image(small_font,"LOCAL LEADERBOARD",CYAN),(470,90))
         for i,entry in enumerate(game.board):
             row = f"{i+1:>2}. {entry['name']:<12} {entry['score']:>6}"
+            if steel and entry.get("level") in DIFFICULTIES:
+                row += {"easy":" E","normal":" N","hard":" H","hardcore":" HC"}[entry["level"]]
             screen.blit(text_image(small_font,row,TEXT),(470,110+i*15))
     if kind == "title":
         box = pygame.Rect(225, 166, 190, 18)
@@ -2322,8 +2456,10 @@ def draw_menu(kind, game, player_name=""):
     for rect, name in menu_buttons(kind):
         if steel:
             command = "menu" if name=="MAIN MENU" else name.lower()
-            if name == "FULLSCREEN":
+            if name in ("FULLSCREEN","LEVEL"):
                 command = None
+            if name == "LEVEL":
+                name = f"< {difficulty(level).label} >"
             steel.button(screen,rect,name,steel.fonts[1],command=command)
         else:
             button(screen,rect,name,font)
@@ -2376,7 +2512,7 @@ def draw_loading(wave):
     steel.cursor(screen,pointer(),"pointer")
 
 
-async def load_game_with_intro(seed, wave, template_override=None):
+async def load_game_with_intro(seed, wave, template_override=None, level=DEFAULT_DIFFICULTY):
     """Paint a loading screen and generate cooperatively between steps."""
     if steel:
         background.draw(screen,biome=biome_for_wave(wave or 1))
@@ -2392,7 +2528,7 @@ async def load_game_with_intro(seed, wave, template_override=None):
     generator = MapGenerator(make_generator_config(wave, template_override))
     for _step in generator.iter_generation(seed):
         await asyncio.sleep(0)
-    game = Game(seed, wave, template_override, generator=generator)
+    game = Game(seed, wave, template_override, generator=generator, level=level)
     await asyncio.sleep(0)
     return game
 
@@ -2514,7 +2650,10 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds,
     if debug_metrics:
         draw_debug_overlay(game, fps)
     if game.state == "shop" and menu is None:
-        draw_shop(game)
+        if game.boss_reward:
+            draw_boss_reward(game)
+        else:
+            draw_shop(game)
     if steel and menu is None and game.state=="playing":
         steel.cursor(screen,pointer(),"busy" if player.attack_cooldown else "ready")
 
@@ -2525,7 +2664,9 @@ async def main():
         wave = env_start_wave()
     init_display(seed)
     template_override = parse_template_override(sys.argv[1:])
-    game = await load_game_with_intro(seed, wave, template_override)
+    level = parse_level(sys.argv[1:]) or profile().get("level")
+    level = difficulty(level).key
+    game = await load_game_with_intro(seed, wave, template_override, level)
     game.player.halo = profile().get("halo",False)
     render_map = RenderMap(game.generator, seed)
 
@@ -2571,6 +2712,9 @@ async def main():
                             running = False
                         elif button_name == "FULLSCREEN":
                             toggle_fullscreen()
+                        elif button_name == "LEVEL":
+                            level = cycle(level, -1 if event.pos[0]//2 < rect.centerx-30 else 1)
+                            save(dict(profile(), level=level))
                         elif button_name == "MAIN MENU":
                             menu = "title"
                         elif button_name == "RESTART":
@@ -2593,6 +2737,9 @@ async def main():
                     debug_metrics = not debug_metrics
                 elif menu == "pause" and event.key == pygame.K_F4:
                     quality = not quality
+                elif steel and menu == "title" and event.key in (pygame.K_LEFT, pygame.K_RIGHT):
+                    level = cycle(level, 1 if event.key == pygame.K_RIGHT else -1)
+                    save(dict(profile(), level=level))
                 elif menu == "title" and event.key in (pygame.K_F1, pygame.K_F2):
                     challenge = int(date.today().strftime("%Y%m%d")) if event.key == pygame.K_F1 else 42
                     pending_load = (challenge,1,None)
@@ -2615,6 +2762,16 @@ async def main():
                 elif event.key == pygame.K_r and menu in ("gameover", "win"):
                     pending_load = (seed, 1, None) if menu == "win" else (seed, wave, template_override)
                     menu = None
+            elif game.state == "shop" and game.boss_reward and (
+                    event.type == pygame.MOUSEBUTTONDOWN and event.button == 1):
+                # The shop opens once the boss reward has been chosen.
+                for i,card in enumerate(reward_cards(game)):
+                    if card.collidepoint(tuple(v//2 for v in event.pos)):
+                        choose_reward(game,i,audio)
+                        break
+            elif game.state == "shop" and game.boss_reward and event.type == pygame.KEYDOWN:
+                if event.key in (pygame.K_1,pygame.K_2,pygame.K_3):
+                    choose_reward(game,event.key-pygame.K_1,audio)
             elif game.state == "shop" and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 for i,card in enumerate(shop_buttons()):
                     if card.collidepoint(tuple(v//2 for v in event.pos)):
@@ -2679,7 +2836,7 @@ async def main():
             pending_load = None
             generation_job = None
             set_background(seed)
-            game = await load_game_with_intro(seed, wave, template_override)
+            game = await load_game_with_intro(seed, wave, template_override, level)
             game.player.halo = profile().get("halo",False)
             render_map = RenderMap(game.generator, seed)
             player = game.player
@@ -2727,6 +2884,8 @@ async def main():
             if menu in ("gameover","win"):
                 data = profile()
                 result = {"name": player_name.strip() or "Player", "score": game.score}
+                if steel:
+                    result["level"] = game.level.key
                 game.board = sorted(data["scores"] + [result],
                                     key=lambda e: e["score"], reverse=True)[:10]
                 save(dict(data, name=player_name.strip(), scores=game.board,
@@ -2782,7 +2941,7 @@ async def main():
         if menu is not None:
             death_start = (steel.death_start or 0) if steel else getattr(player,"sprite_death_start",0)
             if menu != "gameover" or pygame.time.get_ticks()/1000-death_start >= .8:
-                draw_menu(menu, game, player_name)
+                draw_menu(menu, game, player_name, level)
             if menu == "pause" and steel:
                 draw_steel_options(audio.volume,shake_enabled,quality,debug_metrics)
             elif menu == "pause":

@@ -65,11 +65,11 @@ def _begin_charge(enemy, player):
     enemy.windup_duration = enemy.special_windup
 
 
-def start(enemy, player, grid, wave, now):
+def start(enemy, player, grid, wave, now, warning_time=1.0):
     if not ready(enemy, now):
         return False
     kind = enemy.kind
-    windup = special_windup(kind, wave)
+    windup = special_windup(kind, wave) * warning_time
     dx, dy = player.x - enemy.x, player.y - enemy.y
     angle = math.atan2(dy, dx)
     enemy.miniboss_special = kind

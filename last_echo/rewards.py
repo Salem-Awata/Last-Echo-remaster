@@ -73,15 +73,25 @@ WEIGHTS = dict(zip(PERKS,[10]*9+[4]*6+[1]*3))
 RARITY = {10:"COMMON",4:"RARE",1:"LEGENDARY"}
 
 
-def shop_choices(seed, wave):
+def shop_choices(seed, wave, exclude=()):
     rng = random.Random(seed + wave*311)
     pool = list(PERKS)
     result = []
-    for _ in range(3):
+    while len(result) < 3:
         choice = rng.choices(pool,[WEIGHTS[k] for k in pool])[0]
         pool.remove(choice)
-        result.append(choice)
+        if choice not in exclude:
+            result.append(choice)
     return result
+
+
+def boss_upgrade(seed, wave, exclude=()):
+    """The rare or legendary upgrade offered after a boss. Never a revive.
+
+    exclude holds the cards already in this shop.
+    """
+    pool = [k for k in PERKS if WEIGHTS[k] < 10 and k not in ("Phoenix", *exclude)]
+    return random.Random(seed + wave*617).choice(pool)
 
 
 class Rewards:

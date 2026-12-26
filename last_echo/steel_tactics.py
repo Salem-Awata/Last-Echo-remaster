@@ -128,8 +128,8 @@ def assign_surround(grid, enemies, player, selected=()):
     return goals
 
 
-def select_attackers(enemies, player, grid, wave):
-    group = steel_attack_group(wave)
+def select_attackers(enemies, player, grid, wave, extra=0):
+    group = max(1, steel_attack_group(wave) + extra)
     active = 0
     candidates = []
     for index, enemy in enumerate(enemies):

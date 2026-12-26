@@ -1,0 +1,86 @@
+[
+ {
+  "seed": 42,
+  "wave": 3,
+  "level": "normal",
+  "enemies": 5,
+  "left": 5,
+  "p50": 5.39,
+  "p95": 5.71,
+  "worst": 10.58,
+  "problems": [],
+  "problem_count": 0
+ },
+ {
+  "seed": 42,
+  "wave": 8,
+  "level": "normal",
+  "enemies": 10,
+  "left": 10,
+  "p50": 4.3,
+  "p95": 6.76,
+  "worst": 8.52,
+  "problems": [],
+  "problem_count": 0
+ },
+ {
+  "seed": 42,
+  "wave": 15,
+  "level": "normal",
+  "enemies": 17,
+  "left": 16,
+  "p50": 5.21,
+  "p95": 6.47,
+  "worst": 11.82,
+  "problems": [],
+  "problem_count": 0
+ },
+ {
+  "seed": 42,
+  "wave": 16,
+  "level": "normal",
+  "enemies": 18,
+  "left": 16,
+  "p50": 5.31,
+  "p95": 6.45,
+  "worst": 11.3,
+  "problems": [],
+  "problem_count": 0
+ },
+ {
+  "seed": 42,
+  "wave": 20,
+  "level": "normal",
+  "enemies": 22,
+  "left": 22,
+  "p50": 5.32,
+  "p95": 7.17,
+  "worst": 11.92,
+  "problems": [],
+  "problem_count": 0
+ },
+ {
+  "seed": 42,
+  "wave": 30,
+  "level": "normal",
+  "enemies": 32,
+  "left": 32,
+  "p50": 5.47,
+  "p95": 8.09,
+  "worst": 16.59,
+  "problems": [],
+  "problem_count": 0
+ },
+ {
+  "seed": 42,
+  "wave": 50,
+  "level": "normal",
+  "enemies": 40,
+  "left": 40,
+  "p50": 5.63,
+  "p95": 8.38,
+  "worst": 16.11,
+  "problems": [],
+  "problem_count": 0
+ }
+]

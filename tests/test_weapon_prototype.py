@@ -1,5 +1,6 @@
 """The isolated weapon interface: sword parity first, then the two drafts."""
 import copy
+import json
 import math
 from pathlib import Path
 import random
@@ -14,6 +15,7 @@ from last_echo.constants import SLASH_DAMAGE_END, SLASH_DAMAGE_START
 from last_echo.grid_flags import CellFlags
 from last_echo.weapons import WEAPONS
 from tests.test_difficulty import SteelCase
+from tools import check_proposal
 from tools.weapon_lab import SCREEN_DIRECTIONS, WeaponGame, world_direction
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -327,6 +329,18 @@ class ArtAdapterTests(unittest.TestCase):
         for entry in (None, {"wired": False}, {"wired": True, "preview_only": True}):
             self.assertEqual(weapons.sheet({key: entry} if entry else {}, key, sword), sword)
         self.assertEqual(weapons.sheet({key: {"wired": True}}, key, sword), key)
+
+    def test_published_fragment_follows_the_contract(self):
+        path = ROOT/"docs/review/C02/manifest_proposal.json"
+        self.assertEqual(check_proposal.check(path)[0], [])
+        data = json.loads(path.read_text(encoding="utf8"))
+        entry = next(e for e in data["entries"] if e["key"].endswith("rail_lance_thrust")
+                     and e["key"].startswith("player/"))
+        live = {"weapons/cut_1": {}}
+        for change in ({"wired": True}, {"pivot": [99, 0]}, {"durations_ms": [65, 85, 40, 45, 80, 70]},
+                       {"hit_markers": [9]}, {"sockets": []}, {"blade_layer": []},
+                       {"key": "weapons/cut_1", "path": "weapons/cut_1.png"}):
+            self.assertTrue(check_proposal.check_entry({**entry, **change}, live, path.parent)[0], change)
 
 
 if __name__ == "__main__":

@@ -22,6 +22,15 @@ Severity: high. If the shop closed on a long frame before map preparation
 finished, the next wave could start on the old map. The transition now waits
 for a prepared map. Reproduce in test_transitions.py.
 
+## B003 — Repair charges less than the price shown
+
+Status: fixed. Severity: medium. In Steel mode the Repair card showed
+shop_price(3), which grows by wave (15 at wave 1, 20 at 5, 26 at 10, 38 at 20),
+but purchase() called rewards.buy("heal"), which always charged 15. Reproduce by
+buying Repair at wave 10. Salem chose the shown price on 26 December 2026, so
+Repair now charges shop_price(3). Prices with Steel off are unchanged. Covered by
+test_repair_charges_the_shown_price in test_steel_cards.py.
+
 # Current limitations
 
 The directional Blind Hunter melee attack and its F1 hitbox are implemented.

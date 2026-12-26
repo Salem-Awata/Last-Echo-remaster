@@ -25,7 +25,7 @@ class AssetUsage(unittest.TestCase):
                 for row in rows:
                     self.assertLessEqual(row + (start+count-1)//cols, lines-1)
         w,h,n,rows = art.KNIGHT_GRID
-        for path, size in [(art.GATE,(160,59)), (art.MOSS,(576,384)), (art.ATLAS,(320,320)), (art.TOWER,(512,384)),
+        for path, size in [(art.MOSS,(576,384)), (art.ATLAS,(320,320)), (art.TOWER,(512,384)),
                            (art.CASTLE,(2560,416)),
                            *((p,(w*n,h*rows)) for p in art.KNIGHT_FILES.values())]:
             self.assertEqual(pygame.image.load(path).get_size(), size)

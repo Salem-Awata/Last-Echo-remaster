@@ -155,10 +155,11 @@ class Rewards:
             return False
         self.coins -= price
         if key == "health":
-            player.max_health += 15
-            player.health += 15
+            player.max_health = int(round(player.max_health)) + 15
+            player.health = int(round(player.health)) + 15
         elif key == "heal":
-            player.health = min(player.max_health, player.health + 30)
+            player.health = min(int(round(player.max_health)),
+                                int(round(player.health)) + 30)
         elif key == "speed":
             player.speed *= 1.05
         elif key == "dash":

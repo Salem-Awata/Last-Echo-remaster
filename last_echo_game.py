@@ -212,6 +212,20 @@ def player_dps(player, boosted=False):
     return (first + finisher * finisher_hits) / (2 * cooldown)
 
 
+def whole_hp(value):
+    return max(0, int(round(value)))
+
+
+def displayed_hp(current):
+    if current <= 0:
+        return 0
+    return max(1, int(round(current)))
+
+
+def health_text(current, maximum):
+    return f"{displayed_hp(current)}/{whole_hp(maximum)}"
+
+
 class Tower:
     """Stationary, destructible mortar. Lock the target before the warning."""
     def __init__(self,x,y):
@@ -710,7 +724,7 @@ class Game:
             enemy.health -= damage
             if enemy.health <= enemy.max_health * min(.5,player.execute):
                 enemy.health = 0
-            self.player.health = min(self.player.max_health,self.player.health+player.leech)
+            self.heal_player(player.leech)
             self.freeze, self.shake = .035, .09
             self.numbers.append((enemy.x,enemy.y,damage,.45))
             if getattr(enemy,"attack_phase","ready")=="ready":
@@ -755,23 +769,32 @@ class Game:
                 if made == count:
                     break
 
+    def heal_player(self, amount):
+        p = self.player
+        amount = max(0, int(round(amount)))
+        p.health = min(whole_hp(p.max_health), whole_hp(p.health) + amount)
+
+    def _lose_player_health(self, amount):
+        p = self.player
+        p.health = max(0, whole_hp(p.health) - max(1, int(round(amount))))
+        if not p.health:
+            if p.revive:
+                p.revive -= 1
+                p.health = max(1, whole_hp(p.max_health) // 2)
+            else:
+                self.state = "gameover"
+
     def take_hit(self,source,damage):
         p = self.player
         if p.dash_time or self.state!="playing":
             return
         self.last_hit = source
-        p.health = max(0,p.health-max(1,damage-p.armor))
+        self._lose_player_health(round(damage - p.armor))
         self.clean = False
         self.streak = 0
         p.visual_hurt = .15
         p.attack_time = p.combo_timer = 0
         self.effects.append(Effect(p.x,p.y,DANGER,.35,.3))
-        if not p.health:
-            if p.revive:
-                p.revive -= 1
-                p.health = p.max_health//2
-            else:
-                self.state = "gameover"
 
     def update_floor(self,dt=1/60):
         for tower in self.towers.values():
@@ -787,15 +810,9 @@ class Game:
             self.clean = False
             self.streak = 0
             self.last_hit = "trap"
-            p.health = max(0,p.health-8)
+            self._lose_player_health(8)
             p.visual_hurt = .15
             p.attack_time = 0
-            if not p.health:
-                if p.revive:
-                    p.revive -= 1
-                    p.health = p.max_health//2
-                else:
-                    self.state = "gameover"
 
     def update_enemies(self, dt):
         player = self.player
@@ -996,7 +1013,7 @@ class Game:
         attr, amount, _ = PERKS[self.shop_options[index]]
         setattr(self.player,attr,getattr(self.player,attr)+amount)
         if attr == "max_health":
-            self.player.health += amount
+            self.heal_player(amount)
         self.rewards.dash_multiplier = 1/(1+self.player.recovery)
         self.sold = index
         self.shop_bought = True
@@ -1048,7 +1065,7 @@ class Game:
             return
         if self.wave_break <= 0:
             self.boost = False
-            self.player.health = min(self.player.max_health,self.player.health+self.player.regen)
+            self.heal_player(self.player.regen)
             self.award(clear=250, flawless=200 if self.clean else 0, speed=max(0,300-int(6*(self.player.clock-self.started))))
             self.wave_break = 3.0
             return
@@ -2155,7 +2172,7 @@ def draw_instruments(game,render_map):
     steel.meter(screen,"hp",(34,16,94,10),p.health/p.max_health)
     ready = 1-p.dash_cooldown/(DASH_COOLDOWN*game.rewards.dash_multiplier)
     steel.meter(screen,"dash",(34,32,94,10),ready)
-    label(f"{p.health}/{p.max_health}",164,21)
+    label(health_text(p.health,p.max_health),164,21)
     if 0 < p.health <= p.max_health*.2:
         pygame.draw.rect(screen,ALARM,(32,14,98,14),1)
     label("READY" if ready>=1 else f"{math.ceil(p.dash_cooldown*10)/10:.1f}s",164,37,CYAN)
@@ -2227,7 +2244,7 @@ def draw_hud(game,render_map=None,cam=None):
         label(name,29,y+5)
         screen.fill(INK,(49,y,134,10))
         screen.fill(color,(49,y,round(134*max(0,min(1,ratio))),10))
-    label(f"{p.health}/{p.max_health}",115,20)
+    label(health_text(p.health,p.max_health),115,20)
     label(f"{game.rewards.coins} COINS",49,55,GOLD)
     label(f"THREAT {game.threat}",147,55)
     draw_panel(screen,pygame.Rect(205,8,230,39))
@@ -2393,7 +2410,7 @@ def debug_overlay_lines(game, fps=0.0):
         f"FPS {fps:5.1f}  WAVE {game.wave}  ALIVE {active}  PENDING {pending}",
         (f"MULT  HP x{stats['health_multiplier']:.2f}  DMG x{stats['damage_multiplier']:.2f}"
          f"  SPD x{stats['speed_multiplier']:.2f}  SPAWN x{stats['spawn_delay_multiplier']:.2f}"),
-        (f"ENEMY  HP {stats['health']:.1f}  DMG {stats['damage']:.1f}"
+        (f"ENEMY  HP {whole_hp(stats['health'])}  DMG {whole_hp(stats['damage'])}"
          f"  SPD {stats['speed']:.2f}  COUNT {stats['count']}  GAP {stats['spawn_delay']:.2f}s"),
         (f"PLAYER DPS {player_dps(game.player, game.boost):.1f}"
          f"  WAVE COINS +{rewards.wave_coins}  TOTAL {rewards.coins}"),

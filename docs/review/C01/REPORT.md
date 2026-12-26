@@ -1,7 +1,7 @@
 # C01 — Nine baseline failures
 
 Owner: Claude. Branch: `claude/project-thread-d2zb2x`, from `feat/late-game` at 75470a5.
-Files: five test modules, `tests/baseline_failures.txt`, `docs/BUGS.md` and this report. No game code, art or balance changed.
+Files: `last_echo_game.py`, `last_echo/rewards.py`, five test modules, `tests/baseline_failures.txt`, `docs/BUGS.md` and this report. The nine fixes changed no game code, art or balance. The B003 follow-up below did.
 
 Before: both modes gave 9 failed, 219 passed and 251 subtests passed, with the same nine names.
 After: both modes gave 231 passed, 0 failed and 255 subtests passed (Linux, Python 3.13, pygame-ce 2.5.8), including the 500-seed map check.
@@ -17,9 +17,12 @@ All nine tests checked behavior that had been changed on purpose. Salem approved
 | SteelCards.test_live_shop | Cards lock when unaffordable | Checks locked and denied at zero coins, then idle, hover, sold and the charge with coins |
 | VictoryTests (three tests) | 446718e made the game endless (`FINAL_WAVE = None`) | Checks 15 to 16 through the shop, uncapped starts at 99 and 100, and shops after waves 1, 14, 20 and 99 |
 
+## Follow-up fix
+
+- B003 in `docs/BUGS.md`: in Steel mode, Repair showed a price that grows by wave but always charged 15. Salem chose the shown price, so it is now charged. This is the only game code change (`last_echo_game.py`, `last_echo/rewards.py`). A new test covers both modes; the full suite then gave 232 passed in each.
+
 ## Found, not changed
 
-- B003 in `docs/BUGS.md`: in Steel mode, Repair shows a price that grows by wave but always charges 15.
 - `tools/qa_runner.py` still asserts a win at wave 15, so its progression check cannot pass in endless mode. `tools/capture_progress.py --scene win` also relies on wave 15.
 - With Steel off, coins and crate planks use the same rust color. This is a readability point for the art side.
 

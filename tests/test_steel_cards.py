@@ -53,6 +53,22 @@ class SteelCards(unittest.TestCase):
             self.assertEqual(g.rewards.coins,1000-price)
             self.assertEqual([row[1] for row in cards()[:3]],["locked","sold","locked"])
 
+    def test_repair_charges_the_shown_price(self):
+        for flag in (None,Mock()):
+            for wave in (1,10,20):
+                with self.subTest(steel=bool(flag),wave=wave), patch.object(game,"steel",flag):
+                    g = game.Game(42,wave)
+                    g.state = "shop"
+                    g.player.health = 50
+                    price = g.shop_price(3)
+                    g.rewards.coins = price-1
+                    game.purchase(g,3,Mock())
+                    self.assertEqual((g.rewards.coins,g.player.health),(price-1,50))
+                    g.rewards.coins = price
+                    game.purchase(g,3,Mock())
+                    self.assertEqual((g.rewards.coins,g.player.health),(0,80))
+                    self.assertEqual(price,{1:15,10:26,20:38}[wave] if flag else 15)
+
     def test_trim_caps_survive_both_sizes(self):
         art = SteelArt.__new__(SteelArt)
         art.entries = json.loads((ROOT/"manifest.json").read_bytes())["assets"]

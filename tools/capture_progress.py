@@ -1,4 +1,8 @@
-"""Capture a real startup frame using SDL's offscreen display."""
+"""Capture a real startup frame using SDL's offscreen display.
+
+The game is endless and no longer reaches a victory. --scene win stages the old
+wave 15 victory screen on purpose, to compare with the captures in docs/progress.
+"""
 import os
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
@@ -8,6 +12,8 @@ from pathlib import Path
 import sys
 import pygame
 import last_echo_game
+
+last_echo_game.save = lambda data: None  # Captures never touch the local profile.
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--seed", type=int, default=12345)
@@ -54,6 +60,7 @@ if args.scene == "win":
         game = await original_load(*args, **kwargs)
         game.enemies.clear()
         game.check_wave(1 / 60)
+        game.state = "won"  # Historical screen: no live rule sets this any more.
         return game
 
     last_echo_game.load_game_with_intro = load_win

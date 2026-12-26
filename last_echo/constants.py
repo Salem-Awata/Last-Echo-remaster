@@ -176,8 +176,7 @@ def steel_kill_coin_drops(wave):
     count = late_wave_count(wave)
     if wave < STEEL_WAVE_START:
         return count
-    raw = int(count * STEEL_COIN_DROP_PER_ENEMY + 0.5)
-    return max(STEEL_COIN_DROP_FLOOR, min(count, raw))
+    return max(STEEL_COIN_DROP_FLOOR, round(count * STEEL_COIN_DROP_PER_ENEMY))
 
 
 def steel_kill_drop_rate(wave):

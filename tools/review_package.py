@@ -27,6 +27,9 @@ CONTRACT = ROOT/"docs/review/C02/manifest_proposal.json"
 VIEWS = ["front_right", "rear_right", "front_left", "rear_left"]
 LAYERS = ["over", "behind", "over", "behind"]
 CHARACTERS = ("relay_tech",)
+# Bodies without sword strikes, spawn or revive. A lab that never plays those may ask for one
+# by name. Without that request their keys stay unknown and blocked.
+RANGED_CHARACTERS = ("longshot",)
 SECTORS = ("switchyard",)
 # Without these five the whole character falls back. The others would swap the actor
 # in the middle of play, so the character is held out of the playable choice.
@@ -95,8 +98,12 @@ def live_name(action):
     return action.removeprefix("capacitor_")
 
 
-def expected(key, live, contract):
+def expected(key, live, contract, ranged=()):
     """The sheet this key must match in layout, or None for an unknown ID."""
+    for name in ranged:
+        action = key.removeprefix(f"player/{name}_")
+        if action != key and action in CORE_ACTIONS:
+            return live["player/service_unit_"+action]
     if key in contract:
         return contract[key]
     for name in CHARACTERS:
@@ -397,9 +404,9 @@ def socket_text(review, limit=2):
     return "\n".join(lines)+"\n"
 
 
-def check(item, live, contract):
+def check(item, live, contract, ranged=()):
     e, key = item.entry, item.key
-    wanted = expected(key, live, contract)
+    wanted = expected(key, live, contract, ranged)
     if key in live:
         return ["this key is already live and cannot be replaced by a package"]
     if wanted is None:
@@ -429,8 +436,13 @@ def check(item, live, contract):
     return bad
 
 
-def review_packages(paths, scratch):
-    """Review explicitly named local packages. scratch receives copies out of ZIP files."""
+def review_packages(paths, scratch, ranged=()):
+    """Review explicitly named local packages. scratch receives copies out of ZIP files.
+
+    ranged names the characters of RANGED_CHARACTERS that the calling lab can show.
+    """
+    if not set(ranged) <= set(RANGED_CHARACTERS):
+        raise ValueError(f"not a ranged character: {ranged}")
     review, live, contract = Review(), live_entries(), contract_entries()
     for number, path in enumerate(map(Path, paths)):
         label, folder = path.name, path
@@ -452,7 +464,7 @@ def review_packages(paths, scratch):
                 else:
                     review.items[key] = Item(key, e, file.parent, shown)
     for item in review.items.values():
-        item.problems = check(item, live, contract)
+        item.problems = check(item, live, contract, ranged)
     return review
 
 

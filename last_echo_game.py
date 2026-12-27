@@ -39,6 +39,7 @@ from functools import lru_cache
 import asyncio
 import os
 from datetime import date
+from pathlib import Path
 import copy
 from collections import OrderedDict
 import math
@@ -71,6 +72,8 @@ from last_echo.npc_states import (npc_goal, update_attack_state, clear_view, ATT
 from last_echo import miniboss_attacks
 from last_echo import late_attacks, steel_tactics
 from last_echo.audio import Audio
+from last_echo import viewport
+from last_echo.viewport import pointer
 from last_echo.asset_visuals import scenery, islands, wood
 from last_echo.assets_config import DEATH_TIME, TOWER_RUIN, TOWER_ATTACK, STAIRS, ACTORS, ROSTERS, REGIONS, PAVING
 from last_echo.camera import Camera
@@ -353,6 +356,7 @@ class Game:
         self.echoes = []
         self.boost = False
         self.rewards = Rewards()
+        self.build = {}                 # Upgrade name to count, in the order taken.
         self.shop_options = []
         self.sold = None
         self.shop_bought = False
@@ -1054,6 +1058,7 @@ class Game:
         if attr == "max_health":
             self.heal_player(amount)
         self.rewards.dash_multiplier = 1/(1+self.player.recovery)
+        self.build[name] = self.build.get(name,0)+1
 
     def buy_shop_option(self, index):
         if self.state != "shop" or self.shop_bought or not 0 <= index < len(self.shop_options):
@@ -1298,6 +1303,9 @@ def set_background(seed):
     background = make_background(seed)
 
 
+APP_ICON = Path(__file__).resolve().parent/"assets/app_icon.png"
+
+
 def init_display(seed=0):
     """Create the window, clock, fonts and background exactly once.
 
@@ -1306,9 +1314,11 @@ def init_display(seed=0):
     tests and for web builds (Pygbag).
     """
     global steel, window, screen, clock, title_font, font, small_font, big_font, background
+    viewport.prepare()
     pygame.init()
-    window = pygame.display.set_mode((2*SCREEN_WIDTH,2*SCREEN_HEIGHT),
-        0 if sys.platform == "emscripten" else pygame.SCALED)
+    pygame.display.set_icon(pygame.image.load(str(APP_ICON)))
+    pygame.display.set_caption("Last Echo")
+    window = viewport.open_window((SCREEN_WIDTH,SCREEN_HEIGHT))
     screen = pygame.Surface((SCREEN_WIDTH,SCREEN_HEIGHT)).convert()
     steel = None
     if os.environ.get("LAST_ECHO_ART") == "steel":
@@ -2108,7 +2118,39 @@ def label(text,x,y,color=TEXT,face=None):
     screen.blit(image,image.get_rect(center=(x,y)))
 
 
+def left(text,x,y,color=TEXT,big=False):
+    """Text that starts at x."""
+    label(text,x+len(str(text))*(6 if big else 3),y,color,font if big else small_font)
+
+
+def right(text,x,y,color=TEXT,big=False):
+    """Text that ends at x."""
+    label(text,x-len(str(text))*(6 if big else 3),y,color,font if big else small_font)
+
+
+MUTED = (135,167,184)
+AMBER = (255,213,121)
+MINT = (104,214,161)
+
+
+@lru_cache(8)
+def shade_plane(alpha):
+    plane = pygame.Surface((SCREEN_WIDTH,SCREEN_HEIGHT))
+    plane.fill((8,13,22))
+    plane.set_alpha(alpha)
+    return plane
+
+
+def dim(alpha=170):
+    """Push the world back, so a menu is the only thing to read."""
+    screen.blit(shade_plane(alpha),(0,0))
+
+
 def shop_buttons():
+    if steel:
+        return [pygame.Rect(40+190*i,54,180,156) for i in range(3)] + [
+            pygame.Rect(40,222,275,44),pygame.Rect(325,222,275,44),
+            pygame.Rect(40,272,180,24),pygame.Rect(230,272,370,24)]
     return [pygame.Rect(61+174*i,119,170,95) for i in range(3)] + [
         pygame.Rect(61,235,257,61),pygame.Rect(322,235,257,61),
         pygame.Rect(61,306,169,30),pygame.Rect(234,306,345,30)]
@@ -2141,6 +2183,9 @@ def purchase(g,i,audio):
 
 def reward_cards(game):
     count = len(game.boss_reward)
+    if steel:
+        first = SCREEN_WIDTH//2-(190*count-10)//2
+        return [pygame.Rect(first+190*i,84,180,156) for i in range(count)]
     left = 320-(174*count-4)//2
     return [pygame.Rect(left+174*i,150,170,104) for i in range(count)]
 
@@ -2149,29 +2194,106 @@ def choose_reward(game,index,audio):
     audio.play("level" if game.take_boss_reward(index) else "hit")
 
 
+def card_text(game,name):
+    """What a card says: title, desc, and optional tag, note and icon."""
+    describe = getattr(game,"card",None)
+    return describe(name) if describe else {"title":name,"desc":PERKS[name][2]}
+
+
+def owned_count(game,name):
+    return (getattr(game,"build",None) or {}).get(name,0)
+
+
+def draw_choice(game,rect,state,key,card,rarity=None,price="",tone=AMBER,owned=0):
+    """One large upgrade card. The picture and the effect come first, then the price."""
+    faded = state in ("locked","sold")
+    ink = MUTED if faded else TEXT
+    steel.card(screen,rect,state,rarity)
+    steel.keycap(screen,(rect.left+16,rect.top+16),key)
+    x,y = rect.centerx,rect.top
+    if rarity:
+        label(rarity.upper(),x,y+16,{"rare":CYAN,"legendary":AMBER}.get(rarity,MUTED))
+    steel.icon(screen,card.get("icon") or card["title"].lower(),(x,y+46),2,faded)
+    label(card["title"].upper(),x,y+77,ink if faded else CYAN,font)
+    label(card["desc"],x,y+96,ink)
+    if card.get("links") and not faded:
+        # This card completes a combination: the most important line in the shop.
+        screen.fill(MINT,(rect.left+8,y+104,rect.width-16,14))
+        label(card["note"],x,y+111,INK)
+    elif card.get("note"):
+        label(card["note"],x,y+111,MUTED)
+    elif card.get("tag"):
+        label(card["tag"],x,y+111,MUTED)
+    if owned:
+        right(f"HAVE {owned}",rect.right-10,y+128,MUTED)
+    label(price,x,y+140,MUTED if faded and state!="sold" else tone)
+
+
+def draw_build(game,x,y,width,rows=1):
+    """The upgrades of this run as one strip of icons with counts."""
+    build = getattr(game,"build",None) or {}
+    if not build:
+        left("No upgrades yet",x,y+10,MUTED)
+        return
+    per_row = width//30
+    names = list(build)[:per_row*rows]
+    for i,name in enumerate(names):
+        u,v = x+30*(i%per_row),y+24*(i//per_row)
+        steel.icon(screen,card_text(game,name).get("icon") or name.lower(),(u+8,v+10))
+        if build[name]>1:
+            left(f"{build[name]}",u+18,v+15,AMBER)
+
+
+def active_combos(game):
+    """Finished combinations first, then the ones closest to done."""
+    combos = getattr(game,"combos",None)
+    rows = list(combos()) if combos else []
+    return sorted(rows,key=lambda c:(len(c["need"]),-len(c["have"]),c["name"]))
+
+
+def draw_combo(combo,x,y):
+    """One combination: a lamp for each part, its name and what is still missing."""
+    parts = len(combo["have"])+len(combo["need"])
+    for i in range(parts):
+        screen.fill(MINT if i<len(combo["have"]) else (53,76,99),(x+7*i,y-3,5,6))
+    text = combo["name"].upper()
+    if combo["need"]:
+        text += " / NEEDS "+" + ".join(combo["need"]).upper()
+    left(text,x+7*parts+6,y,MUTED if combo["need"] else MINT)
+
+
+def draw_run_strip(game):
+    """Bottom of the shop and reward screens: what this run is made of."""
+    y = SCREEN_HEIGHT-56
+    screen.fill((53,76,99),(40,y,560,1))
+    left("YOUR BUILD",40,y+12,CYAN)
+    draw_build(game,40,y+20,300 if getattr(game,"combos",None) else 560)
+    started = [combo for combo in active_combos(game) if combo["have"]]
+    for i,combo in enumerate(started[:3]):
+        draw_combo(combo,360,y+12+14*i)
+
+
 def draw_boss_reward(game):
     """Steel only. Uses the existing revive icon until the Echo Core art lands."""
-    steel.panel(screen,pygame.Rect(48,84,544,204))
-    label("BOSS DOWN / CHOOSE ONE",320,110,CYAN,font)
+    dim(200)
+    label("BOSS DEFEATED",320,34,CYAN,font)
+    label("Take one reward",320,58,TEXT)
     level = game.level
     for i,(rect,(kind,value)) in enumerate(zip(reward_cards(game),game.boss_reward)):
         locked = not game.can_take_boss_reward(i)
-        steel.card(screen,rect,shop_card_state(False,locked,rect.collidepoint(pointer()),False),None)
-        steel.keycap(screen,(rect.left+16,rect.top+16),str(i+1))
-        x,y = rect.centerx,rect.top
-        title,desc,status = {
-            "core": ("ECHO CORE","Revive once at half HP",f"HELD {game.player.revive} / {level.max_cores}"),
-            "upgrade": (str(value).upper(),PERKS[value][2] if kind=="upgrade" else "","FREE"),
-            "coins": ("SALVAGE",f"+{value} coins","FREE")}[kind]
-        if kind == "coins":
-            steel.marker(screen,"ui/hud_symbols","coin",(x,y+22))
+        state = shop_card_state(False,locked,rect.collidepoint(pointer()),False)
+        if kind=="core":
+            card = {"title":"Echo Core","desc":"Revive once at half HP","icon":"phoenix",
+                    "tag":f"HELD {game.player.revive} / {level.max_cores}"}
+        elif kind=="coins":
+            card = {"title":"Salvage","desc":f"+{value} coins","icon":"toll"}
         else:
-            steel.blit(screen,"icons/"+("phoenix" if kind=="core" else value.lower()),(x,y+22))
-        ink = (135,167,184) if locked else TEXT
-        label(title,x,y+45,ink if locked else CYAN)
-        label(desc,x,y+63,ink)
-        label("FULL" if locked else status,x,y+84,ink if locked else (255,213,121))
-    label("PRESS 1-3 OR CLICK" if len(game.boss_reward)==3 else "PRESS 1-2 OR CLICK",320,271)
+            card = card_text(game,value)
+        rarity = RARITY[WEIGHTS[value]].lower() if kind=="upgrade" else None
+        draw_choice(game,rect,state,str(i+1),card,rarity,"FULL" if locked else "FREE",MINT,
+                    owned_count(game,value) if kind=="upgrade" else 0)
+    label("PRESS 1-3 OR CLICK" if len(game.boss_reward)==3 else "PRESS 1-2 OR CLICK",320,262,MUTED)
+    draw_run_strip(game)
 
 
 def shop_card_state(sold,locked,hover,denied):
@@ -2185,32 +2307,21 @@ def shop_card_state(sold,locked,hover,denied):
 
 
 def draw_shop(game):
-    draw_panel = steel.panel if steel else panel
-    draw_button = steel.button if steel else button
-    face = steel.fonts[1] if steel else small_font
-    draw_panel(screen,pygame.Rect(48,64,544,284))
     if steel:
-        steel.blit(screen,"ui/menu_plates",(320,151),i=5,area=(0,0,320,36))
-    label("CHOOSE ONE",320 if steel else 144,86,CYAN,font)
-    label(f"{game.rewards.coins} COINS",520,85,(255,213,121) if steel else GOLD)
+        return draw_steel_shop(game)
+    panel(screen,pygame.Rect(48,64,544,284))
+    label("CHOOSE ONE",144,86,CYAN,font)
+    label(f"{game.rewards.coins} COINS",520,85,GOLD)
     label("SECTOR UPGRADES",111,106)
     label("SERVICE BAY",98,225)
     cards=game.shop_options+["Repair","Overclock"]
     for i,rect in enumerate(shop_buttons()):
         denied,when=getattr(game,"denied",(-1,0))
         age=pygame.time.get_ticks()-when
-        rejecting = denied==i and age<250
-        if rejecting:
+        if denied==i and age<250:
             rect.x+=round(3*math.sin(age*.12))
         if i>=5:
-            if steel:
-                reroll_price = game.reroll_price()
-                disabled = i==5 and (game.shop_bought or game.rewards.coins<reroll_price)
-                draw_button(screen,rect,
-                            f"R  REROLL / {reroll_price} COINS" if i==5 else "ENTER  CONTINUE",face,
-                            command="reroll" if i==5 else "continue",disabled=disabled)
-            else:
-                draw_button(screen,rect,"R  REROLL / 5 COINS" if i==5 else "ENTER  CONTINUE >",face)
+            button(screen,rect,"R  REROLL / 5 COINS" if i==5 else "ENTER  CONTINUE >",small_font)
             continue
         key=cards[i]
         price = game.shop_price(i)
@@ -2219,27 +2330,13 @@ def draw_shop(game):
         locked=sold or spent or (i<3 and game.shop_bought) or game.rewards.coins<price or (i==3 and game.player.health>=game.player.max_health)
         accent=STEEL if locked else CYAN
         ink=STEEL if locked else TEXT
-        if steel:
-            state = shop_card_state(sold,locked,rect.collidepoint(pointer()),rejecting)
-            rarity = RARITY[WEIGHTS[key]].lower() if i<3 else None
-            steel.card(screen,rect,state,rarity)
-            cap = (rect.left+16,rect.top+16) if i<3 else (rect.left+44,rect.top+29)
-            steel.keycap(screen,cap,"123HB"[i])
-            if rarity:
-                label(rarity.upper(),rect.right-37,rect.top+18,(170,202,210))
-            if locked:
-                accent = ink = (135,167,184)
-        else:
-            draw_panel(screen,rect)
-            if not locked and rect.collidepoint(pointer()):
-                pygame.draw.rect(screen,CYAN,rect,1)
+        panel(screen,rect)
+        if not locked and rect.collidepoint(pointer()):
+            pygame.draw.rect(screen,CYAN,rect,1)
         x,y=rect.centerx,rect.top
         pos = (x if i<3 else rect.left+22, y+18 if i<3 else y+29)
-        if steel:
-            steel.blit(screen,"icons/"+key.lower(),pos)
-        else:
-            screen.blit(icon(key,accent),(pos[0]-8,pos[1]-8))
-        label(key.upper() if steel else "123HB"[i]+" / "+key,x,y+(39 if i<3 else 14),accent)
+        screen.blit(icon(key,accent),(pos[0]-8,pos[1]-8))
+        label("123HB"[i]+" / "+key,x,y+(39 if i<3 else 14),accent)
         desc=PERKS[key][2] if i<3 else ("Heal 30 HP" if i==3 else "+6 damage next sector")
         label(desc,x,y+(57 if i<3 else 29),ink)
         status = f"{price} COINS"
@@ -2251,22 +2348,64 @@ def draw_shop(game):
             status += " / FULL HP"
         elif game.rewards.coins<price:
             status += " / NEED "+str(price-game.rewards.coins)
-        if steel:
-            if locked and i<3 and not sold:
-                status = "LOCKED"
-            color = (104,214,161) if sold else (135,167,184) if locked else (255,213,121)
-        else:
-            color = STEEL if locked else GOLD
-        label(status,x,y+(77 if i<3 else 46),color)
+        label(status,x,y+(77 if i<3 else 46),STEEL if locked else GOLD)
 
 
-def pointer():
-    return tuple(v//2 for v in pygame.mouse.get_pos())
+def draw_steel_shop(game):
+    dim(200)
+    coins = game.rewards.coins
+    left("CHOOSE ONE UPGRADE",40,28,CYAN,True)
+    steel.marker(screen,"ui/hud_symbols","coin",(588-12*len(str(coins)),28))
+    right(coins,600,28,AMBER,True)
+    denied,when = getattr(game,"denied",(-1,0))
+    age = pygame.time.get_ticks()-when
+    for i,rect in enumerate(shop_buttons()):
+        rejecting = denied==i and age<250
+        if rejecting:
+            rect.x += round(3*math.sin(age*.12))
+        if i==5:
+            price = game.reroll_price()
+            steel.button(screen,rect,f"R  REROLL / {price} COINS",steel.fonts[1],command="reroll",
+                         disabled=game.shop_bought or coins<price)
+            continue
+        if i==6:
+            steel.button(screen,rect,f"ENTER  START WAVE {game.wave+1}",steel.fonts[1],
+                         command="continue",selected=game.shop_bought)
+            continue
+        price = game.shop_price(i)
+        hurt = game.player.health<game.player.max_health
+        sold = (i<3 and game.shop_bought and game.sold==i) or (i==4 and game.boost)
+        spent = i==3 and game.repairs_left()==0
+        locked = (sold or spent or (i<3 and game.shop_bought) or coins<price or (i==3 and not hurt))
+        state = shop_card_state(sold,locked,rect.collidepoint(pointer()),rejecting)
+        status = f"{price} COINS" if price else "FREE"
+        if sold:
+            status = "INSTALLED" if i<3 else "ACTIVE"
+        elif spent:
+            status = "NO REPAIRS LEFT"
+        elif i<3 and game.shop_bought:
+            status = "ONE PER SHOP"
+        elif i==3 and not hurt:
+            status += " / FULL HP"
+        elif coins<price:
+            status += f" / NEED {price-coins}"
+        tone = MINT if sold else MUTED if locked else AMBER
+        if i<3:
+            name = game.shop_options[i]
+            draw_choice(game,rect,state,"123"[i],card_text(game,name),
+                        RARITY[WEIGHTS[name]].lower(),status,tone,owned_count(game,name))
+            continue
+        steel.card(screen,rect,state,None)
+        steel.keycap(screen,(rect.left+18,rect.centery),"HB"[i-3])
+        steel.icon(screen,("repair","overclock")[i-3],(rect.left+44,rect.centery),1,locked)
+        left(("REPAIR / +30 HP","OVERCLOCK / +6 DAMAGE NEXT WAVE")[i-3],rect.left+60,rect.top+15,
+             MUTED if locked else CYAN)
+        left(status,rect.left+60,rect.top+30,tone)
+    draw_run_strip(game)
 
 
 def present():
-    pygame.transform.scale(screen,window.get_size(),window)
-    pygame.display.flip()
+    viewport.show(screen,window)
 
 
 def draw_hitboxes(render_map, game, cam):
@@ -2302,87 +2441,171 @@ def draw_hitboxes(render_map, game, cam):
     pygame.draw.line(screen,CYAN,start,(end[0],end[1]+cam.zoomed_half_height),1)
 
 
-def draw_instruments(game,render_map):
+def draw_banner(game,render_map,age):
+    """Two seconds at the start of a wave: where you are and what is different."""
+    fade = min(1,age*5,(2.4-age)*3)
+    strip = shade_plane(150).copy()
+    strip.set_alpha(round(190*fade))
+    screen.blit(strip,(0,72),(0,0,SCREEN_WIDTH,46))
+    if fade<.6:
+        return
+    label(f"WAVE {game.wave} / {sector_name(render_map).upper()}",320,88,CYAN,font)
+    modifier = getattr(game,"wave_modifier",None)
+    boss = next((e for e in game.enemies if e.kind=="architect" or e.miniboss),None)
+    if boss:
+        text = f"{'ARCHITECT' if boss.kind=='architect' else 'MINIBOSS '+boss.kind.upper()} INCOMING"
+        label(text,320,107,ALARM)
+    else:
+        label(STEEL_MODIFIER_LABELS[modifier] if modifier else "Destroy every machine",320,107,TEXT)
+
+
+def sector_name(render_map):
+    return getattr(steel,"world_name",None) or BIOMES[render_map.biome]["name"]
+
+
+def draw_pointers(game,cam):
+    """Red arrows on the screen edge for the last machines you can't see."""
+    active = game.active_enemies
+    if not 0<len(active)<=6:
+        return
     p = game.player
+    for enemy in sorted(active,key=lambda e:math.dist((e.x,e.y),(p.x,p.y)))[:3]:
+        x,y = actor_foot_anchor(enemy,cam)
+        y -= 16*cam.zoom
+        if 0<=x<=SCREEN_WIDTH and 0<=y<=SCREEN_HEIGHT:
+            continue
+        cx,cy = SCREEN_WIDTH/2,SCREEN_HEIGHT/2
+        dx,dy = x-cx,y-cy
+        k = min((cx-22)/max(1,abs(dx)),(cy-58)/max(1,abs(dy)))
+        u,v = cx+dx*k,cy+dy*k
+        n = math.hypot(dx,dy)
+        dx,dy = dx/n,dy/n
+        for size,color in ((9,INK),(6,ALARM)):
+            pygame.draw.polygon(screen,color,[(u+dx*size*1.7,v+dy*size*1.7),
+                (u-dx*size*.7-dy*size,v-dy*size*.7+dx*size),
+                (u-dx*size*.7+dy*size,v-dy*size*.7-dx*size)])
+
+
+@lru_cache(4)
+def danger_frame(level):
+    frame = pygame.Surface((SCREEN_WIDTH,SCREEN_HEIGHT),pygame.SRCALPHA)
+    for i in range(14):
+        pygame.draw.rect(frame,(231,66,74,(14-i)*(3+2*level)),(i,i,SCREEN_WIDTH-2*i,SCREEN_HEIGHT-2*i),1)
+    return frame
+
+
+def draw_ammo(game,cam):
+    """Shells in the corner, and a reload bar where the player is looking."""
+    size,loading = game.spec.shells,game.gun.loading
+    width = 13*size+38
+    x,y = SCREEN_WIDTH-8-width,SCREEN_HEIGHT-32
+    steel.bezel(screen,(x,y,width,24),"hint")
+    steel.keycap(screen,(x+15,y+12),"R")
+    for i in range(size):
+        screen.fill(AMBER if i<game.gun.shells else (53,76,99),(x+30+13*i,y+6,9,12))
+    if loading is not None:
+        done = max(0,min(1,1-loading/game.spec.reload))
+        u,v = actor_foot_anchor(game.player,cam)
+        screen.fill(INK,(u-17,v+8,34,5))
+        screen.fill(AMBER,(u-16,v+9,round(32*done),3))
+
+
+def draw_instruments(game,render_map,cam=None):
+    p = game.player
+    playing = game.state=="playing"
     def symbol(name,x,y):
         steel.marker(screen,"ui/hud_symbols",name,(x,y))
 
-    steel.bezel(screen,(8,8,194,58),"vitals")
-    symbol("hp",22,21)
-    symbol("dash",22,37)
-    steel.meter(screen,"hp",(34,16,94,10),p.health/p.max_health)
+    low = 0 < p.health <= p.max_health*.25
+    if low and playing:
+        screen.blit(danger_frame(int(p.clock*3)%2),(0,0))
+
+    # You: health, dash, coins and what protects you.
+    steel.bezel(screen,(8,8,176,40),"vitals")
+    symbol("hp",20,20)
+    steel.meter(screen,"hp",(32,15,100,10),p.health/p.max_health)
+    label(health_text(p.health,p.max_health),158,20,ALARM if low else TEXT)
+    symbol("dash",20,36)
     ready = 1-p.dash_cooldown/(DASH_COOLDOWN*game.rewards.dash_multiplier)
-    steel.meter(screen,"dash",(34,32,94,10),ready)
-    label(health_text(p.health,p.max_health),164,21)
-    if 0 < p.health <= p.max_health*.2:
-        pygame.draw.rect(screen,ALARM,(32,14,98,14),1)
-    label("READY" if ready>=1 else f"{math.ceil(p.dash_cooldown*10)/10:.1f}s",164,37,CYAN)
-    symbol("coin",22,53)
-    label(game.rewards.coins,53,53,(255,213,121))
-    symbol("threat",110,53)
-    label(f"THREAT {game.threat}",152,53)
-
-    steel.bezel(screen,(211,8,218,43),"wave")
-    symbol("wave",224,22)
-    label(f"WAVE {game.wave}",277,22,TEXT,font)
-    symbol("remaining",330,22)
-    count = len(game.enemies)
-    label(f"{count} LEFT",381,22,TEXT,font if count<100 else small_font)
-    if render_map:
-        place = BIOMES[render_map.biome]["name"]
-        if game.level.key != DEFAULT_DIFFICULTY:
-            place += f" / {game.level.label}"
-        label(place,320,41,TEXT)
-
-    steel.bezel(screen,(438,8,194,43),"score")
-    symbol("score",452,20)
-    label(f"SCORE {game.score}",503,20)
-    symbol("streak",563,20)
-    label(f"X{1+max(0,game.streak-1)/10:.1f}",599,20)
+    steel.meter(screen,"dash",(32,33,100,6),ready)
+    label("DASH" if ready>=1 else f"{math.ceil(p.dash_cooldown*10)/10:.1f}s",158,36,CYAN if ready>=1 else MUTED)
+    coins = str(game.rewards.coins)
+    steel.bezel(screen,(8,51,30+6*len(coins),18),"hint")
+    symbol("coin",19,60)
+    left(coins,30,60,AMBER)
     chips = [name for name,active in (("boost",game.boost),("revival",p.revive),
              ("shield",p.armor),("flawless",game.clean)) if active]
-    if p.combo_step in (1,2) and (p.attack_time or p.combo_timer):
-        chips.append(f"combo_{p.combo_step}")
-    for i,name in enumerate(chips):
-        steel.marker(screen,"ui/status_chips",name,(452+i*18,38))
-    if p.revive>1:
-        label(f"CORES X{p.revive}",596,38,CYAN)
+    x = 52+6*len(coins)
+    for name in chips:
+        steel.marker(screen,"ui/status_chips",name,(x,60))
+        x += 16
+        if name=="revival" and p.revive>1:
+            left(f"X{p.revive}",x-8,60,MINT)
+            x += 14
 
-    modifier = getattr(game,"wave_modifier",None)
-    miniboss = next((e for e in game.enemies if getattr(e,"miniboss",False)),None)
-    if miniboss:
-        steel.bezel(screen,(8,352,180,40),"hint")
-        label(f"MINIBOSS / {miniboss.kind.upper()}",98,372,ALARM)
-    elif modifier:
-        steel.bezel(screen,(8,352,180,40),"hint")
-        label(STEEL_MODIFIER_LABELS[modifier],98,372,CYAN)
-    boss = next((e for e in game.enemies if e.kind=="architect"),None)
+    # The goal of this wave.
+    count = len(game.enemies)
+    steel.bezel(screen,(250,8,140,36),"wave")
+    label(f"WAVE {game.wave}",320,19,TEXT,font)
+    label(f"{count} LEFT" if count else "WAVE CLEARED",320,35,TEXT if count else MINT)
+    if game.level.key != DEFAULT_DIFFICULTY:
+        label(game.level.label.upper(),320,51,MUTED)
+
+    # Score, streak and the build of this run.
+    score = f"{game.score}"
+    steel.bezel(screen,(SCREEN_WIDTH-128,8,120,20),"score")
+    symbol("score",SCREEN_WIDTH-116,18)
+    left(score,SCREEN_WIDTH-106,18)
+    if game.streak>1:
+        right(f"X{1+(game.streak-1)/10:.1f}",SCREEN_WIDTH-14,18,AMBER)
+    build = getattr(game,"build",None) or {}
+    for i,name in enumerate(list(build)[:18]):
+        u,v = SCREEN_WIDTH-18-20*(i%6),42+20*(i//6)
+        screen.fill((12,20,33),(u-9,v-9,18,18))
+        steel.icon(screen,card_text(game,name).get("icon") or name.lower(),(u,v))
+        if build[name]>1:
+            screen.fill((12,20,33),(u+2,v+1,7,8))
+            label(build[name],u+6,v+5,AMBER)
+
+    if not playing:
+        return
+    boss = next((e for e in game.enemies if e.kind=="architect"),None) or next(
+        (e for e in game.enemies if getattr(e,"miniboss",False)),None)
+    bottom = SCREEN_HEIGHT
     if boss:
-        steel.bezel(screen,(197,352,246,40),"boss")
-        symbol("boss",215,364)
-        title = "ELITE ARCHITECT" if boss.elite else "ARCHITECT"
-        label(f"{title} / PHASE {architect_phase(boss.health,boss.max_health)}",320,364)
-        steel.meter(screen,"boss",(208,375,224,10),boss.health/boss.max_health)
+        steel.bezel(screen,(180,bottom-38,280,30),"boss")
+        symbol("boss",194,bottom-29)
+        if boss.kind=="architect":
+            title = "ELITE ARCHITECT" if boss.elite else "ARCHITECT"
+            title += f" / PHASE {architect_phase(boss.health,boss.max_health)}"
+        else:
+            title = f"MINIBOSS / {boss.kind.upper()}"
+        label(title,320,bottom-29)
+        steel.meter(screen,"boss",(190,bottom-20,260,6),boss.health/boss.max_health)
     elif game.wave==1:
-        steel.bezel(screen,(8,366,460,26),"hint")
-        for cap,x in (("group",24),("mouse_l",115),("mouse_r",218)):
-            steel.marker(screen,"ui/input_caps",cap,(x,379))
-        label("WASD MOVE",65,379)
-        label("HOLD TO FIRE" if LEGACY_PULSE_ENABLED else "HOLD TO SLASH",168,379)
-        label("/ SPACE DASH",268,379)
-        steel.marker(screen,"ui/commands","map",(325,379))
-        label("M MAP",355,379)
-        steel.marker(screen,"ui/commands","pause",(391,379))
-        label("ESC PAUSE",431,379)
-    if game.wave_break and game.state=="playing":
-        label("WAVE CLEARED",320,60,CYAN)
+        gun = hasattr(game,"gun")
+        steel.bezel(screen,(8,bottom-32,392,24),"hint")
+        for cap,x in (("group",24),("mouse_l",108),("mouse_r",218)):
+            steel.marker(screen,"ui/input_caps",cap,(x,bottom-20))
+        left("WASD MOVE",36,bottom-20)
+        left("HOLD TO FIRE" if gun or LEGACY_PULSE_ENABLED else "HOLD TO SLASH",120,bottom-20)
+        left("OR SPACE: DASH",230,bottom-20)
+        steel.marker(screen,"ui/commands","map",(334,bottom-20))
+        left("M MAP",346,bottom-20)
+    if cam is not None:
+        if hasattr(game,"gun"):
+            draw_ammo(game,cam)
+        draw_pointers(game,cam)
+    age = p.clock-game.started
+    if render_map and age<2.4 and count:
+        draw_banner(game,render_map,age)
     if p.revive_guard:
-        label("ECHO CORE USED / PROTECTED",320,76,CYAN,font)
+        label("ECHO CORE USED / PROTECTED",320,130,CYAN,font)
 
 
 def draw_hud(game,render_map=None,cam=None):
     if steel:
-        return draw_instruments(game,render_map)
+        return draw_instruments(game,render_map,cam)
     p=game.player
     draw_panel = panel
     draw_panel(screen,pygame.Rect(8,8,183,58))
@@ -2413,21 +2636,19 @@ def draw_hud(game,render_map=None,cam=None):
         label("WAVE CLEARED",320,60,CYAN)
 
 
-def toggle_fullscreen():
-    if sys.platform == "emscripten":
-        from platform import window as web
-        if web.document.fullscreenElement:
-            web.document.exitFullscreen()
-        else:
-            web.document.documentElement.requestFullscreen()
-    else:
-        pygame.display.toggle_fullscreen()
+SETTINGS = ("VOLUME","SHAKE","EFFECTS")
 
 
 def menu_buttons(kind):
-    if kind == "title" and steel:
-        return [(pygame.Rect(255, 186 + i * 19, 130, 18), n)
-                for i, n in enumerate(("PLAY", "LEVEL", "FULLSCREEN", "QUIT"))]
+    if steel:
+        names,x,y,w = {
+            "title": (("PLAY","LEVEL","FULLSCREEN","QUIT"),40,190,170),
+            "pause": (("RESUME",*SETTINGS,"FULLSCREEN","MAIN MENU"),40,86,190),
+            "gameover": (("RETRY","MAIN MENU"),40,SCREEN_HEIGHT-68,170),
+            "win": (("RESTART","MAIN MENU"),40,SCREEN_HEIGHT-68,170)}[kind]
+        if viewport.WEB:
+            names = [n for n in names if n!="QUIT"]
+        return [(pygame.Rect(x,y+27*i,w,23),n) for i,n in enumerate(names)]
     if kind == "title":
         return [(pygame.Rect(255, 190 + i * 24, 130, 21), n)
                 for i, n in enumerate(("PLAY", "FULLSCREEN", "QUIT"))]
@@ -2437,26 +2658,19 @@ def menu_buttons(kind):
             for i, label in enumerate(labels)]
 
 
-def draw_menu(kind, game, player_name="", level=DEFAULT_DIFFICULTY):
+def draw_menu(kind, game, player_name="", level=DEFAULT_DIFFICULTY, selected=0):
     if steel:
-        steel.marker(screen,"ui/menu_plates",{"gameover":"defeat","win":"victory"}.get(kind,kind),(320,184))
-    else:
-        panel(screen, pygame.Rect(165, 102, 310, 161))
+        return draw_steel_menu(kind,game,player_name,level,selected)
+    panel(screen, pygame.Rect(165, 102, 310, 161))
     title = {"title": "LAST ECHO", "pause": "PAUSED", "gameover": "GAME OVER",
              "win": "VICTORY"}[kind]
-    if steel and kind=="title":
-        steel.blit(screen,"ui/title_logo",(320,122))
-    elif steel:
-        label(title,320,123,TEXT,font)
-    else:
-        image = text_image(big_font, title, TEXT)
-        screen.blit(image, image.get_rect(center=(320, 123)))
+    image = text_image(big_font, title, TEXT)
+    screen.blit(image, image.get_rect(center=(320, 123)))
     detail = {"title": "ENTER  Random    F1  Daily    F2  Fixed 42", "pause": "PAUSED",
-              "gameover": f"WAVE {game.wave}   SCORE {game.score}" + (
-                  f"   {game.level.label}" if steel else ""),
+              "gameover": f"WAVE {game.wave}   SCORE {game.score}",
               "win": f"WAVE {game.wave} COMPLETE   SCORE {game.score}   COINS {game.rewards.coins}"}[kind]
     image = text_image(small_font, detail, CYAN)
-    screen.blit(image, image.get_rect(center=(320, 159 if steel else 149)))
+    screen.blit(image, image.get_rect(center=(320, 149)))
     if kind in ("win","gameover"):
         for i,(name,value) in enumerate(game.breakdown.items()):
             screen.blit(text_image(small_font,f"{name.upper()}   {value}",GUARD),(6,110+i*17))
@@ -2464,35 +2678,127 @@ def draw_menu(kind, game, player_name="", level=DEFAULT_DIFFICULTY):
         # are read compatibly, but seeds are never shown or saved anymore.
         screen.blit(text_image(small_font,"LOCAL LEADERBOARD",CYAN),(470,90))
         for i,entry in enumerate(game.board):
-            row = f"{i+1:>2}. {entry['name']:<12} {entry['score']:>6}"
-            if steel and entry.get("level") in DIFFICULTIES:
-                row += {"easy":" E","normal":" N","hard":" H","hardcore":" HC"}[entry["level"]]
-            screen.blit(text_image(small_font,row,TEXT),(470,110+i*15))
+            screen.blit(text_image(small_font,f"{i+1:>2}. {entry['name']:<12} {entry['score']:>6}",TEXT),(470,110+i*15))
     if kind == "title":
         box = pygame.Rect(225, 166, 190, 18)
         pygame.draw.rect(screen, (13, 30, 46), box)
         pygame.draw.rect(screen, CYAN, box, 1)
         label(player_name + "_" if player_name else "ENTER YOUR NAME", box.centerx, box.centery)
     for rect, name in menu_buttons(kind):
-        if steel:
-            command = "menu" if name=="MAIN MENU" else name.lower()
-            if name in ("FULLSCREEN","LEVEL"):
-                command = None
-            if name == "LEVEL":
-                name = f"< {difficulty(level).label} >"
-            steel.button(screen,rect,name,steel.fonts[1],command=command)
-        else:
-            button(screen,rect,name,font)
+        button(screen,rect,name,font)
 
 
-def draw_steel_options(volume,shake,quality,debug_metrics=False):
-    steel.panel(screen,pygame.Rect(142,275,356,48))
-    for x,command,text in ((158,"sound",f"V VOL {volume:.0%}"),
-                           (264,"shake","S SHAKE "+("ON" if shake else "OFF")),
-                           (374,"effects","F4 EFFECTS "+("ON" if quality else "OFF"))):
-        steel.marker(screen,"ui/commands",command,(x,289))
-        label(text,x+14+3*len(text),289)
-    label(f"F3 Metrics {'ON' if debug_metrics else 'OFF'}    F1 Range    F2 State",320,309)
+def draw_menu_buttons(kind,level,selected,texts=None):
+    commands = {"MAIN MENU":"menu","VOLUME":"sound","SHAKE":"shake","EFFECTS":"effects",
+                "LEVEL":None,"FULLSCREEN":None}
+    for i,(rect,name) in enumerate(menu_buttons(kind)):
+        text = name
+        if name=="LEVEL":
+            text = f"< {difficulty(level).label} >"
+        steel.button(screen,rect,(texts or {}).get(name,text),steel.fonts[1],selected=i==selected,
+                     command=commands.get(name,name.lower()))
+
+
+@lru_cache(2)
+def title_stage(art):
+    """The platform and the machine waiting behind the hero. Drawn once."""
+    plane = pygame.Surface((SCREEN_WIDTH,SCREEN_HEIGHT),pygame.SRCALPHA)
+    x,y = 470,236
+    boss = pygame.transform.scale_by(art.cells["boss/architect_idle",2,0,0],2)
+    boss.fill((58,74,98,255),special_flags=pygame.BLEND_RGBA_MULT)
+    u,v = art.entries["boss/architect_idle"]["pivot"]
+    plane.blit(boss,(x-4*u,y-4*v+8))
+    for row in range(5):
+        for col in range(5):
+            art.blit(plane,"world/tread",(x+(col-row)*48,y+(col+row-3)*24),2,(3*col+row)%5)
+    return plane
+
+
+def draw_title(game,player_name,level,selected):
+    clock_now = pygame.time.get_ticks()/1000
+    background.draw(screen,seconds=clock_now,biome="cold")
+    dim(70)
+    screen.blit(title_stage(steel),(0,0))
+    hero = pygame.Surface((160,160),pygame.SRCALPHA)
+    pose = copy.copy(game.player)
+    pose.attack_time = pose.dash_time = pose.visual_hurt = 0
+    pose.visual_motion,pose.visual_move_requested = (0,0),False
+    pose.aim_x,pose.aim_y,pose.clock = 1.,0.,clock_now
+    steel.age = clock_now           # The arrival animation belongs to the run, not the title.
+    steel.player(hero,pose,(80,120),2,None)
+    hero = pygame.transform.scale_by(hero,2)
+    screen.blit(hero,(470-160,236-240+20))
+    screen.blit(steel.enlarged("ui/title_logo",2),(32,28))
+    left("NAME",40,170,MUTED)
+    left(player_name+"_",70,170,TEXT if player_name else CYAN)
+    draw_menu_buttons("title",level,selected)
+    left("F1 DAILY RUN   F2 PRACTICE RUN",40,SCREEN_HEIGHT-28,MUTED)
+
+
+def draw_summary(kind,game,level):
+    """End of a run: how far, what it was made of, and the way back in."""
+    won = kind=="win"
+    left("VICTORY" if won else "SIGNAL LOST",40,38,MINT if won else ALARM,True)
+    left(f"WAVE {game.wave}",40,66,TEXT,True)
+    left(f"SCORE {game.score}",136,66,AMBER,True)
+    left(game.level.label.upper(),40,86,MUTED)
+    left("SCORE FROM",40,112,CYAN)
+    for i,(name,value) in enumerate(game.breakdown.items()):
+        left(name.upper(),40,128+14*i,MUTED)
+        right(value,150,128+14*i)
+    left("YOUR BUILD",200,112,CYAN)
+    draw_build(game,200,120,180,5)
+    screen.blit(text_image(small_font,"BEST RUNS",CYAN),(420,108))
+    for i,entry in enumerate(game.board):
+        row = f"{i+1:>2}. {entry['name']:<12} {entry['score']:>6}"
+        if entry.get("level") in DIFFICULTIES:
+            row += {"easy":" E","normal":" N","hard":" H","hardcore":" HC"}[entry["level"]]
+        screen.blit(text_image(small_font,row,TEXT),(420,124+i*14))
+
+
+def draw_pause(game):
+    left("PAUSED",40,44,TEXT,True)
+    left(f"WAVE {game.wave}   SCORE {game.score}",40,68,MUTED)
+    left("YOUR BUILD",250,44,CYAN,True)
+    build = getattr(game,"build",None) or {}
+    if not build:
+        left("Buy upgrades after each wave to start a build.",250,72,MUTED)
+    for i,name in enumerate(list(build)[:16]):
+        x,y = 250+178*(i%2),74+20*(i//2)
+        card = card_text(game,name)
+        steel.icon(screen,card.get("icon") or name.lower(),(x+8,y))
+        left(card["title"].upper()+(f" X{build[name]}" if build[name]>1 else ""),x+22,y-4,TEXT)
+        left(card["desc"][:26],x+22,y+5,MUTED)
+    combos = active_combos(game)
+    if combos:
+        y = 74+20*max(1,(min(16,len(build))+1)//2)+8
+        left("COMBINATIONS",250,y,CYAN)
+        for i,combo in enumerate(combos[:max(0,(SCREEN_HEIGHT-58-y)//14)]):
+            draw_combo(combo,250,y+15+14*i)
+            if not combo["need"]:
+                right(combo["desc"],600,y+15+14*i,TEXT)
+
+
+def draw_steel_menu(kind,game,player_name,level,selected):
+    if kind=="title":
+        return draw_title(game,player_name,level,selected)
+    dim(215)
+    if kind=="pause":
+        draw_pause(game)
+    else:
+        draw_summary(kind,game,level)
+        draw_menu_buttons(kind,level,selected)
+
+
+def draw_steel_options(volume,shake,quality,debug_metrics=False,selected=0):
+    """The pause buttons. Settings show their current value."""
+    draw_menu_buttons("pause",DEFAULT_DIFFICULTY,selected,{
+        "VOLUME":f"V  VOLUME {volume:.0%}","SHAKE":"S  SHAKE "+("ON" if shake else "OFF"),
+        "EFFECTS":"F4  EFFECTS "+("ON" if quality else "OFF")})
+    y = SCREEN_HEIGHT-44
+    screen.fill((53,76,99),(40,y,560,1))
+    left("WASD MOVE   LMB ATTACK   SPACE DASH   SHIFT RUN   M MAP   F11 FULLSCREEN",40,y+12,MUTED)
+    left(f"F1 RANGE   F2 STATE   F3 METRICS {'ON' if debug_metrics else 'OFF'}",40,y+26,MUTED)
 
 
 # ===========================================================================
@@ -2524,12 +2830,22 @@ class MapGenerationJob:
         return False
 
 
-def draw_loading(wave):
-    steel.marker(screen,"ui/menu_plates","loading",(320,200))
-    steel.blit(screen,"ui/title_logo",(320,151))
-    label("LOADING SECTOR",320,204,TEXT,font)
-    label(f"WAVE {wave or 1}",320,230)
-    steel.cursor(screen,pointer(),"pointer")
+TIPS = ("Dash through an attack, not away from it.","One upgrade per shop. Build around your weapon.",
+        "Red arrows show the last machines.","Clear a wave without a hit for bonus score.",
+        "Floor lines show where a hit will land.")
+
+
+def draw_loading(wave,seconds=0):
+    dim(120)
+    steel.blit(screen,"ui/title_logo",(320,SCREEN_HEIGHT//2-32))
+    y = SCREEN_HEIGHT//2+8
+    label(f"WAVE {wave or 1}",320,y,CYAN)
+    screen.fill((28,43,61),(220,y+14,200,4))
+    x = round((seconds*240)%260)-60
+    a,b = max(0,x),min(200,x+60)
+    if b>a:
+        screen.fill(CYAN,(220+a,y+14,b-a,4))
+    label(TIPS[(wave or 1)%len(TIPS)],320,SCREEN_HEIGHT-36,MUTED)
 
 
 async def load_game_with_intro(seed, wave, template_override=None, level=DEFAULT_DIFFICULTY):
@@ -2540,13 +2856,21 @@ async def load_game_with_intro(seed, wave, template_override=None, level=DEFAULT
         background.draw(screen)
     if steel:
         draw_loading(wave)
+        steel.cursor(screen,pointer(),"pointer")
     else:
         loading = big_font.render("LOADING LAST ECHO", True, cyan)
         screen.blit(loading, (SCREEN_WIDTH // 2 - 150, SCREEN_HEIGHT // 2 - 30))
     present()
     await asyncio.sleep(0)
     generator = MapGenerator(make_generator_config(wave, template_override))
+    painted = pygame.time.get_ticks()
     for _step in generator.iter_generation(seed):
+        if steel and pygame.time.get_ticks()-painted > 40:
+            painted = pygame.time.get_ticks()
+            background.draw(screen,biome=biome_for_wave(wave or 1))
+            draw_loading(wave,painted/1000)
+            steel.cursor(screen,pointer(),"pointer")
+            present()
         await asyncio.sleep(0)
     game = Game(seed, wave, template_override, generator=generator, level=level)
     await asyncio.sleep(0)
@@ -2666,7 +2990,8 @@ def draw_playfield(game,render_map,view,dt,menu,overview,quality,debug,seconds,
             pygame.draw.circle(screen,GUARD,(u+d*math.cos(i),v+d*math.sin(i)),max(1,int(t*7)))
     if steel and overview and menu is None and game.state == "playing":
         steel.overview(screen,render_map,game)
-    draw_hud(game, render_map, view)
+    if not steel or menu is None and game.state != "shop":
+        draw_hud(game, render_map, None if overview else view)
     if debug_metrics:
         draw_debug_overlay(game, fps)
     if game.state == "shop" and menu is None:
@@ -2702,6 +3027,7 @@ async def main():
     pending_load = None
     player_name = profile().get("name", "")
     generation_job = None
+    shown_menu, selected = menu, 0      # The menu button the keyboard points at.
 
     def update_caption():
         suffix = f" template={template_override}" if template_override else ""
@@ -2722,41 +3048,34 @@ async def main():
         smoothed_dt = smoothed_dt * 0.8 + raw_dt * 0.2
         dt = min(0.05, smoothed_dt)
 
+        if menu != shown_menu:
+            shown_menu, selected = menu, 0
         for event in pygame.event.get():
+            pressed, turn = None, 1
             if event.type == pygame.QUIT:
                 running = False
             elif menu is not None and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                for rect, button_name in menu_buttons(menu):
-                    if rect.collidepoint(tuple(v//2 for v in event.pos)):
-                        if button_name == "QUIT":
-                            running = False
-                        elif button_name == "FULLSCREEN":
-                            toggle_fullscreen()
-                        elif button_name == "LEVEL":
-                            level = cycle(level, -1 if event.pos[0]//2 < rect.centerx-30 else 1)
-                            save(dict(profile(), level=level))
-                        elif button_name == "MAIN MENU":
-                            menu = "title"
-                        elif button_name == "RESTART":
-                            pending_load = (seed, 1, None)
-                            menu = None
-                        elif button_name == "RETRY":
-                            pending_load = (seed, wave, template_override)
-                            menu = None
-                        elif button_name == "PLAY":
-                            pending_load = (random.randrange(0, 2**31), None, None)
-                            menu = None
-                        else:
-                            menu = None
+                pressed = next((name for rect,name in menu_buttons(menu)
+                                if rect.collidepoint(viewport.locate(event.pos))),None)
+                if pressed == "LEVEL":
+                    rect = next(r for r,name in menu_buttons(menu) if name=="LEVEL")
+                    turn = -1 if viewport.locate(event.pos)[0] < rect.centerx-30 else 1
             elif menu is not None and event.type == pygame.KEYDOWN:
-                if menu == "pause" and event.key == pygame.K_v:
-                    audio.volume = 0 if audio.volume >= .95 else min(1,audio.volume+.2)
+                if event.key == pygame.K_F11:
+                    pressed = "FULLSCREEN"
+                elif steel and event.key in (pygame.K_UP,pygame.K_DOWN):
+                    step = 1 if event.key == pygame.K_DOWN else -1
+                    selected = (selected+step) % len(menu_buttons(menu))
+                elif steel and event.key == pygame.K_RETURN and selected:
+                    pressed = menu_buttons(menu)[selected][1]
+                elif menu == "pause" and event.key == pygame.K_v:
+                    pressed = "VOLUME"
                 elif menu == "pause" and event.key == pygame.K_s:
-                    shake_enabled = not shake_enabled
+                    pressed = "SHAKE"
                 elif menu == "pause" and event.key == pygame.K_F3:
                     debug_metrics = not debug_metrics
                 elif menu == "pause" and event.key == pygame.K_F4:
-                    quality = not quality
+                    pressed = "EFFECTS"
                 elif steel and menu == "title" and event.key in (pygame.K_LEFT, pygame.K_RIGHT):
                     level = cycle(level, 1 if event.key == pygame.K_RIGHT else -1)
                     save(dict(profile(), level=level))
@@ -2786,7 +3105,7 @@ async def main():
                     event.type == pygame.MOUSEBUTTONDOWN and event.button == 1):
                 # The shop opens once the boss reward has been chosen.
                 for i,card in enumerate(reward_cards(game)):
-                    if card.collidepoint(tuple(v//2 for v in event.pos)):
+                    if card.collidepoint(viewport.locate(event.pos)):
                         choose_reward(game,i,audio)
                         break
             elif game.state == "shop" and game.boss_reward and event.type == pygame.KEYDOWN:
@@ -2794,7 +3113,7 @@ async def main():
                     choose_reward(game,event.key-pygame.K_1,audio)
             elif game.state == "shop" and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 for i,card in enumerate(shop_buttons()):
-                    if card.collidepoint(tuple(v//2 for v in event.pos)):
+                    if card.collidepoint(viewport.locate(event.pos)):
                         purchase(game,i,audio)
                         break
             elif game.state=="shop" and event.type==pygame.KEYDOWN:
@@ -2825,6 +3144,8 @@ async def main():
                     debug_metrics = not debug_metrics
                 elif event.key == pygame.K_F4:
                     quality = not quality
+                elif event.key == pygame.K_F11:
+                    viewport.toggle_fullscreen()
                 elif event.key == pygame.K_F2:
                     camera_debug = not camera_debug
                 elif event.key == pygame.K_m:
@@ -2850,6 +3171,26 @@ async def main():
                 elif event.key == pygame.K_r and game.state == "gameover":
                     pending_load = (random.randrange(0, 2**31), wave,
                                     template_override)
+
+            if pressed == "QUIT":
+                running = False
+            elif pressed == "FULLSCREEN":
+                viewport.toggle_fullscreen()
+            elif pressed == "LEVEL":
+                level = cycle(level, turn)
+                save(dict(profile(), level=level))
+            elif pressed == "VOLUME":
+                audio.volume = 0 if audio.volume >= .95 else min(1,audio.volume+.2)
+            elif pressed == "SHAKE":
+                shake_enabled = not shake_enabled
+            elif pressed == "EFFECTS":
+                quality = not quality
+            elif pressed == "MAIN MENU":
+                menu = "title"
+            elif pressed:
+                pending_load = {"RESTART": (seed, 1, None), "RETRY": (seed, wave, template_override),
+                                "PLAY": (random.randrange(0, 2**31), None, None)}.get(pressed)
+                menu = None
 
         if pending_load is not None:
             seed, wave, template_override = pending_load
@@ -2961,9 +3302,9 @@ async def main():
         if menu is not None:
             death_start = (steel.death_start or 0) if steel else getattr(player,"sprite_death_start",0)
             if menu != "gameover" or pygame.time.get_ticks()/1000-death_start >= .8:
-                draw_menu(menu, game, player_name, level)
+                draw_menu(menu, game, player_name, level, selected)
             if menu == "pause" and steel:
-                draw_steel_options(audio.volume,shake_enabled,quality,debug_metrics)
+                draw_steel_options(audio.volume,shake_enabled,quality,debug_metrics,selected)
             elif menu == "pause":
                 panel(screen,pygame.Rect(164,275,312,48))
                 options = f"V  Volume {audio.volume:.0%}    S  Shake {shake_enabled}    F4  Atmosphere {quality}"

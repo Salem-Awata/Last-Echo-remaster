@@ -7,6 +7,7 @@ from weakref import WeakKeyDictionary
 import pygame as pg
 
 from .iso_projection import HALF_WIDTH, HALF_HEIGHT
+from .viewport import pointer
 
 ROOT = Path(__file__).resolve().parents[1]/"assets/steel_archive"
 BLADE = "weapons/capacitor_blade"
@@ -714,6 +715,21 @@ class SteelArt:
         self.patterned_shape(dst,"fx/sentry_beam",points,progress,(231,66,74))
         pg.draw.line(dst,(244,255,255),start,end,1)
 
+    @lru_cache(64)
+    def enlarged(self,key,scale,row=0,index=0):
+        return pg.transform.scale_by(self.cells[key,1,row,index],scale)
+
+    def icon(self,dst,name,center,scale=1,faded=False):
+        """An upgrade icon by name. Unknown names show the generic chip."""
+        key = "icons/"+name
+        if key not in self.entries:
+            key = "icons/overclock"
+        image = self.enlarged(key,scale)
+        if faded:
+            image = image.copy()
+            image.set_alpha(110)
+        dst.blit(image,(center[0]-8*scale,center[1]-8*scale))
+
     def cursor(self,dst,pos,state):
         key = "ui/reticle"
         entry = self.entries[key]
@@ -734,7 +750,7 @@ class SteelArt:
         dst.blit(glyph,glyph.get_rect(center=(pos[0],pos[1]-1)))
 
     def button(self,dst,rect,label,font,selected=False,*,command=None,disabled=False):
-        hot = selected or rect.collidepoint(tuple(v//2 for v in pg.mouse.get_pos()))
+        hot = selected or rect.collidepoint(pointer())
         state = 3 if disabled else 2 if hot and pg.mouse.get_pressed()[0] else int(hot)
         dst.blit(self.nine("ui/button",rect.size,state),rect)
         pic = font.render(label,False,(135,167,184) if disabled else (204,228,232))

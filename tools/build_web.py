@@ -1,5 +1,6 @@
 """Prepare a small web build without including the desktop virtual environment."""
 from pathlib import Path
+import base64
 import json
 import os
 import tarfile
@@ -10,6 +11,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+ICON = ROOT / "assets/app_icon.png"
+LOGO = ROOT / "assets/steel_archive/ui/title_logo.png"
 STAGE = ROOT / "build" / "archive_stage"
 sys.path.insert(0, str(ROOT))
 from last_echo.assets_config import RUNTIME_SHEETS, MOSS
@@ -18,7 +21,7 @@ MODULES = (
     "last_echo/enemy_visuals.py", "last_echo/enemy_navigation.py", "last_echo/character_sprites.py", "last_echo/npc_states.py", "last_echo/machines.py", "last_echo/traps.py", "last_echo/grid_flags.py", "last_echo/iso_projection.py",
     "last_echo/knight_sprites.py", "last_echo/asset_visuals.py", "last_echo/moon_visuals.py", "last_echo/mapgen.py",
     "last_echo/render_queue.py", "last_echo/rewards.py", "last_echo/sprite_colors.py", "last_echo/templates.py",
-    "last_echo/steel_art.py", "last_echo/ui_panels.py", "last_echo/visual_background.py",
+    "last_echo/steel_art.py", "last_echo/ui_panels.py", "last_echo/viewport.py", "last_echo/visual_background.py",
     "last_echo/difficulty.py", "last_echo/late_attacks.py", "last_echo/miniboss_attacks.py", "last_echo/steel_tactics.py",
 )
 
@@ -42,6 +45,7 @@ def main():
     print("Private preview only. See docs/LICENSES_TODO.md before distribution.")
     names = set(MODULES) | set(RUNTIME_SHEETS) | {MOSS.relative_to(ROOT).as_posix()}
     names.update(steel_files())
+    names.add(ICON.relative_to(ROOT).as_posix())
     STAGE.parent.mkdir(exist_ok=True)
     # Keep previous previews intact. Every pack starts in an empty directory.
     stage = STAGE
@@ -58,7 +62,8 @@ def main():
         prefix += b'import os\nos.environ["LAST_ECHO_ART"] = "steel"\n'
     entry.write_bytes(prefix + entry.read_bytes())
     print("Web source prepared at", stage, flush=True)
-    subprocess.run([sys.executable, "-m", "pygbag", "--build", "--no_opt", "--width", "1280", "--height", "800", str(stage)], check=True)
+    subprocess.run([sys.executable, "-m", "pygbag", "--build", "--no_opt", "--width", "1280", "--height", "720",
+                    "--title", "Last Echo", "--icon", str(ICON), "--template", str(ROOT/"tools/web/index.tmpl"), str(stage)], check=True)
     web = stage / "build/web"
     archive, = web.glob("*.apk")
     with zipfile.ZipFile(archive) as pack:
@@ -74,27 +79,7 @@ def main():
                 if member.read() != (stage / name).read_bytes():
                     raise ValueError(f"Web bundle differs: {name}")
     page = web / "index.html"
-    pixel_style = """<style>
-canvas{image-rendering:pixelated!important}
-#canvas.emscripten{
-  position:fixed!important; inset:0!important; margin:auto!important;
-  width:640px!important; height:400px!important;
-}
-@media(min-width:1280px) and (min-height:800px){
-  #canvas.emscripten{width:1280px!important;height:800px!important}
-}
-</style>
-<script>
-window.addEventListener("load", () => {
-  for (const canvas of document.querySelectorAll("canvas")) {
-    // Use the existing SDL context without claiming a WebGL canvas.
-    const ctx = window.Module?.ctx;
-    if (ctx?.canvas === canvas && "imageSmoothingEnabled" in ctx)
-      ctx.imageSmoothingEnabled = false;
-  }
-});
-</script>
-<script>
+    analytics = """<script>
 window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
 </script>
 <script defer src="/_vercel/insights/script.js"></script>
@@ -102,7 +87,12 @@ window.va = window.va || function () { (window.vaq = window.vaq || []).push(argu
 window.si = window.si || function () { (window.siq = window.siq || []).push(arguments); };
 </script>
 <script defer src="/_vercel/speed-insights/script.js"></script>"""
-    page.write_text(page.read_text(encoding="utf8")+pixel_style,encoding="utf8")
+    html = page.read_text(encoding="utf8")
+    for mark, picture in (("@ICON@", ICON), ("@LOGO@", LOGO)):
+        if html.count(mark) != 1:
+            raise ValueError(f"Loading screen lost its picture: {mark}")
+        html = html.replace(mark, base64.b64encode(picture.read_bytes()).decode())
+    page.write_text(html+analytics,encoding="utf8")
 
 
     print("Web bundle bytes", bundle.stat().st_size)

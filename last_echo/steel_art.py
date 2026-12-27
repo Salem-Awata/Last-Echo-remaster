@@ -46,7 +46,7 @@ def wall_mask(cells, col, row):
 
 
 def origin(anchor,pivot,z):
-    return tuple(round(a)-z*p for a,p in zip(anchor,pivot))
+    return round(anchor[0])-z*pivot[0],round(anchor[1])-z*pivot[1]
 
 
 def validate(a,size,z):

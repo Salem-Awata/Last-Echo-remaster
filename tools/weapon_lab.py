@@ -674,10 +674,10 @@ def lab_loop(args, wardrobe):
             draw_lab(game, render, cam, 0 if paused and not step else dt, debug=debug, clean=clean, note=note)
         # A held or missing character stays visible as a warning, even in a clean view.
         for i, line in enumerate(textwrap.wrap("  ".join(warnings), 100)):
-            write(line, 8, 329+11*i, (231, 66, 74))
+            write(line, 8, lg.SCREEN_HEIGHT-71+11*i, (231, 66, 74))
         if debug and not clean:
             for i, line in enumerate(LAB_HELP.splitlines()):
-                write(line, 8, 365+11*i, (135, 167, 184))
+                write(line, 8, lg.SCREEN_HEIGHT-35+11*i, (135, 167, 184))
         lg.present()
     pygame.quit()
     return game

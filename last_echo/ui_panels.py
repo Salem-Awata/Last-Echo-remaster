@@ -1,6 +1,7 @@
 """Steel Archive bitmap lettering, nine-slice frames and instrument icons."""
 from functools import lru_cache
 import pygame
+from last_echo.viewport import pointer
 from last_echo.assets_config import INK,GUN,SLATE,STEEL,FROST,SERVICE,RUST,ALARM
 
 PANEL,BORDER,CYAN,TEXT,GOLD = GUN,STEEL,SERVICE,FROST,RUST
@@ -59,7 +60,7 @@ def panel(surface,rect):
 
 def button(surface,rect,label,font,selected=False):
     panel(surface,rect)
-    if selected or rect.collidepoint(tuple(v//2 for v in pygame.mouse.get_pos())):
+    if selected or rect.collidepoint(pointer()):
         pygame.draw.rect(surface,CYAN,rect,1)
     image=text_image(font,label,TEXT)
     surface.blit(image,image.get_rect(center=rect.center))

@@ -8,13 +8,17 @@ no Pygame - so it is easy to test and explain.
 We keep the 2:1 diamond ratio: TILE_WIDTH=48, TILE_HEIGHT=24.
 """
 
+import os
+
 TILE_WIDTH = 48
 TILE_HEIGHT = 24
 HALF_WIDTH = TILE_WIDTH // 2   # 24
 HALF_HEIGHT = TILE_HEIGHT // 2  # 12
 
+# 640x360 is 16:9, so it fills 1280x720, 1920x1080 and 2560x1440 in whole steps.
+# The legacy art keeps its old frame, because its look must stay identical.
 SCREEN_WIDTH = 640
-SCREEN_HEIGHT = 400
+SCREEN_HEIGHT = 360 if os.environ.get("LAST_ECHO_ART") == "steel" else 400
 
 
 def world_to_screen(column, row, cam):

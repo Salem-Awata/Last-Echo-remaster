@@ -2216,8 +2216,12 @@ def draw_choice(game,rect,state,key,card,rarity=None,price="",tone=AMBER,owned=0
     steel.icon(screen,card.get("icon") or card["title"].lower(),(x,y+46),2,faded)
     label(card["title"].upper(),x,y+77,ink if faded else CYAN,font)
     label(card["desc"],x,y+96,ink)
-    if card.get("note"):
-        label(card["note"],x,y+111,MUTED if faded else MINT)
+    if card.get("links") and not faded:
+        # This card completes a combination: the most important line in the shop.
+        screen.fill(MINT,(rect.left+8,y+104,rect.width-16,14))
+        label(card["note"],x,y+111,INK)
+    elif card.get("note"):
+        label(card["note"],x,y+111,MUTED)
     elif card.get("tag"):
         label(card["tag"],x,y+111,MUTED)
     if owned:
@@ -2361,7 +2365,7 @@ def draw_steel_shop(game):
             rect.x += round(3*math.sin(age*.12))
         if i==5:
             price = game.reroll_price()
-            steel.button(screen,rect,f"R  REROLL / {price}",steel.fonts[1],command="reroll",
+            steel.button(screen,rect,f"R  REROLL / {price} COINS",steel.fonts[1],command="reroll",
                          disabled=game.shop_bought or coins<price)
             continue
         if i==6:
@@ -2374,7 +2378,7 @@ def draw_steel_shop(game):
         spent = i==3 and game.repairs_left()==0
         locked = (sold or spent or (i<3 and game.shop_bought) or coins<price or (i==3 and not hurt))
         state = shop_card_state(sold,locked,rect.collidepoint(pointer()),rejecting)
-        status = f"{price} COINS"
+        status = f"{price} COINS" if price else "FREE"
         if sold:
             status = "INSTALLED" if i<3 else "ACTIVE"
         elif spent:
@@ -2477,7 +2481,7 @@ def draw_pointers(game,cam):
         n = math.hypot(dx,dy)
         dx,dy = dx/n,dy/n
         for size,color in ((9,INK),(6,ALARM)):
-            pygame.draw.polygon(screen,color,[(u+dx*size,v+dy*size),
+            pygame.draw.polygon(screen,color,[(u+dx*size*1.7,v+dy*size*1.7),
                 (u-dx*size*.7-dy*size,v-dy*size*.7+dx*size),
                 (u-dx*size*.7+dy*size,v-dy*size*.7-dx*size)])
 

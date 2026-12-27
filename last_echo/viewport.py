@@ -50,6 +50,7 @@ class View:
         self.full = False
         self.area = None
         desktop = pygame.display.get_desktop_sizes()[0]
+        self.window.minimum_size = canvas
         self.window.size = first_size(canvas, desktop)
         self.window.position = video.WINDOWPOS_CENTERED
         self.build()

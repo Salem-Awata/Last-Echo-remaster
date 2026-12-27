@@ -2755,22 +2755,22 @@ def draw_summary(kind,game,level):
 def draw_pause(game):
     left("PAUSED",40,44,TEXT,True)
     left(f"WAVE {game.wave}   SCORE {game.score}",40,68,MUTED)
-    left("YOUR BUILD",270,44,CYAN,True)
+    left("YOUR BUILD",250,44,CYAN,True)
     build = getattr(game,"build",None) or {}
     if not build:
-        left("Buy upgrades after each wave to start a build.",270,72,MUTED)
+        left("Buy upgrades after each wave to start a build.",250,72,MUTED)
     for i,name in enumerate(list(build)[:16]):
-        x,y = 270+170*(i%2),74+20*(i//2)
+        x,y = 250+178*(i%2),74+20*(i//2)
         card = card_text(game,name)
         steel.icon(screen,card.get("icon") or name.lower(),(x+8,y))
         left(card["title"].upper()+(f" X{build[name]}" if build[name]>1 else ""),x+22,y-4,TEXT)
-        left(card["desc"][:23],x+22,y+5,MUTED)
+        left(card["desc"][:26],x+22,y+5,MUTED)
     combos = active_combos(game)
     if combos:
         y = 74+20*((min(16,len(build))+1)//2)+8
-        left("COMBINATIONS",270,y,CYAN)
+        left("COMBINATIONS",250,y,CYAN)
         for i,combo in enumerate(combos[:max(0,(SCREEN_HEIGHT-58-y)//14)]):
-            draw_combo(combo,270,y+15+14*i)
+            draw_combo(combo,250,y+15+14*i)
             if not combo["need"]:
                 right(combo["desc"],600,y+15+14*i,TEXT)
 
@@ -3028,7 +3028,7 @@ async def main():
     def update_caption():
         suffix = f" template={template_override}" if template_override else ""
         pygame.display.set_caption(
-            "Last Echo" if steel else f"Last Echo - Wave {game.wave} (seed: {seed}){suffix}")
+            f"Last Echo - Wave {game.wave} (seed: {seed}){suffix}")
 
     update_caption()
 

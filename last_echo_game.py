@@ -2771,7 +2771,7 @@ def draw_pause(game):
         left(card["desc"][:26],x+22,y+5,MUTED)
     combos = active_combos(game)
     if combos:
-        y = 74+20*((min(16,len(build))+1)//2)+8
+        y = 74+20*max(1,(min(16,len(build))+1)//2)+8
         left("COMBINATIONS",250,y,CYAN)
         for i,combo in enumerate(combos[:max(0,(SCREEN_HEIGHT-58-y)//14)]):
             draw_combo(combo,250,y+15+14*i)

@@ -54,6 +54,18 @@ class WeaponGame(lg.Game):
         self.player.contacted = False
 
     def update_player(self, dt, move, attack, aim, dash=False):
+        # Cut at the start of contact, like the live method, but with this weapon's own times.
+        player = self.player
+        opens = player.attack_time-player.attack_duration*(1-player.weapon.active_start)
+        if player.swing == "DashAttack" and 0 < opens < dt-1e-9:
+            self.step_weapon(opens+1e-9, move, attack, aim, dash)
+            first = player.visual_motion
+            self.step_weapon(dt-opens-1e-9, move, attack, aim)
+            player.visual_motion = first[0]+player.visual_motion[0], first[1]+player.visual_motion[1]
+        else:
+            self.step_weapon(dt, move, attack, aim, dash)
+
+    def step_weapon(self, dt, move, attack, aim, dash=False):
         # Movement, dash and timers run in the live method, with attacks held back.
         player = self.player
         spec = player.weapon
@@ -85,6 +97,9 @@ class WeaponGame(lg.Game):
         if (pressed or player.buffer) and player.attack_cooldown <= 1e-8 and not player.visual_hurt:
             self.start_swing(spec)
             swing = 0
+            if player.dashing:                  # Like the live sword, count the update of the press.
+                player.attack_time -= dt
+                swing = player.attack_duration
 
         facing = player.attack_direction if player.attack_time else player.visual_motion
         if abs(facing[0])+abs(facing[1]) > 1e-6:
@@ -118,8 +133,8 @@ class WeaponGame(lg.Game):
     def start_swing(self, spec):
         player = self.player
         player.buffer = 0
-        player.special = bool(player.combo_timer and player.dash_time)
-        player.swing = ("DashAttack" if player.dash_time > 0 else
+        player.special = bool(player.combo_timer and player.dashing)
+        player.swing = ("DashAttack" if player.dashing else
                         "Attack3" if player.combo_timer > 0 else "Attack1")
         player.attack_pose = {"Attack1": "attack", "Attack3": "alternate",
                               "DashAttack": "dash_attack"}[player.swing]
@@ -130,8 +145,8 @@ class WeaponGame(lg.Game):
         player.attack_direction = (player.aim_x, player.aim_y)
         player.slash_hits.clear()
         player.attack_lunged = player.contacted = False
-        player.swing_reach = player.reach*(spec.dash_reach if player.dash_time else 1.0)
-        repeats = player.echo if player.swing == "Attack3" else player.trail if player.dash_time else 0
+        player.swing_reach = player.reach*(spec.dash_reach if player.dashing else 1.0)
+        repeats = player.echo if player.swing == "Attack3" else player.trail if player.dashing else 0
         for index in range(repeats):
             ghost = copy.copy(player)
             ghost.slash_hits = set()

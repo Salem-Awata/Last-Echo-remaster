@@ -150,6 +150,7 @@ class Player:
         self.buffer = 0
         self.aim_x, self.aim_y = 1.0, 0.0
         self.dash_time = 0.0
+        self.dashing = False            # Whether any part of this update was a dash.
         self.dash_duration = DASH_DURATION
         self.dash_cooldown = 0.0
         self.dash_direction = (0.0, 0.0)
@@ -558,6 +559,22 @@ class Game:
         self.check_wave(dt)
 
     def update_player(self, dt, move, attack, aim, dash=False):
+        """Cut an update at the moment a dash attack starts to hit.
+
+        A dash moves far in one update. Without the cut, a slow computer would test
+        the first hit later, so from another place, than a fast one.
+        """
+        player = self.player
+        opens = player.attack_time - player.attack_duration*(1-SLASH_DAMAGE_START)
+        if player.swing == "DashAttack" and 0 < opens < dt-1e-9:
+            self.step_player(opens+1e-9, move, attack, aim, dash)
+            first = player.visual_motion
+            self.step_player(dt-opens-1e-9, move, attack, aim)
+            player.visual_motion = first[0]+player.visual_motion[0], first[1]+player.visual_motion[1]
+        else:
+            self.step_player(dt, move, attack, aim, dash)
+
+    def step_player(self, dt, move, attack, aim, dash=False):
         self.beams = [(a,b,t-dt) for a,b,t in self.beams if t>dt]
         player = self.player
         player.visual_hurt = max(0.0, getattr(player, "visual_hurt", 0.0) - dt)
@@ -591,6 +608,8 @@ class Game:
                 player.vel = [0.0, 0.0]
 
         speed = player.speed * (1.5 if getattr(player, "visual_running", False) else 1.0)
+        # A press during any part of the last dash update still counts as a dash attack.
+        player.dashing = player.dash_time > 1e-9
         if player.dash_time > 0:
             dash_dt = min(dt, player.dash_time)
             dc, dr = player.dash_direction
@@ -624,21 +643,22 @@ class Game:
         player.buffer = .22 if new_press else max(0, player.buffer-dt)
         if (pressed or player.buffer) and player.attack_cooldown <= 1e-8 and not player.visual_hurt:
             player.buffer = 0
-            player.special = bool(player.combo_timer and player.dash_time)
-            player.swing = ("DashAttack" if player.dash_time > 0 else
+            player.special = bool(player.combo_timer and player.dashing)
+            player.swing = ("DashAttack" if player.dashing else
                             "Attack3" if player.combo_timer > 0 else "Attack1")
             player.attack_pose = {"Attack1":"attack","Attack3":"alternate","DashAttack":"dash_attack"}[player.swing]
             player.attack_duration = SLASH_DURATION / (1+player.haste)
-            player.attack_time = player.attack_duration
+            # A dash has already moved in this update, so its swing counts the update too.
+            player.attack_time = player.attack_duration - (dt if player.dashing else 0)
             player.attack_cooldown = PLAYER_ATTACK_COOLDOWN / (1+player.haste)
             player.attack_elapsed = 0.0
             player.attack_direction = (player.aim_x, player.aim_y)
             player.slash_hits.clear()
             player.attack_lunged = False
-            player.swing_reach = player.reach * (1.4 if player.dash_time else 1.0)
+            player.swing_reach = player.reach * (1.4 if player.dashing else 1.0)
             if LEGACY_PULSE_ENABLED:
                 self.fire(player)
-            repeats = player.echo if player.swing == "Attack3" else player.trail if player.dash_time else 0
+            repeats = player.echo if player.swing == "Attack3" else player.trail if player.dashing else 0
             for index in range(repeats):
                 ghost = copy.copy(player)
                 ghost.slash_hits = set()
